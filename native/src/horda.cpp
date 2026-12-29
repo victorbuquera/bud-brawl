@@ -105,11 +105,28 @@ Vector2 Horda::afastar(Vector2 onde, float raio) const {
 	return Vector2(px, pz);
 }
 
-PackedVector2Array Horda::tirar_mortes() {
+PackedVector2Array Horda::pontos(const std::vector<float> &lista) {
 	PackedVector2Array r;
-	for (size_t i = 0; i + 1 < nucleo.mortes.size(); i += 2)
-		r.push_back(Vector2(nucleo.mortes[i], nucleo.mortes[i + 1]));
-	nucleo.mortes.clear();
+	for (size_t i = 0; i + 1 < lista.size(); i += 2)
+		r.push_back(Vector2(lista[i], lista[i + 1]));
+	return r;
+}
+
+PackedVector2Array Horda::tirar(std::vector<float> &lista) {
+	const PackedVector2Array r = pontos(lista);
+	lista.clear();
+	return r;
+}
+
+PackedVector2Array Horda::tirar_mortes() {
+	return tirar(nucleo.mortes);
+}
+
+PackedVector3Array Horda::especiais() const {
+	PackedVector3Array r;
+	for (int i = 0; i < nucleo.total(); i++)
+		if (nucleo.papel_de(i) != bud::COMUM)
+			r.push_back(Vector3(nucleo.pos_x(i), nucleo.pos_z(i), nucleo.papel_de(i)));
 	return r;
 }
 
@@ -152,6 +169,18 @@ void Horda::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("mais_proximo", "centro", "raio"), &Horda::mais_proximo);
 	ClassDB::bind_method(D_METHOD("explodir", "centro", "raio", "dano", "fogo"), &Horda::explodir);
 	ClassDB::bind_method(D_METHOD("enfumacar", "centro", "raio", "dano", "segundos"), &Horda::enfumacar);
+	ClassDB::bind_method(D_METHOD("molhar", "centro", "direcao", "alcance", "meia_abertura", "dano", "recuo"), &Horda::molhar);
+	ClassDB::bind_method(D_METHOD("molhados"), &Horda::molhados);
+	ClassDB::bind_method(D_METHOD("protegidos"), &Horda::protegidos);
+	ClassDB::bind_method(D_METHOD("definir_fator_dano", "fator"), &Horda::definir_fator_dano);
+	ClassDB::bind_method(D_METHOD("definir_chuva", "sim"), &Horda::definir_chuva);
+	ClassDB::bind_method(D_METHOD("raio", "centro", "alcance", "saltos", "dano"), &Horda::raio);
+	ClassDB::bind_method(D_METHOD("soltar_especial", "onde", "papel", "vida"), &Horda::soltar_especial);
+	ClassDB::bind_method(D_METHOD("especiais"), &Horda::especiais);
+	ClassDB::bind_method(D_METHOD("tirar_frituras"), &Horda::tirar_frituras);
+	ClassDB::bind_method(D_METHOD("tirar_quedas_especiais"), &Horda::tirar_quedas_especiais);
+	ClassDB::bind_method(D_METHOD("enredar", "centro", "raio", "dano", "segundos"), &Horda::enredar);
+	ClassDB::bind_method(D_METHOD("presos"), &Horda::presos);
 	ClassDB::bind_method(D_METHOD("lentos"), &Horda::lentos);
 	ClassDB::bind_method(D_METHOD("empurrar", "centro", "direcao", "alcance", "meia_abertura", "forca"), &Horda::empurrar);
 	ClassDB::bind_method(D_METHOD("golpear_cone", "centro", "direcao", "alcance", "meia_abertura", "dano", "fogo", "recuo"), &Horda::golpear_cone);

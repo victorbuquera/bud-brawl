@@ -5,6 +5,7 @@
 #include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/variant/packed_float32_array.hpp>
 #include <godot_cpp/variant/packed_vector2_array.hpp>
+#include <godot_cpp/variant/packed_vector3_array.hpp>
 #include <godot_cpp/variant/variant.hpp>
 #include <godot_cpp/variant/typed_array.hpp>
 
@@ -20,6 +21,19 @@ public:
 	void atirar(godot::Vector2 origem, godot::Vector2 direcao, float rapidez, float dano, float duracao, int tipo) { nucleo.atirar(origem.x, origem.y, direcao.x, direcao.y, rapidez, dano, duracao, tipo); }
 	int explodir(godot::Vector2 centro, float raio, float dano, bool fogo) { return nucleo.explodir(centro.x, centro.y, raio, dano, fogo); }
 	int enfumacar(godot::Vector2 centro, float raio, float dano, float segundos) { return nucleo.enfumacar(centro.x, centro.y, raio, dano, segundos); }
+	int molhar(godot::Vector2 centro, godot::Vector2 direcao, float alcance, float meia_abertura, float dano, float recuo) { return nucleo.molhar(centro.x, centro.y, direcao.x, direcao.y, alcance, meia_abertura, dano, recuo); }
+	int molhados() const { return nucleo.molhados(); }
+	int protegidos() const { return nucleo.protegidos(); }
+	void definir_fator_dano(float f) { nucleo.definir_fator_dano(f); }
+	void definir_chuva(bool sim) { nucleo.definir_chuva(sim); }
+	godot::PackedVector2Array raio(godot::Vector2 centro, float alcance, int saltos, float dano) { return pontos(nucleo.raio(centro.x, centro.y, alcance, saltos, dano)); }
+	void soltar_especial(godot::Vector2 onde, int papel, float vida) { nucleo.soltar_especial(onde.x, onde.y, papel, vida); }
+	// x, z e o papel de cada um.
+	godot::PackedVector3Array especiais() const;
+	godot::PackedVector2Array tirar_frituras() { return tirar(nucleo.frituras); }
+	godot::PackedVector2Array tirar_quedas_especiais() { return tirar(nucleo.quedas_especiais); }
+	int enredar(godot::Vector2 centro, float raio, float dano, float segundos) { return nucleo.enredar(centro.x, centro.y, raio, dano, segundos); }
+	int presos() const { return nucleo.presos(); }
 	int lentos() const { return nucleo.lentos(); }
 	void empurrar(godot::Vector2 centro, godot::Vector2 direcao, float alcance, float meia_abertura, float forca) { nucleo.empurrar(centro.x, centro.y, direcao.x, direcao.y, alcance, meia_abertura, forca); }
 	int golpear_cone(godot::Vector2 centro, godot::Vector2 direcao, float alcance, float meia_abertura, float dano, bool fogo, float recuo) { return nucleo.golpear_cone(centro.x, centro.y, direcao.x, direcao.y, alcance, meia_abertura, dano, fogo, recuo); }
@@ -54,6 +68,8 @@ protected:
 	static void _bind_methods();
 
 private:
+	static godot::PackedVector2Array pontos(const std::vector<float> &lista);
+	static godot::PackedVector2Array tirar(std::vector<float> &lista);
 	bud::HordaNucleo nucleo;
 	godot::Ref<godot::MultiMesh> malhas[bud::TIPOS];
 	godot::PackedFloat32Array buffers[bud::TIPOS];

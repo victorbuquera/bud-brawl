@@ -152,7 +152,7 @@ func _cuidar(v: Plantado, dados: Dictionary, dt: float) -> void:
 	v.planta.rotation.x = sin(idade * 2.3 + 1.0) * 0.06
 	v.tamanho = lerpf(v.tamanho, TAMANHO_ADUBADO if adubado else 1.0, 1.0 - exp(-6.0 * dt))
 	v.planta.rotation.y = lerp_angle(v.planta.rotation.y, v.rumo, 1.0 - exp(-20.0 * dt))
-	v.espera -= dt * (2.0 if adubado else 1.0)
+	v.espera -= dt * (2.0 if adubado else 1.0) * (1.4 if jogo.tem(Regador) else 1.0)
 	# Encolhe na hora do tiro e volta: um coice barato, sem animação à parte.
 	var coice := clampf(v.espera / dados.intervalo, 0.0, 1.0) * 0.2
 	v.planta.scale = Vector3(1.0 + coice, 1.0 - coice, 1.0 + coice) * v.tamanho
@@ -200,48 +200,25 @@ static func _desenhar_pote(m: Malha) -> void:
 	m.transformacao = de_pe
 
 
-## Florzinha bochechuda de olhos grandes que cospe sementes, com pétalas em
-## volta do rosto, um topete e uma saia de folhas largas em volta do caule.
+## Pé de maconha bochechudo: a flor é a cabeça, de olhos grandes, e cospe
+## sementes; em volta, a gola e a saia de folhas de sete dedos.
 static func _desenhar_planta(m: Malha, y: float) -> void:
-	var rosa := Color("f07ab8")
-	var medio := Color("57c04a")
-	var escuro := Color("2f9147")
+	var verde := Color("7cc95a")
 	var de_pe := m.transformacao * Transform3D(Basis.IDENTITY, Vector3(0, y, 0))
 	m.transformacao = de_pe
-	m.vara(Vector3(0, 0.0, 0), Vector3(0, 0.2, -0.05), 0.08, 0.065, 6, escuro)
-	m.vara(Vector3(0, 0.2, -0.05), Vector3(0, 0.44, 0), 0.065, 0.075, 6, medio)
-	for i in 6:
-		m.transformacao = de_pe * Transform3D(Basis(Vector3.UP, TAU * (i + 0.5) / 6.0), Vector3(0, 0.07, 0))
-		var grande := 1.0 if i % 2 else 0.8
-		_folhinha(m, [Vector3(0, 0, 0.04), Vector3(0, 0.15, 0.22) * grande, Vector3(0, 0.12, 0.42) * grande, Vector3(0, -0.02, 0.6) * grande], 0.13 * grande, medio, escuro)
+	m.vara(Vector3(0, 0.0, 0), Vector3(0, 0.44, 0), 0.08, 0.07, 6, Planta.ESCURO)
+	Planta.saia(m, 0.08, 0.56, 5, -0.1, 0.3)
 	var cabeca := de_pe * Transform3D(Basis(Vector3.RIGHT, -0.28), Vector3(0, 0.62, 0))
+	m.transformacao = cabeca * Transform3D(Basis(Vector3.RIGHT, 0.2), Vector3(0, -0.12, -0.05))
+	Planta.saia(m, 0.0, 0.52, 6, -0.45, PI / 6.0)
 	m.transformacao = cabeca
-	m.bola(Vector3.ZERO, Vector3(0.3, 0.27, 0.28), 9, 6, rosa)
-	m.ficha(Vector3(0, -0.09, 0.29), Vector2(0.13, 0.1), 9, Color("fff0c9"))
-	m.ficha(Vector3(0, -0.09, 0.3), Vector2(0.095, 0.07), 8, Color("6b1f45"))
-	for i in 7:
-		m.transformacao = cabeca * Transform3D(Basis(Vector3.BACK, TAU * i / 7.0), Vector3(0, 0, -0.04))
-		_folhinha(m, [Vector3(0, 0.18, 0), Vector3(0, 0.3, 0.04), Vector3(0, 0.4, 0.02), Vector3(0, 0.47, -0.06)], 0.13, Color("ffb3da"), Color("d9559c"))
+	m.bola(Vector3.ZERO, Vector3(0.3, 0.27, 0.28), 9, 6, verde)
+	m.ficha(Vector3(0, -0.09, 0.29), Vector2(0.13, 0.1), 9, Color("e6f5c4"))
+	m.ficha(Vector3(0, -0.09, 0.3), Vector2(0.095, 0.07), 8, Color("2c4a1f"))
 	for s: float in [-1.0, 1.0]:
 		m.transformacao = cabeca * Transform3D(Basis(Vector3.UP, s * 0.3) * Basis(Vector3.RIGHT, -0.35), Vector3(s * 0.125, 0.12, 0.25))
 		Salgadinhos._olho(m, Vector3.ZERO, 0.095, Vector2(-s * 0.02, -0.01))
-		m.ficha(Vector3(s * 0.1, -0.15, 0.0), Vector2(0.05, 0.035), 6, Color("ff4f8f"))
-	for i in 5:
-		var abre := (i - 2) * 0.55
-		var alto := 0.42 - 0.06 * absf(i - 2.0)
-		m.transformacao = cabeca * Transform3D(Basis(Vector3.BACK, -abre), Vector3(0, 0.22, -0.04))
-		_folhinha(m, [Vector3.ZERO, Vector3(0, alto * 0.4, -0.05), Vector3(0, alto * 0.75, -0.02), Vector3(0, alto, 0.06)], 0.075, medio, escuro)
+		m.ficha(Vector3(s * 0.1, -0.15, 0.0), Vector2(0.05, 0.035), 6, Color("ff9a7a"))
+	m.transformacao = cabeca * Transform3D(Basis.IDENTITY, Vector3(0, 0.12, -0.06))
+	Planta.flor(m, 0.27, 0.36, verde)
 	m.transformacao = de_pe
-
-
-## Folha dobrada na nervura, seguindo os quatro pontos do pé à ponta.
-static func _folhinha(m: Malha, nervura: Array, largura: float, claro: Color, escuro: Color) -> void:
-	for s: float in [-1.0, 1.0]:
-		var cor := claro if s > 0.0 else escuro
-		var a := (nervura[1] as Vector3) + Vector3(s * largura, 0.02, 0)
-		var b := (nervura[2] as Vector3) + Vector3(s * largura * 0.75, 0.02, 0)
-		for frente: float in [-1.0, 1.0]:
-			var fora := Vector3(0, 1, 0.8) * frente
-			m.triangulo(nervura[0], a, nervura[1], fora, cor)
-			m.quadro(nervura[1], a, b, nervura[2], fora, cor)
-			m.triangulo(nervura[2], b, nervura[3], fora, cor)

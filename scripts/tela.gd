@@ -8,6 +8,7 @@ signal medicao_pedida
 signal evolucao_escolhida(indice: int)
 signal recomeco_pedido
 signal som_pedido
+signal loja_pedida
 
 const QUANTIDADES: Array[int] = [500, 1000, 2000, 4000]
 const ESPERA_ESCOLHA := 400
@@ -31,10 +32,11 @@ var _relogio := Label.new()
 var _numeros := Label.new()
 var _botao_teste := Button.new()
 var _botao_som := Button.new()
-var _armas := HBoxContainer.new()
+var _armas := HFlowContainer.new()
 var _armas_vistas := ""
 var _poderes := HBoxContainer.new()
 var _poderes_vistos := ""
+var esquiva := BotaoEsquiva.new()
 var _linha_chefe := HBoxContainer.new()
 var _nome_chefe := Label.new()
 var _vida_chefe := ProgressBar.new()
@@ -49,6 +51,7 @@ var _fim := ColorRect.new()
 var _resumo := GridContainer.new()
 var _botao_de_novo := Button.new()
 var _aceita_recomeco_em := 0
+var loja: Loja
 
 
 func _ready() -> void:
@@ -72,7 +75,8 @@ func _ready() -> void:
 	_experiencia.add_child(_nivel)
 
 	_montar_topo(coluna)
-	_solta(_armas).add_theme_constant_override("separation", 5)
+	for eixo: String in ["h_separation", "v_separation"]:
+		_solta(_armas).add_theme_constant_override(eixo, 5)
 	coluna.add_child(_armas)
 	_poderes.hide()
 	coluna.add_child(_solta(_poderes))
@@ -82,9 +86,13 @@ func _ready() -> void:
 	var meio := _solta(Control.new())
 	meio.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	coluna.add_child(meio)
+	esquiva.size_flags_horizontal = Control.SIZE_SHRINK_END
+	coluna.add_child(esquiva)
 	_montar_teste(coluna)
 	_montar_escolha()
 	_montar_fim()
+	loja = Loja.new(_tema)
+	add_child(loja)
 	get_viewport().size_changed.connect(_ajustar_margens)
 	_ajustar_margens()
 
@@ -211,8 +219,10 @@ func mostrar_armas(armas: Array[Arma]) -> void:
 		return
 	_armas_vistas = agora
 	_esvaziar(_armas)
+	var largura := get_viewport().get_visible_rect().size.x - 24.0
+	var lado := minf(54.0, floorf((largura + 5.0) / clampi(armas.size(), 1, 10) - 5.0))
 	for a in armas:
-		_armas.add_child(Casa.new(a.icone(), a.nivel, a.maximo(), 54))
+		_armas.add_child(Casa.new(a.icone(), a.nivel, a.maximo(), lado))
 
 
 ## Ícone e segundos que restam de cada item de poder ativo.
@@ -343,7 +353,7 @@ func _cartao(i: int, opcao: Dictionary) -> Button:
 	coluna.alignment = BoxContainer.ALIGNMENT_CENTER
 	coluna.add_theme_constant_override("separation", 2)
 	linha.add_child(coluna)
-	var etiqueta := "ARMA NOVA" if nova else "NÍVEL %d" % (opcao.nivel + 2)
+	var etiqueta: String = opcao.etiqueta if opcao.has("etiqueta") else "ARMA NOVA" if nova else "NÍVEL %d" % (opcao.nivel + 2)
 	for par: Array in [[etiqueta, 14, cor], [opcao.titulo, 24, Color.WHITE], [opcao.texto, 17, Color("d9cdf2")], [opcao.dica, 15, Color("ffa63d")]]:
 		if par[0] == "":
 			continue
@@ -362,6 +372,8 @@ func fechar_escolha() -> void:
 
 
 func _unhandled_key_input(evento: InputEvent) -> void:
+	if loja.visible:
+		return
 	if _fim.visible:
 		if evento.pressed and not evento.echo and evento.physical_keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
 			_recomecar()
@@ -418,6 +430,16 @@ func _montar_fim() -> void:
 	_botao_de_novo.add_theme_stylebox_override("pressed", caixa(Color("2f7d2c"), VERDE, 3, 18))
 	_botao_de_novo.pressed.connect(_recomecar)
 	coluna.add_child(_botao_de_novo)
+	var ir := Button.new()
+	_botao(ir, "Loja e estufa")
+	ir.icon = preload("res://icones/flor.svg")
+	ir.add_theme_constant_override("icon_max_width", 34)
+	ir.custom_minimum_size.y = 68
+	ir.add_theme_font_size_override("font_size", 24)
+	ir.pressed.connect(func() -> void:
+		if Time.get_ticks_msec() >= _aceita_recomeco_em:
+			loja_pedida.emit())
+	coluna.add_child(ir)
 
 
 func _cobrir(fundo: ColorRect) -> CenterContainer:

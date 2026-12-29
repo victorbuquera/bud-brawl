@@ -9,6 +9,13 @@ static func lista() -> Array[Dictionary]:
 		{ "nome": "Nuvem explosiva", "armas": [Cachimbo, Isqueiro] },
 		{ "nome": "Fumacê", "armas": [Cachimbo, Ventilador] },
 		{ "nome": "Bastão em brasa", "armas": [Bastao, Isqueiro] },
+		{ "nome": "Choque molhado", "armas": [Gambiarra, Regador] },
+		{ "nome": "Nuvem carregada", "armas": [Gambiarra, Cachimbo] },
+		{ "nome": "Vaso regado", "armas": [Vaso, Regador] },
+		{ "nome": "Adubação", "armas": [Sementes, Regador] },
+		{ "nome": "Poda explosiva", "armas": [Tesoura, Trepadeira] },
+		{ "nome": "Lança-chamas", "armas": [Vaporizador, Isqueiro] },
+		{ "nome": "Selva de fumaça", "armas": [Trepadeira, Cachimbo] },
 		{ "nome": "Vaso adubado", "armas": [Vaso, Folha] },
 	]
 

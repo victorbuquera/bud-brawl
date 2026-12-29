@@ -66,6 +66,15 @@ func acompanhar(no: Node3D, destino: Vector3, ritmo: float, dt: float) -> Vector
 	return destino - no.position
 
 
+## Descanso do aparelho: boia em volta do personagem, `angulo` radianos para o
+## lado de onde ele olha.
+func boiar(no: Node3D, angulo: float, altura: float, dt: float) -> Vector3:
+	var giro := jogo.jogador.rotation.y + angulo
+	var destino := jogo.jogador.position + Vector3(sin(giro), 0, cos(giro)) * 1.15
+	destino.y = altura + sin(Time.get_ticks_msec() * 0.002 + angulo * 2.0) * 0.13
+	return acompanhar(no, destino, 4.5, dt)
+
+
 ## Balança o aparelho na direção de onde ele vem.
 static func inclinar(falta: Vector3, giro: float) -> Vector3:
 	var local := falta.rotated(Vector3.UP, -giro)

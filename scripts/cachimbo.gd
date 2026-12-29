@@ -119,6 +119,10 @@ func avancar(dt: float) -> void:
 		_soprar()
 
 
+func nuvens_vivas() -> Array[Nuvem]:
+	return _nuvens.filter(func(n: Nuvem) -> bool: return n.resta > 0.0)
+
+
 ## Flutua atrás do personagem; enche antes da baforada e murcha ao soprar.
 func _animar(dt: float) -> void:
 	_sopro = maxf(0.0, _sopro - dt * 3.5)

@@ -19,7 +19,6 @@ const BLOQUEIO := {
 	"dumpster": Vector2(0.28, 0.18),
 	"bench": Vector2(0.2, 0.08),
 	"box": Vector2(0.09, 0.09),
-	"bush": Vector2(0.08, 0.08),
 	"firehydrant": Vector2(0.06, 0.06),
 	"streetlight": Vector2(0.03, 0.03),
 	"trafficlight": Vector2(0.03, 0.03),
@@ -119,8 +118,8 @@ func _montar_pracas(pintura: Malha) -> void:
 					pintura.caixa(Vector3(0, 0, 0), Vector3(7.6, 0.03, 7.6), GRAMA)
 					pintura.disco(2.4, 0.025, 12, GRAMA_ESCURA)
 					_objeto("bench", base * Vector3(0, 0, -2.9), giro)
-					_objeto("bush", base * Vector3(-2.8, 0, 2.6), 0.0)
-					_objeto("bush", base * Vector3(2.8, 0, 2.6), 0.0)
+					_pe(pintura, base * Vector3(-2.8, 0, 2.6))
+					_pe(pintura, base * Vector3(2.8, 0, 2.6))
 				1:
 					_objeto("dumpster", base * Vector3(1.6, 0, -3.2), giro)
 					_objeto("box_A", base * Vector3(-1.4, 0, -3.3), giro)
@@ -134,6 +133,12 @@ func _montar_pracas(pintura: Malha) -> void:
 					_objeto("box_B", base * Vector3(3.0, 0, -2.6), giro)
 					_caixa_de_pizza(pintura, base * Vector3(0.8, 0, -1.4))
 			n += 1
+
+
+func _pe(pintura: Malha, onde: Vector3) -> void:
+	pintura.transformacao = Transform3D(Basis(Vector3.UP, onde.x * 1.7 + onde.z), onde)
+	Planta.pe(pintura)
+	obstaculos.append(Rect2(Vector2(onde.x, onde.z) - Vector2.ONE * 0.4, Vector2.ONE * 0.8))
 
 
 func _caixa_de_pizza(pintura: Malha, onde: Vector3) -> void:

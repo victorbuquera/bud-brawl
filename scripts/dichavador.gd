@@ -138,7 +138,10 @@ func _andar(d: Moedor, dados: Dictionary, dt: float) -> void:
 			d.rumo = d.rumo.rotated(clampf(falta, -9.0 * dt, 9.0 * dt))
 		d.lugar += d.rumo * float(dados.rapidez) * dt
 	# Na volta ele vem por cima dos prédios; por baixo ficaria preso atrás de um.
-	var livre: Vector2 = jogo.horda.afastar(d.lugar, CORPO) if d.resta > 0.0 else d.lugar
+	var livre := d.lugar
+	if d.resta > 0.0:
+		# Duas vezes: sair de um obstáculo pode empurrar para dentro do vizinho.
+		livre = jogo.horda.afastar(jogo.horda.afastar(d.lugar, CORPO), CORPO)
 	if livre.distance_squared_to(d.lugar) > 0.000001:
 		d.rumo = d.rumo.bounce(d.lugar.direction_to(livre)) if d.rumo.dot(d.lugar.direction_to(livre)) < 0.0 else d.rumo
 	d.lugar = livre.clampf(-Mapa.MEIA_ARENA, Mapa.MEIA_ARENA)

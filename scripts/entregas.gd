@@ -15,6 +15,8 @@ const PEDIDOS: Array[String] = ["pizza sem borda", "salada (é trote?)", "açaí
 var jogo: Principal
 var fase := Fase.ESPERA
 var feitas := 0
+## Flor da estufa que o cliente pediu; -1 quando é lanche.
+var flor := -1
 var resta := 0.0
 var _espera := PRIMEIRA
 var _idade := 0.0
@@ -74,7 +76,9 @@ func avancar(dt: float) -> void:
 				resta = PRAZO
 				_cliente.visible = true
 				jogo.sons.tocar("achou")
-				jogo.avisar("Leve até o cliente: %s!" % PEDIDOS.pick_random(), 3.0, preload("res://icones/pacote.svg"))
+				flor = jogo.progresso.sortear_flor()
+				var pedido: String = PEDIDOS.pick_random() if flor < 0 else Progresso.FLORES[flor].nome + " da estufa"
+				jogo.avisar("Leve até o cliente: %s!" % pedido, 3.0, preload("res://icones/pacote.svg") if flor < 0 else Loja.FLORES[flor])
 		Fase.LEVAR:
 			resta -= dt
 			# Nas costas: não tampa o estilingue nem o isqueiro.
@@ -94,7 +98,8 @@ func avancar(dt: float) -> void:
 
 
 func premio() -> int:
-	return MOEDAS * (2 + mini(feitas, 4))
+	var preco: float = 1.0 if flor < 0 else Progresso.FLORES[flor].preco
+	return roundi(MOEDAS * (2 + mini(feitas, 4)) * preco * (1.0 + 0.15 * jogo.progresso.nivel("entrega")))
 
 
 ## Para onde a seta da tela aponta; nulo sem pedido.
@@ -106,16 +111,23 @@ func _entregar() -> void:
 	var valor := premio()
 	var onde := Vector2(_ponto.position.x, _ponto.position.z)
 	for i in MOEDAS:
-		jogo.horda.soltar_ouro(onde + Vector2.from_angle(TAU * i / MOEDAS) * 1.3, valor / MOEDAS)
+		jogo.horda.soltar_ouro(onde + Vector2.from_angle(TAU * i / MOEDAS) * 1.3, valor / MOEDAS + int(i < valor % MOEDAS))
 	feitas += 1
 	jogo.efeitos.onda(onde, 3.0, Color(1.0, 0.82, 0.25, 0.8))
 	jogo.sons.tocar("entregue")
 	jogo.avisar("Entregue! +%d de ouro" % valor, 2.5, preload("res://icones/ouro.svg"))
+	if flor >= 0:
+		jogo.progresso.entregar_flor(flor)
+		if flor == Progresso.Flor.INDICA:
+			jogo.usar_item(ItemChao.Tipo.INDICA)
+		elif flor == Progresso.Flor.SATIVA:
+			jogo.usar_item(ItemChao.Tipo.SATIVA)
 	_descansar(INTERVALO)
 
 
 func _descansar(quanto: float) -> void:
 	fase = Fase.ESPERA
+	flor = -1
 	_espera = quanto
 	_ponto.visible = false
 	_pacote.visible = false

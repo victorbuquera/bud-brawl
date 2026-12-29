@@ -333,13 +333,13 @@ func _testar_animacoes() -> void:
 
 func _icones_diferentes() -> bool:
 	var vistos := {}
-	for tipo: Script in [Estilingue, Folha, Isqueiro, Cachimbo, Vaso, Ventilador, Bastao, Dichavador, FolhaEmChamas, Trituradora]:
+	for tipo: Script in [Estilingue, Folha, Isqueiro, Cachimbo, Vaso, Ventilador, Bastao, Dichavador, FolhaEmChamas, Trituradora, Gambiarra, Regador, Tesoura, Vaporizador, Trepadeira, Sementes]:
 		var a: Arma = tipo.new()
 		if a.icone() == null:
 			return false
 		vistos[a.icone().resource_path] = true
 		a.free()
-	return vistos.size() == 10
+	return vistos.size() == 16
 
 
 ## Avança a partida um número certo de quadros e tira a foto.
@@ -412,6 +412,8 @@ func _testar_dichavador() -> void:
 	for n: int in [0, 4]:
 		moedor.nivel = n
 		moedor._espera = 0.0
+		for d in moedor._moedores:
+			d.solto = false
 		jogo.horda.limpar()
 		jogo.horda.definir_vida(3.0)
 		jogo.horda.cercar(Vector2.ZERO, 4.5, 14)
@@ -509,6 +511,228 @@ func _testar_poderes_e_fusoes() -> void:
 	jogo.reiniciar()
 
 
+func _testar_eventos_novos() -> void:
+	jogo.reiniciar()
+	jogo.set_process(false)
+	var antes := jogo.jogador.plano()
+	jogo.controle.esquivar = true
+	for i in 12:
+		jogo._process(1.0 / 60)
+		if i == 3:
+			jogo.morder(4)
+	verificar("a esquiva arranca sem levar mordida", jogo.jogador.plano().distance_to(antes) > 2.5 and jogo.vida == Principal.VIDA_MAXIMA)
+	antes = jogo.jogador.plano()
+	jogo.controle.esquivar = true
+	for i in 12:
+		jogo._process(1.0 / 60)
+	verificar("sem recarga não tem outra esquiva", jogo.jogador.plano().distance_to(antes) < 0.5 and jogo.jogador.recarga > 0.0)
+	jogo.jogador.recarga = 0.0
+	verificar("depois da recarga tem", jogo.jogador.esquivar())
+	verificar("o botão de esquiva cabe na tela", root.get_visible_rect().encloses(jogo.controle.area_esquiva) and jogo.controle.area_esquiva.size.x >= 90)
+
+	jogo.reiniciar()
+	jogo.desafio.trancar(Vector2.ZERO)
+	jogo.desafio.avancar(0.01)
+	verificar("entrar na zona começa o desafio", jogo.desafio.fase == Desafio.Fase.VALENDO)
+	jogo.desafio.avancar(0.01)
+	verificar("o desafio chama a horda", jogo.horda.total() >= 14)
+	await _rodar_quadros(20, "desafio")
+	for i in 310:
+		jogo.desafio.avancar(0.1)
+	verificar("aguentar abre o baú", jogo.desafio.feitos == 1 and jogo.itens_chao.any(func(i: ItemChao) -> bool: return i.tipo == ItemChao.Tipo.BAU))
+	jogo.desafio.trancar(Vector2.ZERO)
+	jogo.desafio.avancar(0.01)
+	jogo.jogador.position = Vector3(20, 0, 0)
+	for i in 40:
+		jogo.desafio.avancar(0.1)
+	verificar("sair da zona perde o desafio", jogo.desafio.fase == Desafio.Fase.ESPERA and jogo.desafio.feitos == 1)
+
+	jogo.reiniciar()
+	for tipo: Clima.Tipo in [Clima.Tipo.CHUVA, Clima.Tipo.VENTANIA, Clima.Tipo.MOEDAS]:
+		jogo.clima.comecar(tipo)
+		await _rodar_quadros(70, "clima_%d" % tipo)
+		for i in 240:
+			jogo.clima.avancar(0.1)
+			if jogo.clima.tipo == Clima.Tipo.NADA:
+				break
+		verificar("o clima %d começa e termina" % tipo, jogo.clima.tipo == Clima.Tipo.NADA)
+	verificar("choveu moeda", jogo.horda.gemas() + jogo.horda.ouro() > 10)
+
+	jogo.reiniciar()
+	jogo.horda.definir_vida(200.0)
+	jogo.especiais.chamar(Especiais.COZINHEIRO)
+	jogo.especiais.chamar(Especiais.ESCUDEIRO)
+	jogo.horda.cercar(Vector2.ZERO, 5.0, 16)
+	for a: Script in [Gambiarra, Regador, Cachimbo]:
+		jogo.ganhar_arma(a)
+	jogo.evoluir_armas()
+	verificar("os dois especiais entram em campo", jogo.horda.especiais().size() == 2)
+	var molhou := false
+	var riscou := false
+	for i in 300:
+		jogo.vida = 100.0
+		jogo._process(1.0 / 60)
+		if not jogo.opcoes.is_empty():
+			jogo.escolher(0)
+		molhou = molhou or jogo.horda.molhados() > 0
+		if jogo.arma(Gambiarra)._raio.visible and not riscou:
+			riscou = true
+			await foto("gambiarra")
+		if i == 200:
+			await foto("especiais")
+	verificar("o regador molha e a gambiarra solta raio", molhou and riscou)
+	verificar("o cozinheiro frita mais gente", jogo.sons.tocados.get("fritar", 0) > 0)
+	jogo.set_process(true)
+	jogo.reiniciar()
+
+
+func _testar_jardinagem() -> void:
+	for a: Script in [Tesoura, Vaporizador, Trepadeira, Sementes, Regador]:
+		jogo.reiniciar()
+		jogo.set_process(false)
+		jogo.horda.definir_vida(500.0)
+		jogo.ganhar_arma(a)
+		jogo.horda.cercar(Vector2.ZERO, 2.2, 12)
+		jogo.horda.cercar(Vector2.ZERO, 4.5, 16)
+		var golpes := 0
+		for i in 420:
+			jogo.arma(a).avancar(1.0 / 60)
+			_quadro()
+			golpes += jogo.horda.tirar_golpes().size() / 4
+		verificar("%s acerta a horda" % jogo.arma(a).nome(), golpes > 5)
+		await foto("jardim_%s" % a.get_global_name().to_lower())
+	jogo.reiniciar()
+	jogo.horda.definir_vida(500.0)
+	jogo.ganhar_arma(Trepadeira)
+	jogo.ganhar_arma(Tesoura)
+	jogo.horda.cercar(Vector2.ZERO, 2.0, 12)
+	_quadro()
+	var trepadeira := jogo.arma(Trepadeira) as Trepadeira
+	trepadeira._espera = 0.0
+	trepadeira.avancar(0.01)
+	trepadeira.avancar(0.01)
+	verificar("a trepadeira prende", jogo.horda.presos() > 0)
+	(jogo.arma(Tesoura) as Tesoura)._frente = trepadeira._galhos[0].lugar.normalized()
+	(jogo.arma(Tesoura) as Tesoura)._cortar(Vector2.ZERO, Tesoura.NIVEIS[0])
+	verificar("a tesoura corta o galho em folhas afiadas", jogo.horda.tiros() == Tesoura.LAMINAS and trepadeira._galhos[0].resta <= 0.0)
+	for com_fumaca: bool in [false, true]:
+		trepadeira._espera = 0.0
+		trepadeira.avancar(0.01)
+		var g := trepadeira._galhos[0]
+		if com_fumaca:
+			jogo.ganhar_arma(Cachimbo)
+			var n := _nuvem()
+			n.lugar = g.lugar
+		var antes := g.resta
+		trepadeira._espera = 9.0
+		trepadeira.avancar(0.1)
+		verificar("na fumaça o galho dura mais" if com_fumaca else "sem fumaça o galho gasta normal", (antes - g.resta < 0.06) == com_fumaca)
+		g.resta = 0.0
+	jogo.ganhar_arma(Vaporizador)
+	jogo.ganhar_arma(Isqueiro)
+	(jogo.arma(Vaporizador) as Vaporizador)._soprar(Vector2.ZERO, Vaporizador.NIVEIS[4])
+	verificar("com o isqueiro o vaporizador vira lança-chamas", jogo.horda.queimando() > 0)
+	jogo.reiniciar()
+	jogo.horda.definir_vida(500.0)
+	jogo.ganhar_arma(Sementes)
+	var tiros: Array[int] = []
+	for i in 2:
+		if i == 1:
+			jogo.ganhar_arma(Regador)
+		jogo.horda.limpar()
+		jogo.horda.cercar(Vector2.ZERO, 5.0, 20)
+		var sementes := jogo.arma(Sementes) as Sementes
+		for m in sementes._mudas:
+			m.resta = 0.0
+		sementes._espera = 0.0
+		for k in 100:
+			sementes.avancar(1.0 / 60)
+		tiros.append(jogo.horda.tiros())
+	verificar("adubadas, as mudas atiram em dobro", tiros[0] > 0 and tiros[1] >= tiros[0] * 2)
+	jogo.musica.tensa = true
+	for i in 90:
+		jogo.musica._process(1.0 / 60)
+	verificar("a música toca e acelera no aperto", jogo.musica.playing and jogo.musica.pitch_scale > 1.1)
+	jogo.musica.tensa = false
+	jogo.jogador.position = Vector3(-9.0, 0, -7.0)
+	await _rodar_quadros(20, "praca")
+	jogo.set_process(true)
+	jogo.reiniciar()
+
+
+func _testar_loja() -> void:
+	const ARQUIVO := "user://teste_progresso.cfg"
+	DirAccess.remove_absolute(ARQUIVO)
+	verificar("o teste não usa o progresso de verdade", jogo.progresso._arquivo == "")
+	var p := Progresso.new(ARQUIVO)
+	var vida := Progresso.MELHORIAS[0]
+	verificar("sem ouro a loja não vende", not p.comecou() and not p.comprar(vida) and not p.plantar(0, Progresso.Flor.INDICA))
+	p.ouro = 1000
+	verificar("comprar cobra e o preço sobe", p.comprar(vida) and p.ouro == 940 and p.custo(vida) == 120)
+	verificar("mais um vaso abre lugar na estufa", p.comprar(Progresso.MELHORIAS[5]) and p.vasos.size() == 3)
+	p.plantar(0, Progresso.Flor.INDICA)
+	p.plantar(1, Progresso.Flor.CASA)
+	verificar("planta ocupada não aceita outra", not p.plantar(0, Progresso.Flor.CASA) and not p.colher(0))
+	verificar("rega uma vez por partida", p.regar(0) and not p.regar(0))
+	p.fechar_partida(50, 80.0)
+	verificar("regada cresce mais depressa", p.pronta(0) and p.pronta(1))
+	verificar("colher enche o estoque", p.colher(0) and p.estoque[Progresso.Flor.INDICA] == 3 and p.vasos[0].flor < 0)
+	var lido := Progresso.new(ARQUIVO)
+	verificar("o progresso volta igual do arquivo", lido.ouro == p.ouro and lido.niveis == p.niveis and lido.estoque == p.estoque and lido.vasos == p.vasos)
+	DirAccess.remove_absolute(ARQUIVO)
+
+	jogo.reiniciar()
+	jogo.set_process(false)
+	jogo.progresso = p
+	p.niveis["chance"] = 1
+	jogo.reiniciar()
+	verificar("a melhoria de vida vale na partida", jogo.vida == 110.0)
+	p.estoque.assign([0, 1, 0])
+	jogo.entregas.avancar(Entregas.PRIMEIRA + 1.0)
+	jogo.jogador.position = jogo.entregas._ponto.position
+	jogo.entregas.avancar(0.01)
+	verificar("o cliente pede a flor do estoque", jogo.entregas.flor == Progresso.Flor.INDICA and jogo.entregas.premio() == 40)
+	jogo.jogador.position = jogo.entregas._ponto.position
+	jogo.entregas.avancar(0.01)
+	verificar("entregar gasta a flor e dá o poder", p.estoque[Progresso.Flor.INDICA] == 0 and jogo.resistente > 0.0)
+	jogo.ganhar_bonus("couro")
+	jogo.ganhar_bonus("molas")
+	verificar("os bônus valem na hora", jogo.vida == 125.0 and is_equal_approx(jogo.jogador.recarga_total, 2.7))
+	jogo.resistente = 0.0
+	jogo._protegido = 0.0
+	jogo.vida = 1.0
+	jogo.morder(4)
+	verificar("a segunda chance levanta", not jogo.acabou and jogo.vida > 60.0)
+	var guardado := p.ouro
+	jogo._protegido = 0.0
+	jogo.vida = 1.0
+	jogo.morder(4)
+	verificar("depois dela a partida acaba e o ouro fica", jogo.acabou and p.ouro == guardado + jogo.horda.ouro())
+	await foto("fim_com_loja")
+	p.plantar(0, Progresso.Flor.SATIVA)
+	p.vasos[1] = { "flor": 0, "falta": 0.0, "regado": false }
+	jogo.tela.loja.abrir(p)
+	for q in 3:
+		await process_frame
+	var tudo := jogo.tela.loja._coluna.get_global_rect()
+	verificar("a loja cabe na tela", root.get_visible_rect().encloses(tudo))
+	await foto("loja")
+	jogo.tela.loja._trocar(true)
+	await foto("estufa")
+	jogo.tela.loja._aceita_em = 0
+	jogo.tela.loja._sair()
+	verificar("abrir a porta começa outra partida", not jogo.acabou and not jogo.tela.loja.visible)
+	jogo.opcoes.assign(jogo._montar_opcoes())
+	jogo.opcoes[0] = { "titulo": Principal.BONUS[1].titulo, "texto": Principal.BONUS[1].texto, "icone": Principal.BONUS[1].icone, "nivel": 0, "maximo": 4, "nova": false, "etiqueta": "BÔNUS 2", "dica": "", "aplicar": jogo.ganhar_bonus.bind("cafe") }
+	jogo.tela.oferecer(jogo.opcoes)
+	await foto("cartas")
+	jogo.escolher(0)
+	verificar("a carta de bônus funciona", jogo.bonus.cafe == 1)
+	jogo.progresso = Progresso.new()
+	jogo.set_process(true)
+	jogo.reiniciar()
+
+
 func _testar_sons() -> void:
 	jogo.definir_teste(true)
 	jogo.sons.tocados.clear()
@@ -517,7 +741,7 @@ func _testar_sons() -> void:
 		jogo.evoluir_armas()
 	jogo.tiro_automatico = true
 	var comeco := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - comeco < 4000:
+	while Time.get_ticks_msec() - comeco < (4000 if jogo.sons.tocados.has("pancada") else 15000):
 		jogo.jogador.position = Vector3.ZERO
 		await process_frame
 		pico = maxf(pico, AudioServer.get_bus_peak_volume_left_db(0, 0))
@@ -585,7 +809,9 @@ func _testar_armas_e_itens() -> void:
 	jogo.ganhar_arma(Vaso)
 	jogo.ganhar_arma(Bastao)
 	jogo.ganhar_arma(Dichavador)
-	verificar("as oito armas ficam ativas juntas", jogo.armas.size() == 8 and jogo.por_achar.is_empty())
+	for tipo in jogo.por_achar.duplicate():
+		jogo.ganhar_arma(tipo)
+	verificar("as quatorze armas ficam ativas juntas", jogo.armas.size() == 14 and jogo.por_achar.is_empty())
 
 	var centro := jogo.jogador.plano()
 	var antes := centro.distance_to(jogo.horda.mais_proximo(centro, 20.0))
@@ -733,6 +959,8 @@ func _rodar() -> void:
 	verificar("armas param no nível 5", jogo.armas.all(func(a: Arma) -> bool: return a.nivel == 4 and a.proxima_evolucao() == ""))
 	jogo.jogador.chinelo = Jogador.CHINELO_MAXIMO
 	jogo.por_achar.clear()
+	for b in Principal.BONUS:
+		jogo.bonus[b.chave] = Principal.BONUS_MAXIMO
 	verificar("tudo no máximo não oferece cartão", jogo._montar_opcoes().is_empty())
 	await esperar(1.3)
 	var antes_do_triplo: int = jogo.horda.tiros()
@@ -795,6 +1023,9 @@ func _rodar() -> void:
 	_testar_animacoes()
 	await _testar_dichavador()
 	await _testar_poderes_e_fusoes()
+	await _testar_eventos_novos()
+	await _testar_jardinagem()
+	await _testar_loja()
 	await _testar_sons()
 	await _testar_novidades()
 	await _testar_armas_e_itens()

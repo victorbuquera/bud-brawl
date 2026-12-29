@@ -1,7 +1,8 @@
 class_name Controle
 extends Node
 ## Celular: deslizar o dedo anda. PC: WASD ou setas andam, o mouse mira e o
-## botão esquerdo atira. O botão direito imita o dedo, para testar o toque no PC.
+## botão esquerdo atira. Espaço, Shift, o botão da tela ou um segundo dedo
+## esquivam. O botão direito imita o dedo, para testar o toque no PC.
 
 const ZONA_MORTA := 6.0
 const CURSO := 46.0
@@ -11,6 +12,9 @@ const DEDO_DO_MOUSE := 1000
 var direcao := Vector2.ZERO
 var mira := Vector2.ZERO
 var atirando := false
+var esquivar := false
+## Onde fica o botão de esquiva na tela.
+var area_esquiva := Rect2()
 var _arrasto := Vector2.ZERO
 var _dedo := SEM_DEDO
 var _ancora := Vector2.ZERO
@@ -26,6 +30,10 @@ func _input(evento: InputEvent) -> void:
 
 func _unhandled_input(evento: InputEvent) -> void:
 	if evento is InputEventScreenTouch:
+		var outro_dedo: bool = _dedo != SEM_DEDO and evento.index != _dedo
+		if evento.pressed and (outro_dedo or area_esquiva.has_point(evento.position)):
+			esquivar = true
+			return
 		_apertar(evento.index, evento.position, evento.pressed)
 	elif evento is InputEventScreenDrag:
 		# Um dedo que ficou apoiado durante a escolha volta a mandar ao se mexer.
@@ -37,11 +45,19 @@ func _unhandled_input(evento: InputEvent) -> void:
 			if evento.button_index == MOUSE_BUTTON_RIGHT:
 				_apertar(DEDO_DO_MOUSE, evento.position, evento.pressed)
 			elif evento.button_index == MOUSE_BUTTON_LEFT and evento.pressed:
-				atirando = true
+				if area_esquiva.has_point(evento.position):
+					esquivar = true
+				else:
+					atirando = true
 		elif evento is InputEventMouseMotion:
 			if evento.button_mask & MOUSE_BUTTON_MASK_LEFT:
 				atirando = true
 			_mover(DEDO_DO_MOUSE, evento.position)
+
+
+func _unhandled_key_input(evento: InputEvent) -> void:
+	if evento.pressed and not evento.echo and evento.physical_keycode in [KEY_SPACE, KEY_SHIFT]:
+		esquivar = true
 
 
 func atualizar() -> void:
@@ -60,6 +76,7 @@ func soltar() -> void:
 	_arrasto = Vector2.ZERO
 	direcao = Vector2.ZERO
 	atirando = false
+	esquivar = false
 
 
 func _notification(aviso: int) -> void:

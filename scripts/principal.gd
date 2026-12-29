@@ -7,7 +7,15 @@ const HORDA_MAXIMA := 600
 ## Tipos de tiro do C++.
 const SEMENTE := 0
 const FOGO := 1
+const LAMINA := 2
 const VIDA_MAXIMA := 100.0
+const BONUS: Array[Dictionary] = [
+	{ "chave": "couro", "titulo": "Casca grossa", "texto": "+15 de vida máxima,\ne já vem cheia.", "icone": preload("res://icones/coracao.svg") },
+	{ "chave": "cafe", "titulo": "Café coado", "texto": "Todas as armas ficam\n6% mais rápidas.", "icone": preload("res://icones/cafe.svg") },
+	{ "chave": "adubo", "titulo": "Adubo especial", "texto": "+8% de dano em tudo.\nCheiro incluso.", "icone": preload("res://icones/flor.svg") },
+	{ "chave": "molas", "titulo": "Molas no pé", "texto": "A esquiva recarrega\n10% mais rápido.", "icone": preload("res://icones/esquiva.svg") },
+]
+const BONUS_MAXIMO := 5
 const CURA_COMIDA := 30.0
 const INTERVALO_MORDIDA := 0.6
 const MAXIMO_ITENS_CHAO := 12
@@ -17,6 +25,8 @@ const SEGUNDOS_MEDINDO := 8.0
 const PRIMEIRO_CERCO := 30.0
 const ENTRE_CERCOS := 45.0
 const AVISO_DO_CERCO := 2.0
+## A música continua agitada por este tempo depois que o cerco fecha.
+const DEPOIS_DO_CERCO := 10.0
 const RAIO_DO_CERCO := 8.5
 const PRIMEIRO_CHEFE := 60.0
 const ENTRE_CHEFES := 90.0
@@ -40,12 +50,20 @@ var itens_chao: Array[ItemChao] = []
 var por_achar: Array[Script] = []
 var vida := VIDA_MAXIMA
 var acabou := false
+var progresso: Progresso
+## Níveis das cartas de bônus desta partida.
+var bonus := {}
+var _segundas_chances := 0
 var chefes := 0
 var cercos := 0
 var entregas := Entregas.new()
+var clima := Clima.new()
+var desafio := Desafio.new()
+var especiais := Especiais.new()
 var efeitos := Efeitos.new()
 var fagulhas := Fagulhas.new()
 var sons := Sons.new()
+var musica := Musica.new()
 var controle := Controle.new()
 ## No celular uma mão só basta: o dedo anda e o estilingue mira sozinho.
 var tiro_automatico := OS.has_feature("mobile")
@@ -84,6 +102,9 @@ var _experiencia_vista := 0
 
 
 func _ready() -> void:
+	# Teste, robô e medição rodam sem arquivo, para não mexer no progresso real.
+	var de_verdade: bool = get_tree().get_script() == null and "--medir" not in OS.get_cmdline_user_args()
+	progresso = Progresso.new(Progresso.ARQUIVO if de_verdade else "")
 	add_child(mapa)
 	jogador.limite = Mapa.MEIA_ARENA
 	add_child(jogador)
@@ -91,8 +112,15 @@ func _ready() -> void:
 	add_child(efeitos)
 	add_child(fagulhas)
 	add_child(sons)
+	add_child(musica)
 	entregas.jogo = self
 	add_child(entregas)
+	clima.jogo = self
+	desafio.jogo = self
+	especiais.jogo = self
+	add_child(clima)
+	add_child(desafio)
+	add_child(especiais)
 	_coroa.mesh = Salgadinhos.coroa()
 	_coroa.material_override = Malha.material()
 	_coroa.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -118,8 +146,15 @@ func _ready() -> void:
 		tela.mostrar_som(sons.ligado)
 		sons.tocar("toque"))
 	tela.mostrar_som(sons.ligado)
+	tela.loja_pedida.connect(func() -> void: tela.loja.abrir(progresso))
+	tela.loja.mexeu.connect(func(som: String) -> void: sons.tocar(som))
+	tela.loja.porta_aberta.connect(func() -> void:
+		reiniciar()
+		_ensinar())
 	reiniciar()
 	_ensinar()
+	if progresso.comecou():
+		tela.loja.abrir(progresso)
 	if "--medir" in OS.get_cmdline_user_args():
 		definir_teste(true)
 		await medir_tudo()
@@ -135,6 +170,7 @@ func _criar_horda() -> void:
 	var tiros: Array[MultiMesh] = [
 		_novo_lote(Estilingue.semente(), Malha.material()),
 		_novo_lote(Isqueiro.labareda(), Malha.material()),
+		_novo_lote(Planta.lamina(), Malha.material()),
 	]
 	var gemas: Array[MultiMesh] = [
 		_novo_lote(ItemChao.gema(), Malha.material(0.6)),
@@ -167,7 +203,11 @@ func reiniciar() -> void:
 	_experiencia_do_nivel = 0
 	_protegido = 0.0
 	acabou = false
-	vida = VIDA_MAXIMA
+	bonus.clear()
+	_segundas_chances = progresso.nivel("chance")
+	_aplicar_melhorias()
+	vida = vida_maxima()
+	camera.look_at_from_position(CAMERA_BASE * _zoom, Vector3.ZERO)
 	chefes = 0
 	cercos = 0
 	_proximo_cerco = PRIMEIRO_CERCO
@@ -192,6 +232,9 @@ func reiniciar() -> void:
 	controle.soltar()
 	horda.limpar()
 	horda.definir_vida(vida_do_inimigo(1))
+	clima.limpar()
+	desafio.limpar()
+	especiais.limpar()
 	efeitos.limpar()
 	fagulhas.limpar()
 	_ouro_visto = 0
@@ -200,8 +243,25 @@ func reiniciar() -> void:
 	_recolher_armas()
 	equipar(Estilingue.new())
 	colocar_item(Folha.new(), LUGAR_DA_FOLHA)
-	por_achar.assign([Isqueiro, Cachimbo, Vaso, Ventilador, Bastao, Dichavador])
+	por_achar.assign([Isqueiro, Cachimbo, Vaso, Ventilador, Bastao, Dichavador, Gambiarra, Regador, Tesoura, Vaporizador, Trepadeira, Sementes])
 	medidor.zerar()
+
+
+func vida_maxima() -> float:
+	return VIDA_MAXIMA + 10.0 * progresso.nivel("vida") + 15.0 * bonus.get("couro", 0)
+
+
+func _aplicar_melhorias() -> void:
+	jogador.tenis = progresso.nivel("passo")
+	jogador.recarga_total = Jogador.RECARGA_ESQUIVA * (1.0 - 0.08 * progresso.nivel("esquiva")) * (1.0 - 0.1 * bonus.get("molas", 0))
+	horda.definir_fator_dano(1.0 + 0.05 * progresso.nivel("dano") + 0.08 * bonus.get("adubo", 0))
+
+
+func ganhar_bonus(chave: String) -> void:
+	bonus[chave] = bonus.get(chave, 0) + 1
+	_aplicar_melhorias()
+	if chave == "couro":
+		vida = vida_maxima()
 
 
 func abates() -> int:
@@ -264,7 +324,7 @@ func soltar_item(tipo: ItemChao.Tipo, onde: Vector2) -> void:
 func usar_item(tipo: ItemChao.Tipo) -> void:
 	match tipo:
 		ItemChao.Tipo.COMIDA:
-			vida = minf(VIDA_MAXIMA, vida + CURA_COMIDA)
+			vida = minf(vida_maxima(), vida + CURA_COMIDA)
 			fagulhas.estourar(jogador.position + Vector3.UP, 12, Fagulhas.VERDES, 3.0, 0.13, 0.7, 4.0)
 			sons.tocar("comida")
 			avisar("Comida de verdade! +%d de vida" % CURA_COMIDA, 1.5)
@@ -447,14 +507,23 @@ func _cuidar_dos_itens() -> void:
 
 
 func morder(quantos: int) -> void:
-	if modo_teste or _protegido > 0.0 or invencivel > 0.0:
+	if modo_teste or _protegido > 0.0 or invencivel > 0.0 or jogador.esquivando > 0.0:
 		return
 	_protegido = INTERVALO_MORDIDA
 	vida -= (3.0 + minf(quantos, 4.0)) * (COURO_GROSSO if resistente > 0.0 else 1.0)
 	jogador.mordido()
 	sons.tocar("mordida")
-	if vida <= 0.0:
+	if vida <= 0.0 and _segundas_chances > 0:
+		_segundas_chances -= 1
+		vida = vida_maxima() * 0.5
+		_protegido = 2.0
+		horda.empurrar(jogador.plano(), Vector2.DOWN, 6.0, PI, 26.0)
+		efeitos.onda(jogador.plano(), 6.0, Color(0.5, 1.0, 0.45, 0.8))
+		sons.tocar("conquista")
+		avisar("Segunda chance!\nLevanta que tem entrega.", 2.5, preload("res://icones/coracao.svg"), Tela.VERDE)
+	elif vida <= 0.0:
 		acabou = true
+		progresso.fechar_partida(horda.ouro(), _tempo)
 		jogador.cair()
 		sons.tocar("fim")
 		controle.soltar()
@@ -521,6 +590,10 @@ func _montar_opcoes() -> Array[Dictionary]:
 		nova.free()
 	if jogador.chinelo < Jogador.CHINELO_MAXIMO:
 		lista.append({ "titulo": "Chinelo", "icone": preload("res://icones/chinelo.svg"), "nivel": jogador.chinelo - 1, "maximo": Jogador.CHINELO_MAXIMO - 1, "nova": false, "dica": "", "texto": "Anda 8% mais rápido.\nDe meia, claro.", "aplicar": func() -> void: jogador.chinelo += 1 })
+	for b in BONUS:
+		var atual: int = bonus.get(b.chave, 0)
+		if atual < BONUS_MAXIMO:
+			lista.append({ "titulo": b.titulo, "texto": b.texto, "icone": b.icone, "nivel": atual - 1, "maximo": BONUS_MAXIMO - 1, "nova": false, "etiqueta": "BÔNUS %d" % (atual + 1), "dica": "", "aplicar": ganhar_bonus.bind(b.chave) })
 	lista.shuffle()
 	return lista.slice(0, 3)
 
@@ -602,7 +675,7 @@ func _pegar_tudo() -> void:
 
 
 func _ensinar() -> void:
-	avisar("Deslize o dedo para andar." if OS.has_feature("mobile") else "WASD ou setas andam. Clique para atirar.", 5.0)
+	avisar("Deslize o dedo para andar.\nToque com outro dedo para esquivar." if OS.has_feature("mobile") else "WASD anda, clique atira, espaço esquiva.", 5.0)
 
 
 func definir_quantidade(n: int) -> void:
@@ -654,7 +727,12 @@ func _process(dt: float) -> void:
 	var quadro_ms := (agora - _ultimo_quadro) / 1000.0
 	var primeiro := _ultimo_quadro == 0
 	_ultimo_quadro = agora
+	musica.baixinho = acabou or not opcoes.is_empty() or tela.loja.visible
+	if tela.loja.visible:
+		controle.soltar()
+		return
 	if not opcoes.is_empty():
+		controle.esquivar = false
 		return
 	dt = minf(dt, 0.05)
 	if acabou:
@@ -666,7 +744,14 @@ func _process(dt: float) -> void:
 	fagulhas.avancar(dt)
 	controle.atualizar()
 	jogador.direcao = controle.direcao
+	if controle.esquivar:
+		controle.esquivar = false
+		if jogador.esquivar():
+			sons.tocar("esquiva")
+			fagulhas.estourar(jogador.position + Vector3.UP * 0.3, 10, Fagulhas.POEIRA, 3.0, 0.2, 0.45)
 	jogador.avancar(dt)
+	tela.esquiva.parte = 1.0 - jogador.recarga / jogador.recarga_total
+	controle.area_esquiva = tela.esquiva.get_global_rect()
 	var livre := horda.afastar(jogador.plano(), Jogador.RAIO)
 	jogador.position = Vector3(livre.x, 0, livre.y)
 	for item in itens.duplicate():
@@ -677,9 +762,12 @@ func _process(dt: float) -> void:
 	if not modo_teste:
 		_cuidar_dos_eventos()
 		entregas.avancar(dt)
+		clima.avancar(dt)
+		desafio.avancar(dt)
+		especiais.avancar(dt)
 	_cuidar_dos_poderes(dt)
 	for a in armas:
-		a.avancar(dt * jogador.pressa)
+		a.avancar(dt * jogador.pressa * (1.0 + 0.06 * bonus.get("cafe", 0)))
 	if not modo_teste:
 		horda.definir_alvo(mini(HORDA_MAXIMA, HORDA_INICIAL + int(_tempo * 0.8 + _tempo * _tempo * 0.009)))
 	var folha := _folha()
@@ -689,6 +777,8 @@ func _process(dt: float) -> void:
 	tela.marcas.golpear(golpes)
 	_soltar_fagulhas(golpes, dt)
 	_mostrar_chefe()
+	musica.tensa = not acabou and (horda.chefe() != null or desafio.fase == Desafio.Fase.VALENDO or _cerco_avisado or _tempo < _proximo_cerco - ENTRE_CERCOS + DEPOIS_DO_CERCO and cercos > 0)
+	especiais.mostrar(dt)
 	if contatos > 0:
 		morder(contatos)
 	if not modo_teste and not acabou:
@@ -700,7 +790,7 @@ func _process(dt: float) -> void:
 	_zoom = lerpf(_zoom, alvo_zoom, 1.0 - exp(-5.0 * dt))
 	camera.position = jogador.position + CAMERA_BASE * _zoom
 	camera.look_at(jogador.position)
-	tela.marcas.atualizar(dt, camera, jogador.position, maxf(vida, 0.0) / VIDA_MAXIMA, entregas.alvo(), entregas.resta if entregas.fase == Entregas.Fase.LEVAR else 0.0)
+	tela.marcas.atualizar(dt, camera, jogador.position, maxf(vida, 0.0) / vida_maxima(), entregas.alvo() if entregas.alvo() != null else desafio.alvo(), entregas.resta if entregas.fase == Entregas.Fase.LEVAR else 0.0)
 	_atualizar_textos()
 
 
@@ -713,7 +803,7 @@ func _atualizar_textos() -> void:
 	_proximo_texto = Time.get_ticks_msec() / 1000.0 + 0.2
 	tela.placar(nivel, abates(), horda.ouro(), int(_tempo))
 	tela.mostrar_armas(armas)
-	tela.mostrar_poderes({ preload("res://icones/indica.svg"): resistente, preload("res://icones/sativa.svg"): ligeiro, preload("res://icones/baseado.svg"): invencivel })
+	tela.mostrar_poderes({ preload("res://icones/indica.svg"): resistente, preload("res://icones/sativa.svg"): ligeiro, preload("res://icones/baseado.svg"): invencivel, preload("res://icones/bau.svg"): desafio.resta, preload("res://icones/chuva.svg"): clima.resta if clima.tipo == Clima.Tipo.CHUVA else 0.0 })
 	if not modo_teste:
 		tela.numeros("FPS: %d" % Engine.get_frames_per_second())
 		return

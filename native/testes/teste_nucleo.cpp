@@ -302,6 +302,65 @@ int main() {
 		VERIFICAR(h.golpes.size() == (size_t)bud::MAX_GOLPES * bud::FLOATS_POR_GOLPE);
 	}
 	{
+		// O Escudeiro cobre os vizinhos, não a si mesmo; caído ele, a proteção acaba.
+		bud::HordaNucleo h;
+		h.configurar(100, 35);
+		h.definir_vida(10);
+		h.soltar_especial(10, 0, bud::ESCUDEIRO, 20);
+		h.adicionar(11.5f, 0, 0);
+		h.adicionar(-15, 0, 0);
+		h.avancar(0.016f, 0, 0);
+		VERIFICAR(h.protegidos() == 1);
+		h.explodir(10, 0, 3, 5, false);
+		VERIFICAR(h.vida_de(0) == 15 && h.vida_de(1) == 9 && h.vida_de(2) == 10);
+		h.explodir(10, 0, 0.1f, 50, false);
+		for (int i = 0; i < 40; i++)
+			h.avancar(0.016f, 0, 0);
+		VERIFICAR(h.protegidos() == 0 && h.quedas_especiais.size() == 2);
+	}
+	{
+		// O Cozinheiro para longe do jogador e põe mais gente em campo.
+		bud::HordaNucleo h;
+		h.configurar(100, 35);
+		h.soltar_especial(9, 0, bud::COZINHEIRO, 20);
+		for (int i = 0; i < 60 * 6; i++)
+			h.avancar(1.0f / 60, 0, 0);
+		VERIFICAR(h.total() >= 6 && !h.frituras.empty());
+		VERIFICAR(h.papel_de(0) == bud::COZINHEIRO && std::hypot(h.pos_x(0), h.pos_z(0)) > 4.5f);
+	}
+	{
+		// O raio pula em cadeia sem repetir, dobra no molhado, e a água apaga o fogo.
+		bud::HordaNucleo h;
+		h.configurar(100, 35);
+		h.definir_vida(10);
+		for (int i = 0; i < 4; i++)
+			h.adicionar(3.0f + 2 * i, 0, 0);
+		h.adicionar(-20, 0, 0);
+		h.explodir(3, 0, 0.1f, 0, true);
+		VERIFICAR(h.queimando() == 1);
+		VERIFICAR(h.molhar(0, 0, 1, 0, 3.2f, 0.3f, 0, 0) == 1 && h.queimando() == 0 && h.molhados() == 1);
+		VERIFICAR(h.raio(0, 0, 5, 9, 1).size() == 8);
+		VERIFICAR(h.vida_de(0) == 8 && h.vida_de(3) == 9 && h.vida_de(4) == 10);
+		h.definir_chuva(true);
+		h.explodir(9, 0, 0.1f, 0, true);
+		h.avancar(0.016f, 0, 0);
+		VERIFICAR(h.queimando() == 0);
+	}
+	{
+		// Preso não anda; solto, volta a andar.
+		bud::HordaNucleo h;
+		h.configurar(10, 35);
+		h.definir_vida(10);
+		h.adicionar(10, 0, 0);
+		VERIFICAR(h.enredar(10, 0, 1, 1, 0.5f) == 1 && h.presos() == 1 && h.vida_de(0) == 9);
+		for (int i = 0; i < 25; i++)
+			h.avancar(0.016f, 0, 0);
+		VERIFICAR(h.pos_x(0) == 10);
+		for (int i = 0; i < 60; i++)
+			h.avancar(0.016f, 0, 0);
+		VERIFICAR(h.presos() == 0 && h.pos_x(0) < 9.5f);
+	}
+	{
 		// A fumaça machuca e segura só quem está dentro dela, e o efeito passa.
 		bud::HordaNucleo h;
 		h.configurar(10, 35);

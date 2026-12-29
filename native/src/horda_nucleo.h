@@ -7,14 +7,14 @@ namespace bud {
 constexpr int TIPOS = 3;
 constexpr int MAX_PONTAS = 8;
 constexpr int MAX_TIROS = 256;
-constexpr int TIPOS_TIRO = 2;
+constexpr int TIPOS_TIRO = 3;
 constexpr int MAX_GEMAS = 512;
 constexpr int MAX_TOMBADOS = 128;
 constexpr int MAX_GOLPES = 64;
 constexpr int FLOATS_POR_GOLPE = 4;
 enum TipoGema { EXPERIENCIA = 0, OURO = 1 };
 constexpr int TIPOS_GEMA = 2;
-enum TipoTiro { SEMENTE = 0, FOGO = 1 };
+enum TipoTiro { SEMENTE = 0, FOGO = 1, LAMINA = 2 };
 constexpr int FLOATS_POR_INSTANCIA = 20;
 
 constexpr int MAX_FOLHAS = 4;
@@ -54,6 +54,8 @@ struct Gema {
 	int tipo;
 };
 
+enum Papel { COMUM = 0, COZINHEIRO = 1, ESCUDEIRO = 2 };
+
 class HordaNucleo {
 public:
 	void configurar(int capacidade, float meia_arena);
@@ -72,6 +74,21 @@ public:
 	// Machuca e deixa lento quem está na nuvem.
 	int enfumacar(float px, float pz, float raio, float dano, float segundos);
 	int lentos() const;
+	// Machuca e segura no lugar quem está no emaranhado.
+	int enredar(float px, float pz, float raio, float dano, float segundos);
+	int presos() const;
+	// Como golpear_cone, mas apaga o fogo e deixa molhado.
+	int molhar(float px, float pz, float dx, float dz, float alcance, float meia_abertura, float dano, float recuo);
+	int molhados() const;
+	void definir_fator_dano(float f) { fator_dano = f; }
+	void definir_chuva(bool sim) { chuva = sim; }
+	// Pula de inimigo em inimigo; devolve x, z de cada um atingido.
+	std::vector<float> raio(float px, float pz, float alcance, int saltos, float dano);
+	void soltar_especial(float px, float pz, int papel_novo, float vida_total);
+	int papel_de(int i) const { return (int)papel[i]; }
+	int protegidos() const;
+	// Onde um Cozinheiro acabou de fritar gente e onde um especial caiu: x, z.
+	std::vector<float> frituras, quedas_especiais;
 	void empurrar(float px, float pz, float dx, float dz, float alcance, float meia_abertura, float forca);
 	int golpear_cone(float px, float pz, float dx, float dz, float alcance, float meia_abertura, float dano, bool com_fogo = true, float recuo = 3);
 	// Fecha um anel de inimigos do mesmo tipo em volta do ponto; devolve quantos couberam.
@@ -110,7 +127,10 @@ public:
 private:
 	float sortear();
 	void nascer(float jogador_x, float jogador_z);
+	float porte_de(int i) const;
 	float raio_de(int i) const;
+	void proteger();
+	void cozinhar(int i, float dt);
 	void ferir(int i, float dano, bool com_fogo);
 	void recuar(int i, float rx, float rz);
 	void remover(int i);
@@ -123,7 +143,7 @@ private:
 	void avancar_gemas(float dt, float jogador_x, float jogador_z);
 	bool folha_acerta(float px, float pz, float raio) const;
 
-	std::vector<float> x, z, dir_x, dir_z, recuo_x, recuo_z, vida, brilho, espera, fase, velocidade, fogo, brasa, nascendo, lento;
+	std::vector<float> x, z, dir_x, dir_z, recuo_x, recuo_z, vida, brilho, espera, fase, velocidade, fogo, brasa, nascendo, lento, molhado, escudo, papel, relogio, preso;
 	std::vector<Tombado> tombados;
 	std::vector<Projetil> projeteis;
 	std::vector<Gema> chao;
@@ -138,6 +158,8 @@ private:
 	float base_mundo_x = 0, base_mundo_z = 0;
 	float copia_x[MAX_FOLHAS] = {}, copia_z[MAX_FOLHAS] = {};
 	float ponta_mundo_x[MAX_PONTAS] = {}, ponta_mundo_z[MAX_PONTAS] = {};
+	bool chuva = false;
+	float fator_dano = 1;
 	int por_tipo[TIPOS] = {};
 	float vida_inicial = 2;
 	int capacidade = 0, alvo = 0, total_abates = 0, lado = 0;
