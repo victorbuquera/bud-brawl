@@ -11,139 +11,309 @@ signal recomeco_pedido
 const QUANTIDADES: Array[int] = [500, 1000, 2000, 4000]
 const ESPERA_ESCOLHA := 400
 const ESPERA_FIM := 600
+const ESCURO := Color("21182f")
+const FUNDO := Color("33254f")
+const VERDE := Color("6fe05f")
+const OURO := Color("ffd23f")
+const AZUL := Color("4fc3f7")
+const PERIGO := Color("ff4d5a")
+const LARGURA_CARTOES := 560.0
 
-var _placar := Label.new()
-var _numeros := Label.new()
-var _aviso := Label.new()
-var _botao_teste := Button.new()
-var _painel := VBoxContainer.new()
+var marcas := Marcas.new()
+var _tema := Theme.new()
 var _margem := MarginContainer.new()
-var _barra := ProgressBar.new()
-var _barra_vida := ProgressBar.new()
+var _nivel := Label.new()
+var _experiencia := ProgressBar.new()
+var _ouro := Label.new()
+var _abates := Label.new()
+var _relogio := Label.new()
+var _numeros := Label.new()
+var _botao_teste := Button.new()
+var _armas := HBoxContainer.new()
+var _armas_vistas := ""
+var _linha_chefe := HBoxContainer.new()
+var _nome_chefe := Label.new()
+var _vida_chefe := ProgressBar.new()
+var _faixa := PanelContainer.new()
+var _aviso := Label.new()
+var _icone_aviso := TextureRect.new()
+var _painel := VBoxContainer.new()
 var _escolha := ColorRect.new()
 var _cartoes := VBoxContainer.new()
 var _aceita_escolha_em := 0
 var _fim := ColorRect.new()
-var _resumo := Label.new()
+var _resumo := GridContainer.new()
 var _botao_de_novo := Button.new()
 var _aceita_recomeco_em := 0
 
 
 func _ready() -> void:
+	_montar_tema()
+	marcas.fonte = _tema.default_font
+	add_child(marcas)
+	_margem.theme = _tema
 	_margem.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_margem.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_margem)
-	var coluna := VBoxContainer.new()
-	coluna.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var coluna := _solta(VBoxContainer.new())
+	coluna.add_theme_constant_override("separation", 8)
 	_margem.add_child(coluna)
 
-	var topo := HBoxContainer.new()
-	topo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	coluna.add_child(topo)
-	_texto(_placar, 20)
-	_placar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_placar.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	topo.add_child(_placar)
-	_botao(_botao_teste, "Modo teste")
-	_botao_teste.toggle_mode = true
-	_botao_teste.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	_botao_teste.toggled.connect(func(l: bool) -> void: teste_pedido.emit(l))
-	topo.add_child(_botao_teste)
+	_medida(_experiencia, 24, AZUL)
+	coluna.add_child(_experiencia)
+	_texto(_nivel, 16)
+	_nivel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_nivel.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_nivel.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_experiencia.add_child(_nivel)
 
-	_medida(_barra_vida, 22, Color("f0384a"))
-	_barra_vida.value = 1.0
-	coluna.add_child(_barra_vida)
-	_medida(_barra, 12, Color("4fc24a"))
-	coluna.add_child(_barra)
+	_montar_topo(coluna)
+	_solta(_armas).add_theme_constant_override("separation", 5)
+	coluna.add_child(_armas)
+	_montar_chefe(coluna)
+	_montar_aviso(coluna)
 
-	_texto(_numeros, 17)
-	coluna.add_child(_numeros)
-
-	var meio := Control.new()
+	var meio := _solta(Control.new())
 	meio.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	meio.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	coluna.add_child(meio)
-
-	_texto(_aviso, 26)
-	_aviso.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_aviso.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	coluna.add_child(_aviso)
-
-	_painel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	coluna.add_child(_painel)
-	var linha := HBoxContainer.new()
-	linha.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_painel.add_child(linha)
-	for n in QUANTIDADES:
-		var b := Button.new()
-		_botao(b, str(n))
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.pressed.connect(func() -> void: quantidade_pedida.emit(n))
-		linha.add_child(b)
-	var linha2 := HBoxContainer.new()
-	linha2.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_painel.add_child(linha2)
-	var evoluir := Button.new()
-	_botao(evoluir, "Evoluir armas")
-	evoluir.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	evoluir.pressed.connect(func() -> void: nivel_pedido.emit())
-	linha2.add_child(evoluir)
-	var medir := Button.new()
-	_botao(medir, "Medir tudo")
-	medir.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	medir.pressed.connect(func() -> void: medicao_pedida.emit())
-	linha2.add_child(medir)
-	_painel.hide()
+	_montar_teste(coluna)
 	_montar_escolha()
 	_montar_fim()
 	get_viewport().size_changed.connect(_ajustar_margens)
 	_ajustar_margens()
 
 
-## Parte de 0 a 1 da vida do personagem.
-func vida(parte: float) -> void:
-	_barra_vida.value = parte
+func _montar_tema() -> void:
+	var fonte := FontVariation.new()
+	fonte.base_font = ThemeDB.fallback_font
+	fonte.variation_embolden = 0.9
+	_tema.default_font = fonte
+	_tema.default_font_size = 18
+	_tema.set_stylebox("normal", "Button", caixa(Color("4a3670"), Color("7a5cb5"), 2, 12))
+	_tema.set_stylebox("hover", "Button", caixa(Color("5b4488"), Color("a487e0"), 2, 12))
+	_tema.set_stylebox("pressed", "Button", caixa(Color("382858"), OURO, 2, 12))
+	_tema.set_stylebox("panel", "PanelContainer", caixa(Color(FUNDO, 0.94), Color("7a5cb5"), 3, 18, 14))
 
 
-func mostrar_fim(nivel: int, derrotados: int, segundos: int) -> void:
-	@warning_ignore("integer_division")
-	var minutos := segundos / 60
-	_resumo.text = "Você aguentou %d:%02d\nNível: %d\nDerrotados: %d" % [minutos, segundos % 60, nivel, derrotados]
+func _montar_topo(coluna: Control) -> void:
+	var topo := _solta(HBoxContainer.new())
+	coluna.add_child(topo)
+	var contas := _solta(HBoxContainer.new())
+	contas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	contas.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	contas.add_theme_constant_override("separation", 4)
+	topo.add_child(contas)
+	for par: Array in [["ouro", _ouro], ["abates", _abates]]:
+		var ficha := _solta(PanelContainer.new())
+		ficha.add_theme_stylebox_override("panel", caixa(Color(FUNDO, 0.88), Color("7a5cb5"), 2, 14, 4))
+		contas.add_child(ficha)
+		var dentro := _solta(HBoxContainer.new())
+		ficha.add_child(dentro)
+		dentro.add_child(_imagem(load("res://icones/%s.svg" % par[0]), 28))
+		_texto(par[1], 19)
+		par[1].custom_minimum_size.x = 34
+		dentro.add_child(par[1])
+	_texto(_relogio, 32)
+	_relogio.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	topo.add_child(_relogio)
+	var direita := _solta(VBoxContainer.new())
+	direita.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	direita.add_theme_constant_override("separation", 2)
+	topo.add_child(direita)
+	_botao(_botao_teste, "Teste")
+	_botao_teste.custom_minimum_size = Vector2(84, 40)
+	_botao_teste.add_theme_font_size_override("font_size", 16)
+	_botao_teste.toggle_mode = true
+	_botao_teste.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_botao_teste.toggled.connect(func(l: bool) -> void: teste_pedido.emit(l))
+	direita.add_child(_botao_teste)
+	_texto(_numeros, 14)
+	_numeros.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	direita.add_child(_numeros)
+
+
+func _montar_chefe(coluna: Control) -> void:
+	_solta(_linha_chefe).add_theme_constant_override("separation", 8)
+	coluna.add_child(_linha_chefe)
+	_linha_chefe.add_child(_imagem(preload("res://icones/chefe.svg"), 40))
+	var lado := _solta(VBoxContainer.new())
+	lado.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lado.add_theme_constant_override("separation", 0)
+	_linha_chefe.add_child(lado)
+	_texto(_nome_chefe, 18)
+	_nome_chefe.add_theme_color_override("font_color", OURO)
+	lado.add_child(_nome_chefe)
+	_medida(_vida_chefe, 18, PERIGO)
+	lado.add_child(_vida_chefe)
+	_linha_chefe.hide()
+
+
+func _montar_aviso(coluna: Control) -> void:
+	_faixa.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_faixa.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	coluna.add_child(_faixa)
+	var linha := _solta(HBoxContainer.new())
+	linha.add_theme_constant_override("separation", 12)
+	_faixa.add_child(linha)
+	_arrumar_imagem(_icone_aviso, 48)
+	linha.add_child(_icone_aviso)
+	_texto(_aviso, 21)
+	_aviso.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	linha.add_child(_aviso)
+	_faixa.hide()
+
+
+func _montar_teste(coluna: Control) -> void:
+	coluna.add_child(_solta(_painel))
+	var linha := _solta(HBoxContainer.new())
+	_painel.add_child(linha)
+	for n in QUANTIDADES:
+		_botao_do_painel(linha, str(n), func() -> void: quantidade_pedida.emit(n))
+	var linha2 := _solta(HBoxContainer.new())
+	_painel.add_child(linha2)
+	_botao_do_painel(linha2, "Evoluir armas", func() -> void: nivel_pedido.emit())
+	_botao_do_painel(linha2, "Medir tudo", func() -> void: medicao_pedida.emit())
+	_painel.hide()
+
+
+func _botao_do_painel(linha: Control, texto: String, ao_clicar: Callable) -> void:
+	var b := Button.new()
+	_botao(b, texto)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.pressed.connect(ao_clicar)
+	linha.add_child(b)
+
+
+func placar(nivel: int, abates: int, ouro: int, segundos: int) -> void:
+	_nivel.text = "Nível %d" % nivel
+	_abates.text = str(abates)
+	_ouro.text = str(ouro)
+	_relogio.text = _tempo(segundos)
+
+
+func mostrar_armas(armas: Array[Arma]) -> void:
+	var agora := " ".join(armas.map(func(a: Arma) -> String: return a.descricao()))
+	if agora == _armas_vistas:
+		return
+	_armas_vistas = agora
+	_esvaziar(_armas)
+	for a in armas:
+		_armas.add_child(Casa.new(a.icone(), a.nivel, a.maximo(), 54))
+
+
+## Parte negativa esconde a barra.
+func chefe(nome: String, parte: float) -> void:
+	_linha_chefe.visible = parte >= 0.0
+	_nome_chefe.text = nome
+	_vida_chefe.value = parte
+
+
+func progresso(parte: float) -> void:
+	_experiencia.value = parte
+
+
+func numeros(texto: String) -> void:
+	_numeros.text = texto
+
+
+func avisar(texto: String, icone: Texture2D = null, cor := Color("7a5cb5")) -> void:
+	_faixa.visible = texto != ""
+	_aviso.text = texto
+	_icone_aviso.texture = icone
+	_icone_aviso.visible = icone != null
+	_faixa.add_theme_stylebox_override("panel", caixa(Color(FUNDO, 0.94), cor, 3, 18, 12))
+
+
+func mostrar_teste(ligado: bool) -> void:
+	_painel.visible = ligado
+	_botao_teste.set_pressed_no_signal(ligado)
+	_botao_teste.text = "Voltar" if ligado else "Teste"
+
+
+func mostrar_fim(nivel: int, derrotados: int, ouro: int, entregas: int, segundos: int) -> void:
+	_esvaziar(_resumo)
+	for par: Array in [
+		[null, "Você aguentou", _tempo(segundos)],
+		[null, "Nível", str(nivel)],
+		[preload("res://icones/abates.svg"), "Derrotados", str(derrotados)],
+		[preload("res://icones/ouro.svg"), "Ouro", str(ouro)],
+		[preload("res://icones/pacote.svg"), "Entregas", str(entregas)],
+	]:
+		_resumo.add_child(_imagem(par[0], 40))
+		for i in [1, 2]:
+			var l := Label.new()
+			_texto(l, 24)
+			l.text = par[i]
+			if i == 1:
+				l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			else:
+				l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+				l.add_theme_color_override("font_color", OURO)
+			_resumo.add_child(l)
 	# O dedo que estava andando na hora da derrota não deve recomeçar sem querer.
 	_aceita_recomeco_em = Time.get_ticks_msec() + ESPERA_FIM
+	marcas.hide()
 	_fim.show()
 
 
 func fechar_fim() -> void:
+	marcas.show()
 	_fim.hide()
 
 
-func progresso(parte: float) -> void:
-	_barra.value = parte
-
-
 func oferecer(opcoes: Array[Dictionary]) -> void:
-	for velho in _cartoes.get_children():
-		_cartoes.remove_child(velho)
-		velho.queue_free()
+	_esvaziar(_cartoes)
 	var titulo := Label.new()
-	_texto(titulo, 30)
-	titulo.text = "Subiu de nível! Escolha:"
+	_texto(titulo, 34)
+	titulo.text = "Subiu de nível!"
+	titulo.add_theme_color_override("font_color", OURO)
 	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_cartoes.add_child(titulo)
 	for i in opcoes.size():
-		var b := Button.new()
-		_botao(b, "%d. %s\n%s" % [i + 1, opcoes[i].titulo, opcoes[i].texto])
-		b.custom_minimum_size = Vector2(0, 124)
-		b.add_theme_font_size_override("font_size", 21)
-		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		# Um clique que começou antes da espera não pode escolher ao soltar.
-		b.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
-		b.pressed.connect(_escolher.bind(i))
-		_cartoes.add_child(b)
+		_cartoes.add_child(_cartao(i, opcoes[i]))
 	# Quem está clicando para atirar não deve escolher um cartão sem querer.
 	_aceita_escolha_em = Time.get_ticks_msec() + ESPERA_ESCOLHA
 	_escolha.show()
+
+
+func _cartao(i: int, opcao: Dictionary) -> Button:
+	var nova: bool = opcao.nova
+	var cor := OURO if nova else VERDE
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(0, 158)
+	# Um clique que começou antes da espera não pode escolher ao soltar.
+	b.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
+	b.add_theme_stylebox_override("normal", caixa(FUNDO, cor.darkened(0.25), 3, 20))
+	b.add_theme_stylebox_override("hover", caixa(FUNDO.lightened(0.1), cor, 4, 20))
+	b.add_theme_stylebox_override("pressed", caixa(FUNDO.darkened(0.2), cor, 4, 20))
+	b.pressed.connect(_escolher.bind(i))
+	var margem := _solta(MarginContainer.new())
+	margem.set_anchors_preset(Control.PRESET_FULL_RECT)
+	for lado: String in ["margin_left", "margin_right"]:
+		margem.add_theme_constant_override(lado, 16)
+	b.add_child(margem)
+	var linha := _solta(HBoxContainer.new())
+	linha.add_theme_constant_override("separation", 16)
+	margem.add_child(linha)
+	linha.add_child(Casa.new(opcao.icone, opcao.nivel, opcao.maximo, 104, true))
+	var coluna := _solta(VBoxContainer.new())
+	coluna.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	coluna.alignment = BoxContainer.ALIGNMENT_CENTER
+	coluna.add_theme_constant_override("separation", 2)
+	linha.add_child(coluna)
+	var etiqueta := "ARMA NOVA" if nova else "NÍVEL %d" % (opcao.nivel + 2)
+	for par: Array in [[etiqueta, 14, cor], [opcao.titulo, 24, Color.WHITE], [opcao.texto, 17, Color("d9cdf2")], [opcao.dica, 15, Color("ffa63d")]]:
+		if par[0] == "":
+			continue
+		var l := Label.new()
+		_texto(l, par[1])
+		l.text = par[0]
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.add_theme_color_override("font_color", par[2])
+		l.add_theme_constant_override("line_spacing", 0)
+		coluna.add_child(l)
+	return b
 
 
 func fechar_escolha() -> void:
@@ -171,89 +341,118 @@ func _recomecar() -> void:
 		recomeco_pedido.emit()
 
 
+func _montar_escolha() -> void:
+	var meio := _cobrir(_escolha)
+	_cartoes.custom_minimum_size.x = LARGURA_CARTOES
+	_cartoes.add_theme_constant_override("separation", 14)
+	meio.add_child(_cartoes)
+
+
 func _montar_fim() -> void:
-	_fim.color = Color(0.08, 0.05, 0.14, 0.86)
-	_fim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(_fim)
+	var meio := _cobrir(_fim)
+	var quadro := PanelContainer.new()
+	quadro.add_theme_stylebox_override("panel", caixa(FUNDO, OURO, 4, 26, 26))
+	meio.add_child(quadro)
 	var coluna := VBoxContainer.new()
-	coluna.set_anchors_preset(Control.PRESET_FULL_RECT)
-	coluna.alignment = BoxContainer.ALIGNMENT_CENTER
-	coluna.add_theme_constant_override("separation", 32)
-	_fim.add_child(coluna)
+	coluna.custom_minimum_size.x = 400
+	coluna.add_theme_constant_override("separation", 20)
+	quadro.add_child(coluna)
 	var titulo := Label.new()
-	_texto(titulo, 46)
+	_texto(titulo, 42)
 	titulo.text = "A larica venceu!"
-	titulo.add_theme_color_override("font_color", Color("ffd23f"))
+	titulo.add_theme_color_override("font_color", OURO)
 	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	coluna.add_child(titulo)
-	_texto(_resumo, 28)
-	_resumo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_resumo.columns = 3
+	_resumo.add_theme_constant_override("h_separation", 12)
+	_resumo.add_theme_constant_override("v_separation", 8)
 	coluna.add_child(_resumo)
 	_botao(_botao_de_novo, "De novo")
-	_botao_de_novo.custom_minimum_size = Vector2(320, 104)
-	_botao_de_novo.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_botao_de_novo.add_theme_font_size_override("font_size", 34)
+	_botao_de_novo.custom_minimum_size = Vector2(320, 92)
+	_botao_de_novo.add_theme_font_size_override("font_size", 32)
 	# Vale o instante em que o dedo encosta, não o em que ele solta.
 	_botao_de_novo.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
-	for estado: String in ["normal", "hover", "pressed"]:
-		var fundo := StyleBoxFlat.new()
-		fundo.bg_color = Color("3f9e3b") if estado != "hover" else Color("4fb84a")
-		fundo.set_corner_radius_all(16)
-		_botao_de_novo.add_theme_stylebox_override(estado, fundo)
+	_botao_de_novo.add_theme_stylebox_override("normal", caixa(Color("3f9e3b"), VERDE, 3, 18))
+	_botao_de_novo.add_theme_stylebox_override("hover", caixa(Color("4fb84a"), VERDE, 3, 18))
+	_botao_de_novo.add_theme_stylebox_override("pressed", caixa(Color("2f7d2c"), VERDE, 3, 18))
 	_botao_de_novo.pressed.connect(_recomecar)
 	coluna.add_child(_botao_de_novo)
-	_fim.hide()
 
 
-func _montar_escolha() -> void:
-	_escolha.color = Color(0.08, 0.05, 0.14, 0.72)
-	_escolha.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(_escolha)
-	var margem := MarginContainer.new()
-	margem.set_anchors_preset(Control.PRESET_FULL_RECT)
-	for lado in ["margin_left", "margin_right"]:
-		margem.add_theme_constant_override(lado, 36)
-	_escolha.add_child(margem)
-	_cartoes.alignment = BoxContainer.ALIGNMENT_CENTER
-	_cartoes.add_theme_constant_override("separation", 16)
-	margem.add_child(_cartoes)
-	_escolha.hide()
-
-
-func placar(texto: String) -> void:
-	# Espaços fixos dentro de cada arma: a linha só quebra depois de um "+".
-	_placar.text = texto.replace(" ", "\u00a0").replace("+\u00a0", "+ ")
-
-
-func numeros(texto: String) -> void:
-	_numeros.text = texto
-
-
-func avisar(texto: String) -> void:
-	_aviso.text = texto
-
-
-func mostrar_teste(ligado: bool) -> void:
-	_painel.visible = ligado
-	_botao_teste.set_pressed_no_signal(ligado)
-	_botao_teste.text = "Voltar ao jogo" if ligado else "Modo teste"
+func _cobrir(fundo: ColorRect) -> CenterContainer:
+	fundo.theme = _tema
+	fundo.color = Color(0.08, 0.05, 0.14, 0.78)
+	fundo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(fundo)
+	var meio := CenterContainer.new()
+	meio.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fundo.add_child(meio)
+	fundo.hide()
+	return meio
 
 
 func _ajustar_margens() -> void:
-	var topo := 12.0
+	var tela := get_viewport().get_visible_rect().size
+	var topo := 10.0
 	if OS.has_feature("mobile"):
-		var escala := get_viewport().get_visible_rect().size.y / maxf(1.0, DisplayServer.window_get_size().y)
+		var escala := tela.y / maxf(1.0, DisplayServer.window_get_size().y)
 		topo += DisplayServer.get_display_safe_area().position.y * escala
 	_margem.add_theme_constant_override("margin_top", int(topo))
-	for lado in ["margin_left", "margin_right", "margin_bottom"]:
-		_margem.add_theme_constant_override(lado, 14)
+	for lado: String in ["margin_left", "margin_right", "margin_bottom"]:
+		_margem.add_theme_constant_override(lado, 12)
+	_cartoes.custom_minimum_size.x = minf(LARGURA_CARTOES, tela.x - 32)
+	# No PC deitado, a barra do chefe de ponta a ponta ficaria longa demais para ler.
+	_linha_chefe.custom_minimum_size.x = minf(700, tela.x - 24)
+	_linha_chefe.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+
+
+static func caixa(fundo: Color, borda: Color, grossura: int, canto: int, folga := 0) -> StyleBoxFlat:
+	var c := StyleBoxFlat.new()
+	c.bg_color = fundo
+	c.border_color = borda
+	c.set_border_width_all(grossura)
+	c.set_corner_radius_all(canto)
+	if folga > 0:
+		c.set_content_margin_all(folga)
+	return c
+
+
+static func _tempo(segundos: int) -> String:
+	@warning_ignore("integer_division")
+	return "%d:%02d" % [segundos / 60, segundos % 60]
+
+
+static func _solta(c: Control) -> Control:
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return c
+
+
+static func _esvaziar(c: Control) -> void:
+	for velho in c.get_children():
+		c.remove_child(velho)
+		velho.queue_free()
+
+
+static func _imagem(textura: Texture2D, lado: float) -> TextureRect:
+	var t := TextureRect.new()
+	t.texture = textura
+	_arrumar_imagem(t, lado)
+	return t
+
+
+static func _arrumar_imagem(t: TextureRect, lado: float) -> void:
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.custom_minimum_size = Vector2(lado, lado)
+	t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
 static func _texto(l: Label, tamanho: int) -> void:
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.add_theme_font_size_override("font_size", tamanho)
-	l.add_theme_constant_override("outline_size", 6)
-	l.add_theme_color_override("font_outline_color", Color(0.13, 0.1, 0.2))
+	l.add_theme_constant_override("outline_size", 7)
+	l.add_theme_color_override("font_outline_color", ESCURO)
 
 
 static func _medida(barra: ProgressBar, altura: float, cor: Color) -> void:
@@ -262,18 +461,11 @@ static func _medida(barra: ProgressBar, altura: float, cor: Color) -> void:
 	barra.step = 0.0
 	barra.custom_minimum_size = Vector2(0, altura)
 	barra.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var cheio := StyleBoxFlat.new()
-	cheio.bg_color = cor
-	cheio.set_corner_radius_all(4)
-	barra.add_theme_stylebox_override("fill", cheio)
-	var vazio := StyleBoxFlat.new()
-	vazio.bg_color = Color(0.08, 0.05, 0.14, 0.8)
-	vazio.set_corner_radius_all(4)
-	barra.add_theme_stylebox_override("background", vazio)
+	barra.add_theme_stylebox_override("fill", caixa(cor, ESCURO, 3, 9))
+	barra.add_theme_stylebox_override("background", caixa(Color(ESCURO, 0.85), ESCURO, 3, 9))
 
 
 static func _botao(b: Button, texto: String) -> void:
 	b.text = texto
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(0, 52)
-	b.add_theme_font_size_override("font_size", 18)

@@ -21,6 +21,10 @@ func nome() -> String:
 	return "Estilingue"
 
 
+func icone() -> Texture2D:
+	return preload("res://icones/estilingue.svg")
+
+
 func apresentacao() -> String:
 	return "Atira sementes."
 

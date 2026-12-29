@@ -5,13 +5,16 @@
 
 using namespace godot;
 
-void Horda::configurar(const TypedArray<MultiMesh> &novas, const TypedArray<MultiMesh> &novas_tiros, const Ref<MultiMesh> &nova_gemas, int capacidade, float meia_arena) {
-	ERR_FAIL_COND(novas.size() != bud::TIPOS || novas_tiros.size() != bud::TIPOS_TIRO || nova_gemas.is_null());
-	malha_gemas = nova_gemas;
-	malha_gemas->set_instance_count(bud::MAX_GEMAS);
-	malha_gemas->set_visible_instance_count(0);
-	buffer_gemas.resize((int64_t)bud::MAX_GEMAS * bud::FLOATS_POR_INSTANCIA);
-	buffer_gemas.fill(0);
+void Horda::configurar(const TypedArray<MultiMesh> &novas, const TypedArray<MultiMesh> &novas_tiros, const TypedArray<MultiMesh> &novas_gemas, int capacidade, float meia_arena) {
+	ERR_FAIL_COND(novas.size() != bud::TIPOS || novas_tiros.size() != bud::TIPOS_TIRO || novas_gemas.size() != bud::TIPOS_GEMA);
+	for (int t = 0; t < bud::TIPOS_GEMA; t++) {
+		malhas_gemas[t] = novas_gemas[t];
+		ERR_FAIL_COND(malhas_gemas[t].is_null());
+		malhas_gemas[t]->set_instance_count(bud::MAX_GEMAS);
+		malhas_gemas[t]->set_visible_instance_count(0);
+		buffers_gemas[t].resize((int64_t)bud::MAX_GEMAS * bud::FLOATS_POR_INSTANCIA);
+		buffers_gemas[t].fill(0);
+	}
 	for (int t = 0; t < bud::TIPOS_TIRO; t++) {
 		malhas_tiros[t] = novas_tiros[t];
 		ERR_FAIL_COND(malhas_tiros[t].is_null());
@@ -68,11 +71,13 @@ int Horda::avancar(float dt, Vector2 jogador, Vector2 folha, float angulo) {
 			malhas_tiros[t]->set_buffer(buffers_tiros[t]);
 		malhas_tiros[t]->set_visible_instance_count(visiveis);
 	}
-	if (malha_gemas.is_valid()) {
-		const int visiveis = nucleo.escrever_gemas(buffer_gemas.ptrw());
+	for (int t = 0; t < bud::TIPOS_GEMA; t++) {
+		if (malhas_gemas[t].is_null())
+			continue;
+		const int visiveis = nucleo.escrever_gemas(t, buffers_gemas[t].ptrw());
 		if (visiveis > 0)
-			malha_gemas->set_buffer(buffer_gemas);
-		malha_gemas->set_visible_instance_count(visiveis);
+			malhas_gemas[t]->set_buffer(buffers_gemas[t]);
+		malhas_gemas[t]->set_visible_instance_count(visiveis);
 	}
 	ultimo_usec = (int)std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - antes).count();
 	return contatos;
@@ -107,6 +112,26 @@ PackedVector2Array Horda::tirar_mortes() {
 	return r;
 }
 
+Variant Horda::chefe() const {
+	const int i = nucleo.chefe();
+	return i < 0 ? Variant() : Variant(Vector3(nucleo.pos_x(i), nucleo.pos_z(i), nucleo.vida_de(i) / nucleo.vida_total_do_chefe()));
+}
+
+Variant Horda::tirar_queda_do_chefe() {
+	if (!nucleo.chefe_caiu)
+		return Variant();
+	nucleo.chefe_caiu = false;
+	return Vector2(nucleo.queda_x, nucleo.queda_z);
+}
+
+PackedFloat32Array Horda::tirar_golpes() {
+	PackedFloat32Array r;
+	r.resize((int64_t)nucleo.golpes.size());
+	std::copy(nucleo.golpes.begin(), nucleo.golpes.end(), r.ptrw());
+	nucleo.golpes.clear();
+	return r;
+}
+
 PackedVector2Array Horda::posicoes() const {
 	PackedVector2Array r;
 	r.resize(nucleo.total());
@@ -116,7 +141,7 @@ PackedVector2Array Horda::posicoes() const {
 }
 
 void Horda::_bind_methods() {
-	ClassDB::bind_method(D_METHOD("configurar", "malhas", "malhas_tiros", "malha_gemas", "capacidade", "meia_arena"), &Horda::configurar);
+	ClassDB::bind_method(D_METHOD("configurar", "malhas", "malhas_tiros", "malhas_gemas", "capacidade", "meia_arena"), &Horda::configurar);
 	ClassDB::bind_method(D_METHOD("definir_anel", "minimo", "maximo"), &Horda::definir_anel);
 	ClassDB::bind_method(D_METHOD("definir_alvo", "alvo"), &Horda::definir_alvo);
 	ClassDB::bind_method(D_METHOD("definir_folha", "pontas", "base", "meia_largura", "dano", "fogo"), &Horda::definir_folha);
@@ -126,6 +151,14 @@ void Horda::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("mais_proximo", "centro", "raio"), &Horda::mais_proximo);
 	ClassDB::bind_method(D_METHOD("explodir", "centro", "raio", "dano", "fogo"), &Horda::explodir);
 	ClassDB::bind_method(D_METHOD("empurrar", "centro", "direcao", "alcance", "meia_abertura", "forca"), &Horda::empurrar);
+	ClassDB::bind_method(D_METHOD("golpear_cone", "centro", "direcao", "alcance", "meia_abertura", "dano"), &Horda::golpear_cone);
+	ClassDB::bind_method(D_METHOD("cercar", "centro", "raio", "quantos"), &Horda::cercar);
+	ClassDB::bind_method(D_METHOD("soltar_chefe", "onde", "vida"), &Horda::soltar_chefe);
+	ClassDB::bind_method(D_METHOD("chefe"), &Horda::chefe);
+	ClassDB::bind_method(D_METHOD("tirar_queda_do_chefe"), &Horda::tirar_queda_do_chefe);
+	ClassDB::bind_method(D_METHOD("tirar_golpes"), &Horda::tirar_golpes);
+	ClassDB::bind_method(D_METHOD("ouro"), &Horda::ouro);
+	ClassDB::bind_method(D_METHOD("soltar_ouro", "onde", "valor"), &Horda::soltar_ouro);
 	ClassDB::bind_method(D_METHOD("apagar_fogo_em", "centro", "raio"), &Horda::apagar_fogo_em);
 	ClassDB::bind_method(D_METHOD("definir_vida", "vida"), &Horda::definir_vida);
 	ClassDB::bind_method(D_METHOD("experiencia"), &Horda::experiencia);

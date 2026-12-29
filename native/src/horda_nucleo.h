@@ -9,6 +9,10 @@ constexpr int MAX_PONTAS = 8;
 constexpr int MAX_TIROS = 256;
 constexpr int TIPOS_TIRO = 2;
 constexpr int MAX_GEMAS = 512;
+constexpr int MAX_GOLPES = 64;
+constexpr int FLOATS_POR_GOLPE = 4;
+enum TipoGema { EXPERIENCIA = 0, OURO = 1 };
+constexpr int TIPOS_GEMA = 2;
 enum TipoTiro { SEMENTE = 0, FOGO = 1 };
 constexpr int FLOATS_POR_INSTANCIA = 20;
 
@@ -34,6 +38,7 @@ struct Projetil {
 struct Gema {
 	float x, z, rapidez;
 	int valor;
+	int tipo;
 };
 
 class HordaNucleo {
@@ -52,15 +57,27 @@ public:
 	int escrever_tiros(int tipo, float *saida) const;
 	int explodir(float px, float pz, float raio, float dano, bool fogo);
 	void empurrar(float px, float pz, float dx, float dz, float alcance, float meia_abertura, float forca);
+	int golpear_cone(float px, float pz, float dx, float dz, float alcance, float meia_abertura, float dano);
+	// Fecha um anel de inimigos do mesmo tipo em volta do ponto; devolve quantos couberam.
+	int cercar(float px, float pz, float raio, int quantos);
+	void soltar_chefe(float px, float pz, float vida_total);
+	int chefe() const { return indice_chefe; }
+	float vida_de(int i) const { return vida[i]; }
+	float vida_total_do_chefe() const { return vida_chefe; }
+	bool chefe_caiu = false;
+	float queda_x = 0, queda_z = 0;
 	bool apagar_fogo_em(float px, float pz, float raio);
 	void definir_vida(float v) { vida_inicial = v; }
 	int queimando() const;
 	int experiencia() const { return total_experiencia; }
+	int ouro() const { return total_ouro; }
 	int gemas() const { return (int)chao.size(); }
-	void soltar_gema(float px, float pz, int valor);
+	void soltar_gema(float px, float pz, int valor, int tipo = EXPERIENCIA);
 	void atrair_gemas();
-	int escrever_gemas(float *saida) const;
+	int escrever_gemas(int tipo, float *saida) const;
 	std::vector<float> mortes;
+	// x, z, dano e se foi fogo, para a tela mostrar os números.
+	std::vector<float> golpes;
 	int tiros() const { return (int)projeteis.size(); }
 	int mais_proximo(float px, float pz, float raio) const;
 
@@ -69,28 +86,32 @@ public:
 	int capacidade_por_tipo() const { return (capacidade + TIPOS - 1) / TIPOS; }
 	float pos_x(int i) const { return x[i]; }
 	float pos_z(int i) const { return z[i]; }
-	void adicionar(float px, float pz);
+	void adicionar(float px, float pz, int tipo_pedido = -1);
 
 	Folha folha;
 
 private:
 	float sortear();
 	void nascer(float jogador_x, float jogador_z);
+	float raio_de(int i) const;
+	void ferir(int i, float dano, bool com_fogo);
 	void recuar(int i, float rx, float rz);
 	void remover(int i);
 	void montar_grade();
 	int celula(float v) const;
-	void contornar(int i, const Obstaculo &o, float jogador_x, float jogador_z, float dt);
+	void contornar(int i, const Obstaculo &o, float raio, float jogador_x, float jogador_z, float dt);
 	void avancar_tiros(float dt);
 	void avancar_gemas(float dt, float jogador_x, float jogador_z);
-	bool folha_acerta(float px, float pz) const;
+	bool folha_acerta(float px, float pz, float raio) const;
 
-	std::vector<float> x, z, dir_x, dir_z, recuo_x, recuo_z, vida, brilho, espera, fase, velocidade, fogo;
+	std::vector<float> x, z, dir_x, dir_z, recuo_x, recuo_z, vida, brilho, espera, fase, velocidade, fogo, brasa;
 	std::vector<Projetil> projeteis;
 	std::vector<Gema> chao;
 	std::vector<Obstaculo> obstaculos;
 	std::vector<std::vector<uint8_t>> obstaculos_da_celula;
-	int total_experiencia = 0;
+	int total_experiencia = 0, total_ouro = 0;
+	int indice_chefe = -1;
+	float vida_chefe = 0;
 	std::vector<uint8_t> tipo;
 	std::vector<int> inicio, ordem, celula_de;
 	std::vector<float> ordenado_x, ordenado_z;

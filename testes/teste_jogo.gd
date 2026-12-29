@@ -131,6 +131,172 @@ func _na_quina(bloco: Rect2, onde: Vector2) -> bool:
 	return onde.distance_to(onde.clamp(bloco.position, bloco.end)) > Jogador.RAIO - 0.02
 
 
+func _quadro(vezes := 1) -> void:
+	for i in vezes:
+		jogo.horda.avancar(1.0 / 60, jogo.jogador.plano(), Vector2(99, 99), 0.0)
+
+
+func _testar_novidades() -> void:
+	jogo.reiniciar()
+	jogo.set_process(false)
+	var heroi := jogo.jogador
+	verificar("toda arma tem o seu ícone", _icones_diferentes())
+
+	jogo.ganhar_arma(Isqueiro)
+	var isqueiro := jogo.arma(Isqueiro) as Isqueiro
+	jogo.horda.definir_vida(1000.0)
+	heroi.rotation.y = 0.0
+	jogo.horda.cercar(Vector2.ZERO, 2.0, 8)
+	isqueiro._espera = 0.0
+	for i in 40:
+		isqueiro.avancar(1.0 / 60)
+	var golpes: PackedFloat32Array = jogo.horda.tirar_golpes()
+	var so_na_frente := golpes.size() > 0
+	for i in golpes.size() / 4:
+		so_na_frente = so_na_frente and golpes[i * 4 + 1] > 1.0
+	verificar("a chama do isqueiro só queima quem está na frente", so_na_frente)
+	verificar("cada golpe da chama vira um número", golpes.size() >= 12)
+	jogo.tela.marcas.golpear(golpes)
+	verificar("os números aparecem na tela", jogo.tela.marcas.total() > 0)
+	var cresce := true
+	for n in range(1, Isqueiro.NIVEIS.size()):
+		cresce = cresce and Isqueiro.NIVEIS[n].alcance > Isqueiro.NIVEIS[n - 1].alcance and Isqueiro.NIVEIS[n].meia_abertura > Isqueiro.NIVEIS[n - 1].meia_abertura
+	verificar("a chama cresce a cada nível", cresce)
+
+	jogo.pegar_item(jogo.itens[0])
+	for i in 4:
+		jogo.evoluir_arma(isqueiro)
+	verificar("só o isqueiro no máximo ainda não funde", jogo.tem(Isqueiro) and not jogo.tem(FolhaEmChamas))
+	for i in 4:
+		jogo.evoluir_arma(jogo._folha())
+	verificar("folha e isqueiro no máximo viram a folha em chamas", jogo.tem(FolhaEmChamas) and not jogo.tem(Isqueiro) and jogo.armas.size() == 2)
+	verificar("a fusão não volta a oferecer as armas gastas", jogo._montar_opcoes().all(func(o: Dictionary) -> bool: return o.titulo not in ["Folha", "Isqueiro", "Folha em chamas"]))
+	jogo._folha().avancar(0.3)
+	verificar("a folha em chamas solta labaredas", jogo.horda.tiros() > 0)
+
+	jogo.reiniciar()
+	jogo._tempo = Principal.PRIMEIRO_CERCO - 1.0
+	jogo._cuidar_dos_eventos()
+	verificar("o ataque de larica avisa antes", jogo.horda.total() == 0 and "larica" in jogo.tela._aviso.text)
+	jogo._tempo = Principal.PRIMEIRO_CERCO
+	jogo._cuidar_dos_eventos()
+	var lados := 0
+	for p: Vector2 in jogo.horda.posicoes():
+		lados |= 1 << (int(p.x > 0) + 2 * int(p.y > 0))
+	verificar("a onda cerca o personagem", lados == 15 and jogo.horda.total() >= 18)
+
+	jogo.reiniciar()
+	jogo._tempo = Principal.PRIMEIRO_CHEFE
+	jogo._proximo_cerco = INF
+	jogo._cuidar_dos_eventos()
+	_quadro()
+	jogo._mostrar_chefe()
+	verificar("o chefe aparece com barra de vida e coroa", jogo.tela._linha_chefe.visible and jogo._coroa.visible)
+	var chefe: Vector3 = jogo.horda.chefe()
+	jogo.horda.explodir(Vector2(chefe.x, chefe.y), 1.0, 9999.0, false)
+	_quadro()
+	jogo._mostrar_chefe()
+	var baus := jogo.itens_chao.filter(func(i: ItemChao) -> bool: return i.tipo == ItemChao.Tipo.BAU)
+	verificar("ao cair ele solta um baú", baus.size() == 1 and not jogo.tela._linha_chefe.visible)
+	heroi.position = baus[0].position
+	jogo._cuidar_dos_itens()
+	verificar("o baú evolui uma arma", jogo.armas.size() == 1 and jogo.armas[0].nivel == 1)
+
+	jogo.horda.limpar()
+	heroi.position = Vector3.ZERO
+	jogo.horda.soltar_gema(Vector2(20, 0), 3)
+	jogo.horda.soltar_ouro(Vector2(-20, 0), 7)
+	_quadro(120)
+	var longe: bool = jogo.horda.ouro() == 0 and jogo.horda.experiencia() == 0
+	jogo.usar_item(ItemChao.Tipo.IMA)
+	_quadro(180)
+	verificar("o ímã puxa ouro e experiência de longe", longe and jogo.horda.ouro() == 7 and jogo.horda.experiencia() == 3)
+
+	var entregas := jogo.entregas
+	entregas.avancar(Entregas.PRIMEIRA + 0.1)
+	verificar("aparece um pedido no mapa", entregas.fase == Entregas.Fase.BUSCAR and entregas.alvo() != null)
+	heroi.position = entregas.alvo()
+	entregas.avancar(0.01)
+	verificar("pegar o pedido mostra o cliente", entregas.fase == Entregas.Fase.LEVAR and heroi.position.distance_to(entregas.alvo()) > 8.0)
+	var antes: int = jogo.horda.ouro()
+	var premio := entregas.premio()
+	heroi.position = entregas.alvo()
+	entregas.avancar(0.01)
+	jogo.horda.atrair_gemas()
+	_quadro(120)
+	verificar("entregar rende o ouro prometido", entregas.feitas == 1 and jogo.horda.ouro() - antes == premio)
+	entregas.avancar(Entregas.INTERVALO + 0.1)
+	heroi.position = entregas.alvo()
+	entregas.avancar(0.01)
+	entregas.avancar(Entregas.PRAZO + 0.1)
+	verificar("fora do prazo o cliente desiste", entregas.feitas == 1 and entregas.fase == Entregas.Fase.ESPERA)
+	var bons := true
+	for i in 300:
+		heroi.position = Vector3(randf_range(-34, 34), 0, randf_range(-34, 34))
+		var p := jogo.ponto_livre(9.0, 16.0)
+		bons = bons and jogo.horda.afastar(p, 0.9) == p and maxf(absf(p.x), absf(p.y)) <= 33.0
+	verificar("pedido e cliente nunca caem dentro de um obstáculo", bons)
+	await _fotografar_novidades()
+	jogo.reiniciar()
+	jogo.set_process(true)
+
+
+func _icones_diferentes() -> bool:
+	var vistos := {}
+	for tipo: Script in [Estilingue, Folha, Isqueiro, Cachimbo, Vaso, Ventilador, FolhaEmChamas]:
+		var a: Arma = tipo.new()
+		if a.icone() == null:
+			return false
+		vistos[a.icone().resource_path] = true
+		a.free()
+	return vistos.size() == 7
+
+
+## Avança a partida um número certo de quadros e tira a foto.
+func _rodar_quadros(quadros: int, nome: String) -> void:
+	jogo.set_process(false)
+	for i in quadros:
+		jogo.vida = maxf(jogo.vida, 45.0)
+		if not jogo.opcoes.is_empty():
+			jogo.escolher(0)
+		jogo._process(1.0 / 60)
+	await foto(nome)
+
+
+func _fotografar_novidades() -> void:
+	jogo.tiro_automatico = true
+	jogo.reiniciar()
+	jogo.ganhar_arma(Isqueiro)
+	for nivel: int in [0, 4]:
+		var isqueiro := jogo.arma(Isqueiro) as Isqueiro
+		while isqueiro.nivel < nivel:
+			isqueiro.evoluir()
+		isqueiro._resta = 0.0
+		isqueiro._espera = 0.0
+		jogo.horda.cercar(jogo.jogador.plano(), 2.6, 9)
+		await _rodar_quadros(12, "isqueiro_%d" % nivel)
+	jogo._tempo = Principal.PRIMEIRO_CERCO - 1.0
+	await _rodar_quadros(75, "cerco")
+	jogo._tempo = Principal.PRIMEIRO_CHEFE
+	await _rodar_quadros(190, "chefe")
+	jogo.pegar_item(jogo.itens[0])
+	for i in 4:
+		jogo.evoluir_armas()
+	jogo.horda.cercar(jogo.jogador.plano(), 5.0, 30)
+	await _rodar_quadros(20, "folha_em_chamas")
+	jogo.entregas._espera = 0.0
+	if jogo.entregas.fase == Entregas.Fase.ESPERA:
+		jogo.entregas.avancar(0.01)
+	jogo.jogador.position = jogo.entregas.alvo()
+	if jogo.entregas.fase == Entregas.Fase.BUSCAR:
+		await _rodar_quadros(20, "levando")
+	jogo.jogador.position = jogo.entregas.alvo() + Vector3(2.4, 0, 1.0)
+	await _rodar_quadros(6, "cliente")
+	jogo.jogador.position = jogo.entregas.alvo()
+	await _rodar_quadros(6, "entregue")
+	jogo.tiro_automatico = false
+
+
 func _testar_armas_e_itens() -> void:
 	jogo.reiniciar()
 	jogo.set_process(false)
@@ -152,8 +318,6 @@ func _testar_armas_e_itens() -> void:
 	jogo.ganhar_arma(Ventilador)
 	verificar("ventilador aumenta a bolha", _bolha().raio > Cachimbo.NIVEIS[0].raio * 1.1)
 	jogo.pegar_item(jogo.itens[0])
-	jogo._folha().avancar(0.001)
-	verificar("folha com isqueiro vira hélice de fogo", jogo._folha()._em_chamas)
 	jogo.ganhar_arma(Vaso)
 	verificar("as seis armas ficam ativas juntas", jogo.armas.size() == 6 and jogo.por_achar.is_empty())
 
@@ -272,7 +436,7 @@ func _rodar() -> void:
 	while jogo.opcoes.is_empty() and Time.get_ticks_msec() < limite:
 		await process_frame
 	verificar("pegar gemas sobe de nível e oferece 3 cartões", jogo.opcoes.size() == 3 and jogo.nivel == 2)
-	verificar("o placar já mostra o nível novo", "2" in jogo.tela._placar.text.split("Derrotados")[0])
+	verificar("o placar já mostra o nível novo", "2" in jogo.tela._nivel.text)
 	while not jogo.opcoes.any(func(o: Dictionary) -> bool: return o.titulo.begins_with("Estilingue")):
 		jogo.opcoes = jogo._montar_opcoes()
 	jogo.tela.oferecer(jogo.opcoes)
@@ -331,7 +495,7 @@ func _rodar() -> void:
 	var pontas: Array[int] = []
 	var tamanhos: Array[float] = []
 	for n in Folha.NIVEIS.size():
-		pontas.append(Folha.pontas(n).size())
+		pontas.append(Folha.pontas(Folha.NIVEIS[n]).size())
 		tamanhos.append(Folha.NIVEIS[n].tamanho)
 	verificar("pontas vão de 3 a 7", pontas == [3, 3, 5, 5, 7])
 	var crescente := true
@@ -361,6 +525,7 @@ func _rodar() -> void:
 	await esperar(0.5)
 	verificar("voltar reinicia a horda normal", jogo.horda.total() < 30 and jogo.armas.size() == 1)
 	_testar_heroi_e_cidade()
+	await _testar_novidades()
 	await _testar_armas_e_itens()
 	jogo.reiniciar()
 	jogo._pegar_tudo()

@@ -11,6 +11,15 @@ func nome() -> String:
 	return ""
 
 
+func icone() -> Texture2D:
+	return null
+
+
+## Último nível, contando a partir de zero.
+func maximo() -> int:
+	return 4
+
+
 func descricao() -> String:
 	return "%s %d" % [nome(), nivel + 1]
 

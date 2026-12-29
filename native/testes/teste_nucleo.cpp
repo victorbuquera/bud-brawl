@@ -284,6 +284,80 @@ int main() {
 		printf("presos em quinas: %d de 1024\n", presos);
 		VERIFICAR(presos == 0);
 	}
+	{
+		// O cone acerta só o que está na frente e dentro do alcance, e cada golpe vira um número.
+		bud::HordaNucleo h;
+		h.configurar(10, 35);
+		h.definir_vida(10);
+		h.adicionar(2, 0);
+		h.adicionar(-2, 0);
+		h.adicionar(0, 2);
+		h.adicionar(4, 0);
+		VERIFICAR(h.golpear_cone(0, 0, 1, 0, 2.4f, 0.45f, 1.5f) == 1);
+		VERIFICAR(h.golpes.size() == bud::FLOATS_POR_GOLPE && h.golpes[0] == 2 && h.golpes[2] == 1.5f && h.golpes[3] == 1);
+		VERIFICAR(h.queimando() == 1);
+		VERIFICAR(h.golpear_cone(0, 0, 1, 0, 4.8f, 0.45f, 1) == 2);
+		for (int i = 0; i < 100; i++)
+			h.explodir(0, 0, 9, 0.01f, false);
+		VERIFICAR(h.golpes.size() == (size_t)bud::MAX_GOLPES * bud::FLOATS_POR_GOLPE);
+	}
+	{
+		// O cerco fecha a volta toda e sobrevive ao alvo normal da horda.
+		bud::HordaNucleo h;
+		h.configurar(400, 35);
+		VERIFICAR(h.cercar(0, 0, 8, 24) == 24);
+		h.definir_alvo(5);
+		h.avancar(1 / 60.f, 0, 0);
+		VERIFICAR(h.total() == 24);
+		int quadrantes = 0;
+		for (int i = 0; i < 24; i++)
+			quadrantes |= 1 << ((h.pos_x(i) > 0) + 2 * (h.pos_z(i) > 0));
+		VERIFICAR(quadrantes == 15);
+		h.definir_alvo(0);
+		VERIFICAR(h.total() == 0);
+		h.cercar(35, 35, 8, 24);
+		bool longe = true;
+		for (int i = 0; i < h.total(); i++)
+			longe = longe && std::hypot(h.pos_x(i) - 35, h.pos_z(i) - 35) > 7;
+		VERIFICAR(h.total() > 0 && longe);
+	}
+	{
+		// O chefe leva tiro pela borda, continua sendo ele quando outros somem da lista e solta ouro.
+		bud::HordaNucleo h;
+		h.configurar(50, 35);
+		h.adicionar(20, 20);
+		h.soltar_chefe(6, 0, 10);
+		VERIFICAR(h.chefe() == 1);
+		h.atirar(0, 0.8f, 1, 0, 18, 1);
+		for (int i = 0; i < 30; i++)
+			h.avancar(1 / 60.f, 0, 0);
+		VERIFICAR(h.vida_de(h.chefe()) == 9);
+		h.explodir(20, 20, 3, 5, false);
+		h.avancar(1 / 60.f, 0, 0);
+		VERIFICAR(h.total() == 1 && h.chefe() == 0 && h.vida_de(0) == 9);
+		int contatos = 0;
+		for (int i = 0; i < 400; i++)
+			contatos = h.avancar(1 / 60.f, 0, 0);
+		VERIFICAR(contatos == 4);
+		VERIFICAR(std::hypot(h.pos_x(0), h.pos_z(0)) > 1.2f);
+		h.explodir(h.pos_x(0), h.pos_z(0), 1, 50, false);
+		h.avancar(1 / 60.f, 30, 30);
+		VERIFICAR(h.chefe() == -1 && h.chefe_caiu && h.total() == 0);
+		h.atrair_gemas();
+		for (int i = 0; i < 300; i++)
+			h.avancar(1 / 60.f, 0, 0);
+		VERIFICAR(h.ouro() >= 16 && h.experiencia() == 9);
+	}
+	{
+		// O chefe também não fica preso num obstáculo.
+		bud::HordaNucleo h;
+		h.configurar(5, 35);
+		h.definir_obstaculos({ { 0, 5, 2.4f, 1.0f } });
+		h.soltar_chefe(0.3f, 9, 10);
+		for (int i = 0; i < 900; i++)
+			h.avancar(1 / 60.f, 0, 0);
+		VERIFICAR(std::hypot(h.pos_x(0), h.pos_z(0)) < 1.4f);
+	}
 	for (int n : { 500, 1000, 2000, 4000 }) {
 		bud::HordaNucleo h;
 		h.configurar(n, 35);

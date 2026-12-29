@@ -16,6 +16,12 @@ constexpr float TAMANHO_CELULA = 0.8f;
 constexpr float RAIO_TIRO = 0.14f;
 constexpr float DURACAO_FOGO = 2.5f;
 constexpr float DANO_FOGO = 0.7f;
+constexpr float INTERVALO_BRASA = 0.5f;
+constexpr float PORTE_CHEFE = 2.8f;
+constexpr float VELOCIDADE_CHEFE = 2.3f;
+// O chefe quase não recua: empurrado como os outros, nunca chegaria perto.
+constexpr float RECUO_CHEFE = 0.15f;
+constexpr float CHANCE_OURO = 0.2f;
 constexpr float RECUO_TIRO = 4.0f;
 // Uma gema colada ao obstáculo ficaria escondida atrás dele na tela.
 constexpr float RAIO_GEMA = 0.9f;
@@ -32,7 +38,7 @@ void HordaNucleo::configurar(int nova_capacidade, float nova_meia_arena) {
 	inicio.assign((size_t)lado * lado + 1, 0);
 	obstaculos.clear();
 	obstaculos_da_celula.assign((size_t)lado * lado, {});
-	for (auto *v : { &x, &z, &dir_x, &dir_z, &recuo_x, &recuo_z, &vida, &brilho, &espera, &fase, &velocidade, &fogo })
+	for (auto *v : { &x, &z, &dir_x, &dir_z, &recuo_x, &recuo_z, &vida, &brilho, &espera, &fase, &velocidade, &fogo, &brasa })
 		v->reserve(capacidade);
 	tipo.reserve(capacidade);
 	limpar();
@@ -44,19 +50,25 @@ void HordaNucleo::definir_anel(float minimo, float maximo) {
 }
 
 void HordaNucleo::definir_alvo(int novo) {
+	const int antes = alvo;
 	alvo = std::clamp(novo, 0, capacidade);
-	while (total() > alvo)
+	// Quem veio num cerco passa do alvo de propósito e só sai quando o alvo encolhe.
+	while ((alvo < antes || alvo == 0) && total() > alvo)
 		remover(total() - 1);
 }
 
 void HordaNucleo::limpar() {
-	for (auto *v : { &x, &z, &dir_x, &dir_z, &recuo_x, &recuo_z, &vida, &brilho, &espera, &fase, &velocidade, &fogo })
+	for (auto *v : { &x, &z, &dir_x, &dir_z, &recuo_x, &recuo_z, &vida, &brilho, &espera, &fase, &velocidade, &fogo, &brasa })
 		v->clear();
 	tipo.clear();
 	projeteis.clear();
 	chao.clear();
 	mortes.clear();
+	golpes.clear();
 	total_experiencia = 0;
+	total_ouro = 0;
+	indice_chefe = -1;
+	chefe_caiu = false;
 	std::fill(por_tipo, por_tipo + TIPOS, 0);
 	alvo = 0;
 	total_abates = 0;
@@ -69,10 +81,22 @@ float HordaNucleo::sortear() {
 	return (semente >> 8) * (1.0f / 16777216.0f);
 }
 
-void HordaNucleo::adicionar(float px, float pz) {
+float HordaNucleo::raio_de(int i) const {
+	return i == indice_chefe ? RAIO_INIMIGO * PORTE_CHEFE : RAIO_INIMIGO;
+}
+
+void HordaNucleo::ferir(int i, float dano, bool com_fogo) {
+	vida[i] -= dano;
+	brilho[i] = 1;
+	if (golpes.size() < (size_t)MAX_GOLPES * FLOATS_POR_GOLPE)
+		golpes.insert(golpes.end(), { x[i], z[i], dano, com_fogo ? 1.0f : 0.0f });
+}
+
+void HordaNucleo::adicionar(float px, float pz, int tipo_pedido) {
 	if (total() >= capacidade)
 		return;
-	const int t = (int)(std::min_element(por_tipo, por_tipo + TIPOS) - por_tipo);
+	const bool cabe = tipo_pedido >= 0 && tipo_pedido < TIPOS && por_tipo[tipo_pedido] < capacidade_por_tipo();
+	const int t = cabe ? tipo_pedido : (int)(std::min_element(por_tipo, por_tipo + TIPOS) - por_tipo);
 	por_tipo[t]++;
 	tipo.push_back((uint8_t)t);
 	x.push_back(px);
@@ -83,6 +107,7 @@ void HordaNucleo::adicionar(float px, float pz) {
 	recuo_z.push_back(0);
 	vida.push_back(vida_inicial);
 	fogo.push_back(0);
+	brasa.push_back(0);
 	brilho.push_back(0);
 	espera.push_back(0);
 	fase.push_back(sortear());
@@ -99,8 +124,37 @@ void HordaNucleo::nascer(float jogador_x, float jogador_z) {
 	adicionar(std::clamp(px, -meia_arena, meia_arena), std::clamp(pz, -meia_arena, meia_arena));
 }
 
+int HordaNucleo::cercar(float px, float pz, float raio, int quantos) {
+	const int t = (int)(sortear() * TIPOS) % TIPOS;
+	const int antes = total();
+	for (int k = 0; k < quantos; k++) {
+		const float a = 6.2831853f * k / quantos;
+		float ex = px + std::cos(a) * raio, ez = pz + std::sin(a) * raio;
+		// Trazer para dentro quem ficou fora da arena o poria em cima do jogador.
+		if (std::fabs(ex) > meia_arena || std::fabs(ez) > meia_arena)
+			continue;
+		afastar(ex, ez, RAIO_INIMIGO);
+		adicionar(ex, ez, t);
+	}
+	return total() - antes;
+}
+
+void HordaNucleo::soltar_chefe(float px, float pz, float vida_total) {
+	if (indice_chefe >= 0 || total() >= capacidade)
+		return;
+	afastar(px, pz, RAIO_INIMIGO * PORTE_CHEFE);
+	adicionar(px, pz);
+	indice_chefe = total() - 1;
+	vida[indice_chefe] = vida_chefe = vida_total;
+	velocidade[indice_chefe] = VELOCIDADE_CHEFE;
+}
+
 // Um golpe fraco não pode cancelar um empurrão forte que ainda está em curso.
 void HordaNucleo::recuar(int i, float rx, float rz) {
+	if (i == indice_chefe) {
+		rx *= RECUO_CHEFE;
+		rz *= RECUO_CHEFE;
+	}
 	if (rx * rx + rz * rz < recuo_x[i] * recuo_x[i] + recuo_z[i] * recuo_z[i])
 		return;
 	recuo_x[i] = rx;
@@ -109,12 +163,16 @@ void HordaNucleo::recuar(int i, float rx, float rz) {
 
 void HordaNucleo::remover(int i) {
 	por_tipo[tipo[i]]--;
-	for (auto *v : { &x, &z, &dir_x, &dir_z, &recuo_x, &recuo_z, &vida, &brilho, &espera, &fase, &velocidade, &fogo }) {
+	for (auto *v : { &x, &z, &dir_x, &dir_z, &recuo_x, &recuo_z, &vida, &brilho, &espera, &fase, &velocidade, &fogo, &brasa }) {
 		(*v)[i] = v->back();
 		v->pop_back();
 	}
 	tipo[i] = tipo.back();
 	tipo.pop_back();
+	if (indice_chefe == i)
+		indice_chefe = -1;
+	else if (indice_chefe == total())
+		indice_chefe = i;
 }
 
 int HordaNucleo::celula(float v) const {
@@ -177,8 +235,8 @@ static bool cruza(const Obstaculo &o, float folga, float ax, float az, float bx,
 
 // Anda rente ao obstáculo até a quina que dá o caminho mais curto. Só escorregar
 // deixaria a horda presa atrás de um carro com o jogador bem do outro lado.
-void HordaNucleo::contornar(int i, const Obstaculo &o, float jogador_x, float jogador_z, float dt) {
-	const float folga = RAIO_INIMIGO + 0.05f;
+void HordaNucleo::contornar(int i, const Obstaculo &o, float raio, float jogador_x, float jogador_z, float dt) {
+	const float folga = raio + 0.05f;
 	const float fora_x = std::fabs(x[i] - o.x) - o.meio_x, fora_z = std::fabs(z[i] - o.z) - o.meio_z;
 	const bool na_face_x = fora_x > fora_z;
 	const float normal = na_face_x ? (x[i] < o.x ? -1.0f : 1.0f) : (z[i] < o.z ? -1.0f : 1.0f);
@@ -192,7 +250,7 @@ void HordaNucleo::contornar(int i, const Obstaculo &o, float jogador_x, float jo
 		// Se da quina ainda não se vê o jogador, segue para a próxima. Medir a reta por
 		// dentro do obstáculo faria as duas faces de uma quina discordarem e prenderia o inimigo.
 		bool anda_em_x = na_face_x;
-		for (int k = 0; k < 2 && cruza(o, RAIO_INIMIGO, qx, qz, jogador_x, jogador_z); k++) {
+		for (int k = 0; k < 2 && cruza(o, raio, qx, qz, jogador_x, jogador_z); k++) {
 			(anda_em_x ? lx : lz) *= -1;
 			anda_em_x = !anda_em_x;
 			const float nx = o.x + lx * (o.meio_x + folga), nz = o.z + lz * (o.meio_z + folga);
@@ -231,13 +289,13 @@ void HordaNucleo::montar_grade() {
 	}
 }
 
-bool HordaNucleo::folha_acerta(float px, float pz) const {
+bool HordaNucleo::folha_acerta(float px, float pz, float raio) const {
 	const float rx = px - folha.x, rz = pz - folha.z;
-	const float limite = folha.alcance + RAIO_INIMIGO;
+	const float limite = folha.alcance + raio;
 	const float d2 = rx * rx + rz * rz;
 	if (d2 > limite * limite)
 		return false;
-	const float toque = folha.meia_largura + RAIO_INIMIGO;
+	const float toque = folha.meia_largura + raio;
 	for (int k = 0; k < folha.pontas; k++) {
 		const float bx = ponta_mundo_x[k] - base_mundo_x, bz = ponta_mundo_z[k] - base_mundo_z;
 		const float qx = rx - base_mundo_x, qz = rz - base_mundo_z;
@@ -265,6 +323,8 @@ int HordaNucleo::avancar(float dt, float jogador_x, float jogador_z) {
 	const int n = total();
 	const float freio = std::exp(-8.0f * dt);
 	int contatos = 0;
+	const bool tem_chefe = indice_chefe >= 0;
+	const float chefe_x = tem_chefe ? x[indice_chefe] : 0, chefe_z = tem_chefe ? z[indice_chefe] : 0;
 
 	for (int o = 0; o < n; o++) {
 		const int i = ordem[o];
@@ -307,6 +367,8 @@ int HordaNucleo::avancar(float dt, float jogador_x, float jogador_z) {
 				bloqueio = std::max(bloqueio, -(vx * dir_x[i] + vz * dir_z[i]) * peso);
 			}
 		}
+		if (i == indice_chefe)
+			ex = ez = bloqueio = 0;
 		ex *= FORCA_SEPARACAO;
 		ez *= FORCA_SEPARACAO;
 		const float e = std::sqrt(ex * ex + ez * ez);
@@ -322,12 +384,23 @@ int HordaNucleo::avancar(float dt, float jogador_x, float jogador_z) {
 		recuo_x[i] *= freio;
 		recuo_z[i] *= freio;
 
-		constexpr float limite = RAIO_INIMIGO + RAIO_JOGADOR;
+		if (tem_chefe && i != indice_chefe) {
+			const float fx = nx - chefe_x, fz = nz - chefe_z;
+			constexpr float longe = RAIO_INIMIGO * (PORTE_CHEFE + 1);
+			const float f = std::sqrt(fx * fx + fz * fz);
+			if (f < longe && f > 1e-4f) {
+				nx += fx / f * std::min(longe - f, 6 * dt);
+				nz += fz / f * std::min(longe - f, 6 * dt);
+			}
+		}
+
+		const float raio = raio_de(i);
+		const float limite = raio + RAIO_JOGADOR;
 		dx = nx - jogador_x;
 		dz = nz - jogador_z;
 		const float d2 = dx * dx + dz * dz;
 		if (d2 < limite * limite) {
-			contatos++;
+			contatos += i == indice_chefe ? 4 : 1;
 			const float dj = std::sqrt(d2);
 			if (dj > 1e-4f) {
 				nx = jogador_x + dx / dj * limite;
@@ -338,21 +411,24 @@ int HordaNucleo::avancar(float dt, float jogador_x, float jogador_z) {
 		}
 		x[i] = std::clamp(nx, -meia_arena, meia_arena);
 		z[i] = std::clamp(nz, -meia_arena, meia_arena);
-		const int tocado = afastar(x[i], z[i], RAIO_INIMIGO);
+		const int tocado = afastar(x[i], z[i], raio);
 		if (tocado >= 0)
-			contornar(i, obstaculos[tocado], jogador_x, jogador_z, dt);
+			contornar(i, obstaculos[tocado], raio, jogador_x, jogador_z, dt);
 
 		brilho[i] = std::max(0.0f, brilho[i] - dt * 6.0f);
 		if (fogo[i] > 0) {
 			fogo[i] = std::max(0.0f, fogo[i] - dt);
-			vida[i] -= DANO_FOGO * dt;
+			brasa[i] += dt;
+			if (brasa[i] >= INTERVALO_BRASA) {
+				brasa[i] -= INTERVALO_BRASA;
+				ferir(i, DANO_FOGO * INTERVALO_BRASA, true);
+			}
 		}
 		espera[i] = std::max(0.0f, espera[i] - dt);
-		if (espera[i] <= 0 && folha.pontas > 0 && folha_acerta(x[i], z[i])) {
-			vida[i] -= folha.dano;
+		if (espera[i] <= 0 && folha.pontas > 0 && folha_acerta(x[i], z[i], raio)) {
+			ferir(i, folha.dano, folha.fogo);
 			if (folha.fogo)
 				fogo[i] = DURACAO_FOGO;
-			brilho[i] = 1;
 			espera[i] = INTERVALO_DANO;
 			recuar(i, -dir_x[i] * 7.0f, -dir_z[i] * 7.0f);
 		}
@@ -364,7 +440,18 @@ int HordaNucleo::avancar(float dt, float jogador_x, float jogador_z) {
 		if (vida[i] <= 0) {
 			mortes.push_back(x[i]);
 			mortes.push_back(z[i]);
-			soltar_gema(x[i], z[i], 1);
+			if (i == indice_chefe) {
+				chefe_caiu = true;
+				queda_x = x[i];
+				queda_z = z[i];
+				soltar_gema(x[i], z[i], 8);
+				for (int k = 0; k < 8; k++)
+					soltar_gema(x[i] + std::cos(k * 0.7854f) * 1.4f, z[i] + std::sin(k * 0.7854f) * 1.4f, 2, OURO);
+			} else {
+				soltar_gema(x[i], z[i], 1);
+				if (sortear() < CHANCE_OURO)
+					soltar_gema(x[i] + 0.35f, z[i] + 0.2f, 1, OURO);
+			}
 			remover(i);
 			total_abates++;
 		}
@@ -408,14 +495,20 @@ void HordaNucleo::avancar_tiros(float dt) {
 				}
 			}
 		}
+		// O chefe é maior que as células olhadas acima.
+		if (indice_chefe >= 0 && vida[indice_chefe] > 0) {
+			const float rx = x[indice_chefe] - p.x, rz = z[indice_chefe] - p.z;
+			const float t = std::clamp(rx * p.dx + rz * p.dz, 0.0f, passo);
+			if (std::hypot(rx - p.dx * t, rz - p.dz * t) <= raio_de(indice_chefe) + RAIO_TIRO && t < menor)
+				alvo_atingido = indice_chefe;
+		}
 		p.x = fx;
 		p.z = fz;
 		p.resta -= dt;
 		if (alvo_atingido >= 0) {
-			vida[alvo_atingido] -= p.dano;
+			ferir(alvo_atingido, p.dano, p.tipo == FOGO);
 			if (p.tipo == FOGO)
 				fogo[alvo_atingido] = DURACAO_FOGO;
-			brilho[alvo_atingido] = 1;
 			recuar(alvo_atingido, p.dx * RECUO_TIRO, p.dz * RECUO_TIRO);
 		}
 		if (alvo_atingido >= 0 || p.resta <= 0 || std::fabs(fx) > meia_arena || std::fabs(fz) > meia_arena) {
@@ -428,18 +521,36 @@ void HordaNucleo::avancar_tiros(float dt) {
 // Quem morrer aqui só sai da lista no próximo avancar().
 int HordaNucleo::explodir(float px, float pz, float raio, float dano, bool com_fogo) {
 	int atingidos = 0;
-	const float limite = raio + RAIO_INIMIGO;
 	for (int i = 0; i < total(); i++) {
+		const float limite = raio + raio_de(i);
 		const float dx = x[i] - px, dz = z[i] - pz;
 		const float d2 = dx * dx + dz * dz;
-		if (d2 > limite * limite)
+		if (d2 > limite * limite || vida[i] <= 0)
 			continue;
 		const float d = std::sqrt(d2) + 1e-4f;
-		vida[i] -= dano;
-		brilho[i] = 1;
+		ferir(i, dano, com_fogo);
 		recuar(i, dx / d * 8.0f, dz / d * 8.0f);
 		if (com_fogo)
 			fogo[i] = DURACAO_FOGO;
+		atingidos++;
+	}
+	return atingidos;
+}
+
+int HordaNucleo::golpear_cone(float px, float pz, float dx, float dz, float alcance, float meia_abertura, float dano) {
+	int atingidos = 0;
+	for (int i = 0; i < total(); i++) {
+		const float rx = x[i] - px, rz = z[i] - pz;
+		const float raio = raio_de(i);
+		const float d = std::sqrt(rx * rx + rz * rz) + 1e-4f;
+		if (d > alcance + raio || vida[i] <= 0)
+			continue;
+		const float angulo = std::acos(std::clamp((rx * dx + rz * dz) / d, -1.0f, 1.0f));
+		if (angulo > meia_abertura + std::asin(std::min(1.0f, raio / d)))
+			continue;
+		ferir(i, dano, true);
+		fogo[i] = DURACAO_FOGO;
+		recuar(i, rx / d * 3.0f, rz / d * 3.0f);
 		atingidos++;
 	}
 	return atingidos;
@@ -469,14 +580,21 @@ bool HordaNucleo::apagar_fogo_em(float px, float pz, float raio) {
 	return false;
 }
 
-void HordaNucleo::soltar_gema(float px, float pz, int valor) {
+void HordaNucleo::soltar_gema(float px, float pz, int valor, int tipo_gema) {
 	afastar(px, pz, RAIO_GEMA);
 	if (gemas() < MAX_GEMAS) {
-		chao.push_back({ px, pz, 0, valor });
+		chao.push_back({ px, pz, 0, valor, tipo_gema });
 		return;
 	}
-	// Chão cheio: a experiência se junta a uma gema existente em vez de sumir.
-	chao[(size_t)total_abates % chao.size()].valor += valor;
+	// Chão cheio: o valor se junta a uma peça do mesmo tipo em vez de sumir.
+	for (size_t k = 0; k < chao.size(); k++) {
+		Gema &g = chao[((size_t)total_abates + k) % chao.size()];
+		if (g.tipo == tipo_gema) {
+			g.valor += valor;
+			return;
+		}
+	}
+	(tipo_gema == OURO ? total_ouro : total_experiencia) += valor;
 }
 
 void HordaNucleo::atrair_gemas() {
@@ -495,7 +613,7 @@ void HordaNucleo::avancar_gemas(float dt, float jogador_x, float jogador_z) {
 			g.rapidez += 26 * dt;
 		const float passo = g.rapidez * dt;
 		if (d <= RAIO_COLETA + passo) {
-			total_experiencia += g.valor;
+			(g.tipo == OURO ? total_ouro : total_experiencia) += g.valor;
 			g = chao.back();
 			chao.pop_back();
 			continue;
@@ -507,8 +625,12 @@ void HordaNucleo::avancar_gemas(float dt, float jogador_x, float jogador_z) {
 	}
 }
 
-int HordaNucleo::escrever_gemas(float *b) const {
+int HordaNucleo::escrever_gemas(int tipo_gema, float *b) const {
+	int escritos = 0;
 	for (const Gema &g : chao) {
+		if (g.tipo != tipo_gema)
+			continue;
+		escritos++;
 		const float tamanho = g.valor > 1 ? 1.5f : 1.0f;
 		const float instancia[FLOATS_POR_INSTANCIA] = {
 			tamanho, 0, 0, g.x,
@@ -520,7 +642,7 @@ int HordaNucleo::escrever_gemas(float *b) const {
 		std::copy(instancia, instancia + FLOATS_POR_INSTANCIA, b);
 		b += FLOATS_POR_INSTANCIA;
 	}
-	return gemas();
+	return escritos;
 }
 
 int HordaNucleo::queimando() const {
@@ -529,12 +651,12 @@ int HordaNucleo::queimando() const {
 
 int HordaNucleo::mais_proximo(float px, float pz, float raio) const {
 	int melhor = -1;
-	float menor = raio * raio;
+	float menor = raio;
 	for (int i = 0; i < total(); i++) {
 		const float dx = x[i] - px, dz = z[i] - pz;
-		const float d2 = dx * dx + dz * dz;
-		if (d2 < menor) {
-			menor = d2;
+		const float d = std::sqrt(dx * dx + dz * dz) - (raio_de(i) - RAIO_INIMIGO);
+		if (d < menor) {
+			menor = d;
 			melhor = i;
 		}
 	}
@@ -566,10 +688,11 @@ int HordaNucleo::escrever(int t, float *b) const {
 	for (int i = 0; i < n; i++) {
 		if (tipo[i] != t)
 			continue;
-		const float sn = dir_x[i], cs = dir_z[i];
+		const float porte = i == indice_chefe ? PORTE_CHEFE : 1.0f;
+		const float sn = dir_x[i] * porte, cs = dir_z[i] * porte;
 		const float instancia[FLOATS_POR_INSTANCIA] = {
 			cs, 0, sn, x[i],
-			0, 1, 0, 0,
+			0, porte, 0, 0,
 			-sn, 0, cs, z[i],
 			1, 1, 1, 1,
 			brilho[i], fase[i], fogo[i] > 0 ? 1.0f : 0.0f, 0

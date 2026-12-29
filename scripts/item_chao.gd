@@ -57,6 +57,19 @@ static func gema() -> ArrayMesh:
 	return m.pronta()
 
 
+## Deitada para trás para a cara da moeda aparecer na câmera de cima.
+static func moeda() -> ArrayMesh:
+	var m := Malha.new()
+	var uv := Vector2(0, 0.6)
+	m.transformacao = Transform3D(Basis(Vector3.RIGHT, -0.75), Vector3.ZERO)
+	for anel: Array in [[0.2, 0.045, Color("ffc42e"), Color("d98a12")], [0.12, 0.06, Color("fff0a0"), Color("ffd23f")]]:
+		var roda := PackedVector2Array()
+		for i in 8:
+			roda.append(Vector2.from_angle(TAU * (i + 0.5) / 8) * anel[0])
+		m.prisma(roda, -anel[1], anel[1], anel[2], anel[3], uv)
+	return m.pronta()
+
+
 static func _preparar() -> void:
 	_material = Malha.material()
 	_figuras.assign([_prato_feito(), _ima(), _bau()])

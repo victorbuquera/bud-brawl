@@ -14,7 +14,7 @@ void vertex() {
 	vec3 n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	float luz = 0.6 + 0.4 * max(dot(n, normalize(vec3(-0.35, 0.85, 0.4))), 0.0);
 	vec3 base = mix(COLOR.rgb, vec3(1.0, 0.35 + 0.2 * sin(t * 2.3), 0.05), INSTANCE_CUSTOM.z * 0.65);
-	cor = mix(base * luz, cor_pisca, max(pisca, INSTANCE_CUSTOM.x * 0.85));
+	cor = mix(base * luz, cor_pisca, max(pisca, smoothstep(0.25, 0.55, INSTANCE_CUSTOM.x)));
 }
 
 void fragment() {

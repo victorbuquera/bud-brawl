@@ -25,6 +25,10 @@ func nome() -> String:
 	return "Ventilador"
 
 
+func icone() -> Texture2D:
+	return preload("res://icones/ventilador.svg")
+
+
 func apresentacao() -> String:
 	return "Empurra a horda com vento."
 

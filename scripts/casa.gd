@@ -1,0 +1,42 @@
+class_name Casa
+extends Control
+## Quadradinho com o ícone da arma e uma bolinha por nível.
+
+var icone: Texture2D
+var nivel := 0
+var maximo := 0
+## Mostra a próxima bolinha em destaque, como prévia da evolução.
+var previa := false
+
+
+func _init(novo_icone: Texture2D, novo_nivel: int, novo_maximo: int, lado: float, com_previa := false) -> void:
+	icone = novo_icone
+	nivel = novo_nivel
+	maximo = novo_maximo
+	previa = com_previa
+	custom_minimum_size = Vector2(lado, lado)
+	size_flags_vertical = SIZE_SHRINK_CENTER
+	mouse_filter = MOUSE_FILTER_IGNORE
+	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+
+
+func _draw() -> void:
+	var lado := custom_minimum_size.x
+	var cheia := nivel >= maximo and not previa
+	draw_style_box(Tela.caixa(Color("2a1d42", 0.92), Tela.OURO if cheia else Color("7a5cb5"), 3, int(lado * 0.2)), Rect2(0, 0, lado, lado))
+	var bolinhas := maximo > 0
+	var margem := lado * 0.1
+	var desenho := lado - margem * 2.0 - (lado * 0.1 if bolinhas else 0.0)
+	draw_texture_rect(icone, Rect2((lado - desenho) * 0.5, margem, desenho, desenho), false)
+	if not bolinhas:
+		return
+	var passo := lado * 0.155
+	for i in maximo + 1:
+		var centro := Vector2(lado * 0.5 + (i - maximo * 0.5) * passo, lado * 0.88)
+		var cor := Color("5b4488")
+		if i <= nivel:
+			cor = Tela.OURO if cheia else Tela.VERDE
+		elif previa and i == nivel + 1:
+			cor = Tela.OURO
+		# Uma textura só para todas: cada draw_circle seria um desenho a mais na placa.
+		draw_texture_rect(preload("res://icones/bolinha.svg"), Rect2(centro - Vector2.ONE * passo * 0.46, Vector2.ONE * passo * 0.92), false, cor)

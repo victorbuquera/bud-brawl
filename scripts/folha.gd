@@ -24,18 +24,21 @@ const VELOCIDADE_ORBITA := 2.6
 const VELOCIDADE_GIRO := 6.0
 
 var _orbita := 0.0
-var _em_chamas := false
 var _figura := MeshInstance3D.new()
 
 
 func _init() -> void:
 	_figura.material_override = Malha.material()
-	_figura.material_override.set_shader_parameter("cor_pisca", Color("ff6a10"))
+	_figura.material_override.set_shader_parameter("cor_pisca", Color("fff3a8"))
 	add_child(_figura)
 
 
 func nome() -> String:
 	return "Folha"
+
+
+func icone() -> Texture2D:
+	return preload("res://icones/folha.svg")
 
 
 func apresentacao() -> String:
@@ -47,7 +50,7 @@ func proxima_evolucao() -> String:
 
 
 func malha_item() -> Mesh:
-	return _desenhar(0)
+	return _desenhar(NIVEIS[0], _cores())
 
 
 func equipar() -> void:
@@ -63,61 +66,68 @@ func evoluir() -> void:
 		definir_nivel(nivel + 1)
 
 
-static func pontas(n: int) -> PackedVector2Array:
+func _dados() -> Dictionary:
+	return NIVEIS[nivel]
+
+
+func _queima() -> bool:
+	return false
+
+
+## Metade clara, metade escura e talo.
+func _cores() -> Array[Color]:
+	return [Color("4fc24a"), Color("2f9440"), Color("2f7a35")]
+
+
+static func pontas(dados: Dictionary) -> PackedVector2Array:
 	var saida := PackedVector2Array()
-	var dados := NIVEIS[n]
 	for a: float in ANGULOS[dados.pontas]:
-		saida.append(Vector2(sin(a), cos(a)) * float(dados.tamanho) * (1.0 - 0.27 * absf(a) / 1.95 * 1.6) + base(n))
+		saida.append(Vector2(sin(a), cos(a)) * float(dados.tamanho) * (1.0 - 0.27 * absf(a) / 1.95 * 1.6) + base(dados))
 	return saida
 
 
 ## Onde as pontas se juntam. O giro acontece no meio da folha inteira, com
 ## talo, e não aqui; por isso a base fica recuada.
-static func base(n: int) -> Vector2:
-	return Vector2(0, -float(NIVEIS[n].tamanho) * (1.0 - TALO) * 0.5)
+static func base(dados: Dictionary) -> Vector2:
+	return Vector2(0, -float(dados.tamanho) * (1.0 - TALO) * 0.5)
 
 
-static func meia_largura(n: int) -> float:
-	return NIVEIS[n].tamanho * 0.13
+static func meia_largura(dados: Dictionary) -> float:
+	return dados.tamanho * 0.13
 
 
 func definir_nivel(n: int) -> void:
 	nivel = n
-	_figura.mesh = _desenhar(n)
-	var golpes := pontas(n)
+	var dados := _dados()
+	_figura.mesh = _desenhar(dados, _cores())
+	var golpes := pontas(dados)
 	# O talo também corta; termina antes porque a ponta do golpe é arredondada.
-	golpes.append(base(n) + Vector2(0, meia_largura(n) - NIVEIS[n].tamanho * TALO))
-	jogo.horda.definir_folha(golpes, base(n), meia_largura(n), NIVEIS[n].dano, _em_chamas)
+	golpes.append(base(dados) + Vector2(0, meia_largura(dados) - dados.tamanho * TALO))
+	jogo.horda.definir_folha(golpes, base(dados), meia_largura(dados), dados.dano, _queima())
 
 
 func avancar(dt: float) -> void:
-	if jogo.tem(Isqueiro) != _em_chamas:
-		_em_chamas = not _em_chamas
-		_figura.material_override.set_shader_parameter("pisca", 0.0)
-		definir_nivel(nivel)
-	if _em_chamas:
-		_figura.material_override.set_shader_parameter("pisca", 0.76 + 0.1 * sin(_orbita * 8.0))
 	var jogador := jogo.jogador.position
 	_orbita = wrapf(_orbita + VELOCIDADE_ORBITA * dt, 0.0, TAU)
 	rotation.y = wrapf(rotation.y + VELOCIDADE_GIRO * dt, 0.0, TAU)
-	var raio: float = NIVEIS[nivel].orbita
+	var raio: float = _dados().orbita
 	position = Vector3(jogador.x + sin(_orbita) * raio, ALTURA, jogador.z + cos(_orbita) * raio)
 
 
-static func _desenhar(n: int) -> ArrayMesh:
+static func _desenhar(dados: Dictionary, cores: Array[Color]) -> ArrayMesh:
 	var m := Malha.new()
-	var largura := meia_largura(n)
-	var meio := base(n)
+	var largura := meia_largura(dados)
+	var meio := base(dados)
 	m.transformacao = Transform3D(Basis.IDENTITY, Vector3(meio.x, 0, meio.y))
 	var i := 0
-	for ponta_girando in pontas(n):
+	for ponta_girando in pontas(dados):
 		var ponta := ponta_girando - meio
 		var fim := Vector3(ponta.x, 0, ponta.y)
 		var lado := Vector3(ponta.y, 0, -ponta.x).normalized() * largura
 		var altura := Vector3.UP * (0.08 + 0.01 * i)
 		var barriga := fim * 0.45
 		for s: float in [-1.0, 1.0]:
-			var cor := Color("4fc24a") if s > 0 else Color("2f9440")
+			var cor := cores[0] if s > 0 else cores[1]
 			var borda := barriga + lado * s
 			m.triangulo(Vector3.ZERO, borda, barriga + altura, Vector3.UP, cor)
 			m.triangulo(borda, fim, barriga + altura, Vector3.UP, cor)
@@ -125,6 +135,6 @@ static func _desenhar(n: int) -> ArrayMesh:
 				var base := fim * (0.5 + 0.2 * d) + lado * s * (0.85 - 0.35 * d)
 				m.triangulo(base, base + fim * 0.13 + lado * s * 0.45, base + fim * 0.17 - lado * s * 0.2, Vector3.UP, cor)
 		i += 1
-	var t: float = NIVEIS[n].tamanho
-	m.caixa(Vector3(0, 0, -t * TALO * 0.5), Vector3(t * 0.05, 0.05, t * TALO), Color("2f7a35"))
+	var t: float = dados.tamanho
+	m.caixa(Vector3(0, 0, -t * TALO * 0.5), Vector3(t * 0.05, 0.05, t * TALO), cores[2])
 	return m.pronta()

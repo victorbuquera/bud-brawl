@@ -14,6 +14,15 @@ const MAXIMO_ITENS_CHAO := 12
 const CAMERA_BASE := Vector3(0, 17.3, 10)
 const SEGUNDOS_AQUECENDO := 3.0
 const SEGUNDOS_MEDINDO := 8.0
+const PRIMEIRO_CERCO := 30.0
+const ENTRE_CERCOS := 45.0
+const AVISO_DO_CERCO := 2.0
+const RAIO_DO_CERCO := 8.5
+const PRIMEIRO_CHEFE := 60.0
+const ENTRE_CHEFES := 90.0
+const ENTRE_IMAS := 50.0
+const CHEFES: Array[String] = ["Dom Nachão", "Batatona", "Palitossauro"]
+const PERIGO := Color("ff4d5a")
 const LUGAR_DA_FOLHA := Vector3(3.2, 0, -4.5)
 
 var jogador := Jogador.new()
@@ -23,6 +32,9 @@ var itens_chao: Array[ItemChao] = []
 var por_achar: Array[Script] = []
 var vida := VIDA_MAXIMA
 var acabou := false
+var chefes := 0
+var cercos := 0
+var entregas := Entregas.new()
 var efeitos := Efeitos.new()
 var controle := Controle.new()
 ## No celular uma mão só basta: o dedo anda e o estilingue mira sozinho.
@@ -42,6 +54,11 @@ var opcoes: Array[Dictionary] = []
 var _experiencia_do_nivel := 0
 var _protegido := 0.0
 var _tempo := 0.0
+var _proximo_cerco := 0.0
+var _cerco_avisado := false
+var _proximo_chefe := 0.0
+var _proximo_ima := 0.0
+var _coroa := MeshInstance3D.new()
 var _zoom := 1.0
 var _proximo_texto := 0.0
 var _aviso_ate := 0.0
@@ -54,6 +71,13 @@ func _ready() -> void:
 	add_child(jogador)
 	add_child(controle)
 	add_child(efeitos)
+	entregas.jogo = self
+	add_child(entregas)
+	_coroa.mesh = Salgadinhos.coroa()
+	_coroa.material_override = Malha.material()
+	_coroa.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_coroa.visible = false
+	add_child(_coroa)
 	add_child(tela)
 	camera.fov = 50
 	camera.near = 1.0
@@ -87,7 +111,10 @@ func _criar_horda() -> void:
 		_novo_lote(Estilingue.semente(), Malha.material()),
 		_novo_lote(Isqueiro.labareda(), Malha.material()),
 	]
-	var gemas := _novo_lote(ItemChao.gema(), Malha.material(0.6))
+	var gemas: Array[MultiMesh] = [
+		_novo_lote(ItemChao.gema(), Malha.material(0.6)),
+		_novo_lote(ItemChao.moeda(), Malha.material(0.6)),
+	]
 	horda.configurar(multis, tiros, gemas, CAPACIDADE, Mapa.MEIA_ARENA)
 	horda.definir_obstaculos(mapa.obstaculos)
 
@@ -116,7 +143,16 @@ func reiniciar() -> void:
 	_protegido = 0.0
 	acabou = false
 	vida = VIDA_MAXIMA
-	tela.vida(1.0)
+	chefes = 0
+	cercos = 0
+	_proximo_cerco = PRIMEIRO_CERCO
+	_cerco_avisado = false
+	_proximo_chefe = PRIMEIRO_CHEFE
+	_proximo_ima = ENTRE_IMAS
+	_coroa.visible = false
+	entregas.limpar()
+	tela.marcas.limpar()
+	tela.chefe("", -1.0)
 	tela.fechar_fim()
 	opcoes.clear()
 	tela.fechar_escolha()
@@ -161,7 +197,7 @@ func pegar_item(item: ItemArma) -> void:
 
 func arma(tipo: Script) -> Arma:
 	for a in armas:
-		if a.get_script() == tipo:
+		if is_instance_of(a, tipo):
 			return a
 	return null
 
@@ -181,7 +217,7 @@ func _anunciar(nova: Arma) -> void:
 	var texto := "Achou: %s!" % nova.nome()
 	for combo in Combos.que_completam(nova.get_script(), armas):
 		texto += "\nCombo: %s!" % combo.nome
-	avisar(texto, 3.5)
+	avisar(texto, 3.5, nova.icone())
 
 
 func soltar_item(tipo: ItemChao.Tipo, onde: Vector2) -> void:
@@ -195,27 +231,114 @@ func usar_item(tipo: ItemChao.Tipo) -> void:
 	match tipo:
 		ItemChao.Tipo.COMIDA:
 			vida = minf(VIDA_MAXIMA, vida + CURA_COMIDA)
-			tela.vida(vida / VIDA_MAXIMA)
 			avisar("Comida de verdade! +%d de vida" % CURA_COMIDA, 1.5)
 		ItemChao.Tipo.IMA:
 			horda.atrair_gemas()
-			avisar("Ímã de geladeira!", 1.5)
+			efeitos.onda(jogador.plano(), 7.0, Color(1.0, 0.35, 0.4, 0.7))
+			avisar("Ímã! Vem tudo para você.", 1.8, preload("res://icones/ima.svg"))
 		ItemChao.Tipo.BAU:
 			_abrir_bau()
 
 
 func _abrir_bau() -> void:
-	if not por_achar.is_empty():
-		ganhar_arma(por_achar.pick_random())
-		return
 	var evoluiveis := armas.filter(func(a: Arma) -> bool: return a.proxima_evolucao() != "")
+	var bau := preload("res://icones/bau.svg")
 	if evoluiveis.is_empty():
-		horda.soltar_gema(jogador.plano(), 20)
-		avisar("Baú de gemas!", 2.0)
+		horda.soltar_ouro(jogador.plano(), 50)
+		avisar("Tudo no máximo: +50 de ouro!", 2.5, bau, Tela.OURO)
 		return
 	var sorteada: Arma = evoluiveis.pick_random()
-	sorteada.evoluir()
-	avisar("Baú: %s!" % sorteada.descricao(), 2.5)
+	efeitos.onda(jogador.plano(), 3.5, Color(1.0, 0.82, 0.25, 0.8))
+	avisar("O baú evoluiu: %s!" % sorteada.descricao(), 3.0, sorteada.icone(), Tela.OURO)
+	evoluir_arma(sorteada)
+
+
+func evoluir_arma(qual: Arma) -> void:
+	qual.evoluir()
+	_conferir_fusoes()
+
+
+func _conferir_fusoes() -> void:
+	for fusao in Combos.fusoes():
+		var partes: Array = fusao.armas.map(func(t: Script) -> Arma: return arma(t))
+		if not partes.all(func(a: Arma) -> bool: return a != null and a.nivel >= a.maximo()):
+			continue
+		for parte: Arma in partes:
+			parte.desequipar()
+			armas.erase(parte)
+			parte.queue_free()
+		var nova: Arma = fusao.vira.new()
+		equipar(nova)
+		efeitos.onda(jogador.plano(), 6.0, Color(1.0, 0.5, 0.1, 0.9))
+		avisar("%s viraram\n%s!" % [" e ".join(partes.map(func(a: Arma) -> String: return a.nome())), nova.nome()], 4.0, nova.icone(), Tela.OURO)
+
+
+## Um lugar da arena sem obstáculo, a uma distância do personagem.
+func ponto_livre(perto: float, longe: float) -> Vector2:
+	var centro := jogador.plano()
+	var limite := Mapa.MEIA_ARENA - 2.0
+	var melhor := centro
+	for i in 60:
+		var ponto := (centro + Vector2.from_angle(randf() * TAU) * randf_range(perto, longe)).clampf(-limite, limite)
+		if horda.afastar(ponto, 0.9) != ponto:
+			continue
+		if ponto.distance_to(centro) >= perto:
+			return ponto
+		if ponto.distance_to(centro) > melhor.distance_to(centro):
+			melhor = ponto
+	return melhor
+
+
+func cercar() -> void:
+	cercos += 1
+	var centro := jogador.plano()
+	horda.cercar(centro, RAIO_DO_CERCO, mini(46, 16 + 5 * cercos))
+	efeitos.onda(centro, RAIO_DO_CERCO, Color(1.0, 0.25, 0.3, 0.75))
+
+
+func soltar_chefe() -> void:
+	chefes += 1
+	horda.soltar_chefe(ponto_livre(10.0, 12.0), (30.0 + 25.0 * chefes) * vida_do_inimigo(nivel) / 2.0)
+	avisar("%s chegou!" % _nome_do_chefe(), 3.0, preload("res://icones/chefe.svg"), PERIGO)
+
+
+func _nome_do_chefe() -> String:
+	return CHEFES[(chefes - 1) % CHEFES.size()]
+
+
+func _cuidar_dos_eventos() -> void:
+	if _tempo >= _proximo_cerco - AVISO_DO_CERCO and not _cerco_avisado:
+		_cerco_avisado = true
+		avisar("Ataque de larica!\nEles vão te cercar.", AVISO_DO_CERCO + 1.0, preload("res://icones/larica.svg"), PERIGO)
+	if _tempo >= _proximo_cerco:
+		_proximo_cerco += ENTRE_CERCOS
+		_cerco_avisado = false
+		cercar()
+	if _tempo >= _proximo_chefe and horda.chefe() == null:
+		_proximo_chefe = _tempo + ENTRE_CHEFES
+		soltar_chefe()
+	if _tempo >= _proximo_ima:
+		_proximo_ima = _tempo + ENTRE_IMAS
+		if not itens_chao.any(func(i: ItemChao) -> bool: return i.tipo == ItemChao.Tipo.IMA):
+			soltar_item(ItemChao.Tipo.IMA, ponto_livre(6.0, 9.0))
+
+
+func _mostrar_chefe() -> void:
+	var queda: Variant = horda.tirar_queda_do_chefe()
+	if queda != null:
+		soltar_item(ItemChao.Tipo.BAU, queda)
+		efeitos.onda(queda, 5.0, Color(1.0, 0.82, 0.25, 0.9))
+		avisar("%s caiu! Pegue o baú." % _nome_do_chefe(), 3.0, preload("res://icones/bau.svg"), Tela.OURO)
+	var chefe: Variant = horda.chefe()
+	_coroa.visible = chefe != null
+	if chefe == null:
+		tela.chefe("", -1.0)
+		return
+	tela.chefe(_nome_do_chefe(), maxf(chefe.z, 0.0))
+	var onde := Vector3(chefe.x, 0, chefe.y)
+	# O salgadinho é inclinado para trás, então o topo fica atrás do pé.
+	_coroa.position = onde - onde.direction_to(jogador.position) * 0.85 + Vector3.UP * (2.6 + absf(sin(_tempo * 9.0)) * 0.25)
+	_coroa.rotation.y = _tempo * 1.5
 
 
 func _cuidar_dos_itens() -> void:
@@ -228,11 +351,9 @@ func _cuidar_dos_itens() -> void:
 		if modo_teste or itens_chao.size() >= MAXIMO_ITENS_CHAO:
 			continue
 		var sorte := randf()
-		if sorte < 0.004:
-			soltar_item(ItemChao.Tipo.BAU, onde)
-		elif sorte < 0.01:
+		if sorte < 0.006:
 			soltar_item(ItemChao.Tipo.IMA, onde)
-		elif sorte < 0.028:
+		elif sorte < 0.024:
 			soltar_item(ItemChao.Tipo.COMIDA, onde)
 
 
@@ -241,13 +362,12 @@ func morder(quantos: int) -> void:
 		return
 	_protegido = INTERVALO_MORDIDA
 	vida -= 3.0 + minf(quantos, 4.0)
-	tela.vida(maxf(vida, 0.0) / VIDA_MAXIMA)
 	jogador.mordido()
 	if vida <= 0.0:
 		acabou = true
 		jogador.cair()
 		controle.soltar()
-		tela.mostrar_fim(nivel, abates(), int(_tempo))
+		tela.mostrar_fim(nivel, abates(), horda.ouro(), entregas.feitas, int(_tempo))
 
 
 func recomecar() -> void:
@@ -296,16 +416,17 @@ func _montar_opcoes() -> Array[Dictionary]:
 	for a in armas:
 		var texto := a.proxima_evolucao()
 		if texto != "":
-			lista.append({ "titulo": "%s %d" % [a.nome(), a.nivel + 2], "texto": texto, "aplicar": a.evoluir })
+			lista.append({ "titulo": a.nome(), "texto": texto, "icone": a.icone(), "nivel": a.nivel, "maximo": a.maximo(), "nova": false, "dica": Combos.dica_de_fusao(a.get_script()), "aplicar": evoluir_arma.bind(a) })
 	for tipo in por_achar:
 		var nova: Arma = tipo.new()
-		var texto := nova.apresentacao()
+		var dicas := PackedStringArray()
 		for combo in Combos.que_completam(tipo, armas):
-			texto += "\nCombo: %s" % combo.nome
-		lista.append({ "titulo": "Arma nova: %s" % nova.nome(), "texto": texto, "aplicar": ganhar_arma.bind(tipo) })
+			dicas.append("Combo: %s" % combo.nome)
+		var dica := "\n".join(dicas) if not dicas.is_empty() else Combos.dica_de_fusao(tipo)
+		lista.append({ "titulo": nova.nome(), "texto": nova.apresentacao(), "icone": nova.icone(), "nivel": -1, "maximo": nova.maximo(), "nova": true, "dica": dica, "aplicar": ganhar_arma.bind(tipo) })
 		nova.free()
 	if jogador.chinelo < Jogador.CHINELO_MAXIMO:
-		lista.append({ "titulo": "Chinelo %d" % (jogador.chinelo + 1), "texto": "Anda 8% mais rápido.\nDe meia, claro.", "aplicar": func() -> void: jogador.chinelo += 1 })
+		lista.append({ "titulo": "Chinelo", "icone": preload("res://icones/chinelo.svg"), "nivel": jogador.chinelo - 1, "maximo": Jogador.CHINELO_MAXIMO - 1, "nova": false, "dica": "", "texto": "Anda 8% mais rápido.\nDe meia, claro.", "aplicar": func() -> void: jogador.chinelo += 1 })
 	lista.shuffle()
 	return lista.slice(0, 3)
 
@@ -313,6 +434,7 @@ func _montar_opcoes() -> Array[Dictionary]:
 func evoluir_armas() -> void:
 	for a in armas:
 		a.evoluir()
+	_conferir_fusoes()
 
 
 func ponto_no_chao(na_tela_px: Vector2) -> Vector2:
@@ -430,6 +552,9 @@ func _process(dt: float) -> void:
 			pegar_item(item)
 			_anunciar(item.arma)
 	_cuidar_dos_itens()
+	if not modo_teste:
+		_cuidar_dos_eventos()
+		entregas.avancar(dt)
 	for a in armas:
 		a.avancar(dt)
 	if not modo_teste:
@@ -437,6 +562,8 @@ func _process(dt: float) -> void:
 	var folha := _folha()
 	var centro := Vector2(folha.position.x, folha.position.z) if folha else Vector2.ZERO
 	var contatos := horda.avancar(dt, jogador.plano(), centro, folha.rotation.y if folha else 0.0)
+	tela.marcas.golpear(horda.tirar_golpes())
+	_mostrar_chefe()
 	if contatos > 0:
 		morder(contatos)
 	if not modo_teste and not acabou:
@@ -448,6 +575,7 @@ func _process(dt: float) -> void:
 	_zoom = lerpf(_zoom, alvo_zoom, 1.0 - exp(-5.0 * dt))
 	camera.position = jogador.position + CAMERA_BASE * _zoom
 	camera.look_at(jogador.position)
+	tela.marcas.atualizar(dt, camera, jogador.position, maxf(vida, 0.0) / VIDA_MAXIMA, entregas.alvo(), entregas.resta if entregas.fase == Entregas.Fase.LEVAR else 0.0)
 	_atualizar_textos()
 
 
@@ -457,8 +585,9 @@ func _atualizar_textos() -> void:
 		tela.avisar("")
 	if Time.get_ticks_msec() / 1000.0 < _proximo_texto:
 		return
-	_proximo_texto = Time.get_ticks_msec() / 1000.0 + 0.5
-	tela.placar("Nível %d   Derrotados: %d\n%s" % [nivel, abates(), " + ".join(armas.map(func(a: Arma) -> String: return a.descricao()))])
+	_proximo_texto = Time.get_ticks_msec() / 1000.0 + 0.2
+	tela.placar(nivel, abates(), horda.ouro(), int(_tempo))
+	tela.mostrar_armas(armas)
 	if not modo_teste:
 		tela.numeros("FPS: %d" % Engine.get_frames_per_second())
 		return
@@ -470,8 +599,8 @@ func _folha() -> Folha:
 	return arma(Folha)
 
 
-func avisar(texto: String, segundos: float) -> void:
-	tela.avisar(texto)
+func avisar(texto: String, segundos: float, icone: Texture2D = null, cor := Color("7a5cb5")) -> void:
+	tela.avisar(texto, icone, cor)
 	_aviso_ate = Time.get_ticks_msec() / 1000.0 + segundos
 
 

@@ -1,0 +1,151 @@
+class_name Entregas
+extends Node3D
+## Pega o pedido no ponto marcado e leva até o cliente antes do prazo: rende ouro.
+
+enum Fase { ESPERA, BUSCAR, LEVAR }
+
+const PRIMEIRA := 10.0
+const INTERVALO := 18.0
+const PRAZO := 40.0
+const RAIO := 1.5
+const MOEDAS := 10
+const MARGEM := 3.0
+const PEDIDOS: Array[String] = ["pizza sem borda", "salada (é trote?)", "açaí com tudo", "dogão prensado", "marmita da vó", "pastel de vento"]
+
+var jogo: Principal
+var fase := Fase.ESPERA
+var feitas := 0
+var resta := 0.0
+var _espera := PRIMEIRA
+var _idade := 0.0
+var _ponto := Node3D.new()
+var _seta := MeshInstance3D.new()
+var _pacote := MeshInstance3D.new()
+var _cliente := MeshInstance3D.new()
+
+
+func _ready() -> void:
+	var material := Malha.material()
+	var base := MeshInstance3D.new()
+	var b := Malha.new()
+	b.disco(RAIO, 0.03, 20, Color("ffd23f"))
+	b.disco(RAIO - 0.16, 0.05, 20, Color("5c6468"))
+	base.mesh = b.pronta()
+	var s := Malha.new()
+	s.prisma(PackedVector2Array([Vector2(0, 0), Vector2(0.42, 0.5), Vector2(-0.42, 0.5)]), -0.12, 0.12, Color("ffd23f"), Color("d98a12"))
+	s.caixa(Vector3(0, 0.7, 0), Vector3(0.32, 0.4, 0.24), Color("ffd23f"))
+	_seta.mesh = s.pronta()
+	_pacote.mesh = _desenhar_pacote()
+	_cliente.mesh = _desenhar_cliente()
+	add_child(_ponto)
+	_ponto.add_child(base)
+	_ponto.add_child(_seta)
+	_ponto.add_child(_cliente)
+	add_child(_pacote)
+	for no: MeshInstance3D in [base, _seta, _pacote, _cliente]:
+		no.material_override = material
+		no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	limpar()
+
+
+func limpar() -> void:
+	feitas = 0
+	_descansar(PRIMEIRA)
+
+
+func avancar(dt: float) -> void:
+	_idade += dt
+	var jogador := jogo.jogador.position
+	match fase:
+		Fase.ESPERA:
+			_espera -= dt
+			if _espera <= 0.0:
+				_marcar(9.0, 16.0)
+				fase = Fase.BUSCAR
+				_pacote.visible = true
+				jogo.avisar("Chegou um pedido! Siga a seta.", 3.0, preload("res://icones/pacote.svg"))
+		Fase.BUSCAR:
+			_pacote.position = _ponto.position + Vector3.UP * (0.25 + 0.1 * sin(_idade * 3.0))
+			_pacote.rotation.y = _idade * 1.5
+			if jogador.distance_to(_ponto.position) < RAIO:
+				_marcar(18.0, 32.0)
+				fase = Fase.LEVAR
+				resta = PRAZO
+				_cliente.visible = true
+				jogo.avisar("Leve até o cliente: %s!" % PEDIDOS.pick_random(), 3.0, preload("res://icones/pacote.svg"))
+		Fase.LEVAR:
+			resta -= dt
+			# Nas costas: não tampa o estilingue nem o isqueiro.
+			var giro := jogo.jogador.rotation.y
+			_pacote.position = jogador + Vector3(-sin(giro) * 0.42, 0.55, -cos(giro) * 0.42)
+			_pacote.rotation.y = giro
+			_cliente.rotation.y = sin(_idade * 2.0) * 0.3
+			_cliente.position.y = absf(sin(_idade * 6.0)) * 0.18
+			if jogador.distance_to(_ponto.position) < RAIO:
+				_entregar()
+			elif resta <= 0.0:
+				jogo.avisar("O cliente desistiu e fez um miojo.", 3.0, preload("res://icones/pacote.svg"))
+				_descansar(INTERVALO)
+	_seta.position.y = 2.1 + absf(sin(_idade * 4.0)) * 0.35
+	_seta.rotation.y = 0.0
+
+
+func premio() -> int:
+	return MOEDAS * (2 + mini(feitas, 4))
+
+
+## Para onde a seta da tela aponta; nulo sem pedido.
+func alvo() -> Variant:
+	return null if fase == Fase.ESPERA else _ponto.position
+
+
+func _entregar() -> void:
+	var valor := premio()
+	var onde := Vector2(_ponto.position.x, _ponto.position.z)
+	for i in MOEDAS:
+		jogo.horda.soltar_ouro(onde + Vector2.from_angle(TAU * i / MOEDAS) * 1.3, valor / MOEDAS)
+	feitas += 1
+	jogo.efeitos.onda(onde, 3.0, Color(1.0, 0.82, 0.25, 0.8))
+	jogo.avisar("Entregue! +%d de ouro" % valor, 2.5, preload("res://icones/ouro.svg"))
+	_descansar(INTERVALO)
+
+
+func _descansar(quanto: float) -> void:
+	fase = Fase.ESPERA
+	_espera = quanto
+	_ponto.visible = false
+	_pacote.visible = false
+	_cliente.visible = false
+
+
+func _marcar(perto: float, longe: float) -> void:
+	var onde := jogo.ponto_livre(perto, longe)
+	_ponto.position = Vector3(onde.x, 0, onde.y)
+	_ponto.visible = true
+
+
+static func _desenhar_pacote() -> ArrayMesh:
+	var m := Malha.new()
+	m.caixa(Vector3(0, 0.3, 0), Vector3(0.62, 0.6, 0.4), Color("e8a55b"))
+	m.caixa(Vector3(0, 0.62, 0), Vector3(0.66, 0.08, 0.44), Color("c47a3c"))
+	for lado: float in [-1.0, 1.0]:
+		m.prisma(PackedVector2Array([Vector2(-0.17, 0.44), Vector2(0.17, 0.44), Vector2(0, 0.12)]), lado * 0.215 - 0.01, lado * 0.215 + 0.01, Color("ffd23f"), Color("ffd23f"))
+	return m.pronta()
+
+
+static func _desenhar_cliente() -> ArrayMesh:
+	var m := Malha.new()
+	var pele := Color("8d5a3b")
+	var roupao := Color("b06fe0")
+	for lado: float in [-1.0, 1.0]:
+		m.caixa(Vector3(lado * 0.14, 0.15, 0), Vector3(0.18, 0.3, 0.22), pele)
+		m.caixa(Vector3(lado * 0.14, 0.04, 0.08), Vector3(0.22, 0.1, 0.4), Color("ff9ecb"))
+		m.caixa(Vector3(lado * 0.42, 1.2, 0), Vector3(0.15, 0.55, 0.18), roupao)
+		m.caixa(Vector3(lado * 0.42, 1.54, 0), Vector3(0.16, 0.16, 0.18), pele)
+		m.caixa(Vector3(lado * 0.11, 1.32, 0.26), Vector3(0.09, 0.1, 0.02), Color("21182f"))
+	m.caixa(Vector3(0, 0.62, 0), Vector3(0.6, 0.72, 0.4), roupao)
+	m.caixa(Vector3(0, 0.6, 0), Vector3(0.64, 0.1, 0.44), Color("ffd23f"))
+	m.caixa(Vector3(0, 1.26, 0), Vector3(0.5, 0.48, 0.48), pele)
+	m.caixa(Vector3(0, 1.55, -0.04), Vector3(0.58, 0.2, 0.56), Color("ffe27a"))
+	m.caixa(Vector3(0, 1.72, -0.04), Vector3(0.3, 0.18, 0.3), Color("ffe27a"))
+	return m.pronta()

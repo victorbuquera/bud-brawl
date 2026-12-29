@@ -38,6 +38,10 @@ func nome() -> String:
 	return "Vaso"
 
 
+func icone() -> Texture2D:
+	return preload("res://icones/vaso.svg")
+
+
 func apresentacao() -> String:
 	return "Planta no chão que atira sozinha."
 

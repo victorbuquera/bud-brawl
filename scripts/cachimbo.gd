@@ -55,6 +55,10 @@ func nome() -> String:
 	return "Cachimbo de bolhas"
 
 
+func icone() -> Texture2D:
+	return preload("res://icones/cachimbo.svg")
+
+
 func apresentacao() -> String:
 	return "Bolhas de sabão que estouram na horda."
 
@@ -88,7 +92,7 @@ func equipar() -> void:
 
 func avancar(dt: float) -> void:
 	_reagir_ao_vento()
-	var com_isqueiro := jogo.tem(Isqueiro)
+	var isqueiro := jogo.arma(Isqueiro) as Isqueiro
 	# Quem morre no estouro só sai da horda no avanço dela; um estouro por
 	# quadro impede que várias bolhas se gastem no mesmo inimigo já derrotado.
 	var pode_estourar := true
@@ -97,7 +101,7 @@ func avancar(dt: float) -> void:
 			continue
 		_flutuar(b, dt)
 		# O fogo alcança a bolha longe da horda: ela guarda a chama até encostar em alguém.
-		if com_isqueiro and not b.acesa and jogo.horda.apagar_fogo_em(b.lugar, b.tamanho + 0.25):
+		if not b.acesa and (isqueiro and isqueiro.chama_em(b.lugar, b.tamanho) or jogo.horda.apagar_fogo_em(b.lugar, b.tamanho + 0.25)):
 			b.acesa = true
 			b.no.material_override = _brasa
 		if pode_estourar and (b.idade >= DURACAO or jogo.horda.mais_proximo(b.lugar, b.tamanho + MEIO_INIMIGO) != null):

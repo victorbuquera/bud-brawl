@@ -11,6 +11,21 @@ static func malhas() -> Array[ArrayMesh]:
 	return [_nacho(), _batata(), _palito()]
 
 
+## Só o chefe usa.
+static func coroa() -> ArrayMesh:
+	var m := Malha.new()
+	for i in 6:
+		var a := Vector3(cos(TAU * i / 6), 0, sin(TAU * i / 6))
+		var b := Vector3(cos(TAU * (i + 1) / 6), 0, sin(TAU * (i + 1) / 6))
+		var alto := Vector3.UP * 0.26
+		var bico := (a + b) * 0.56 + Vector3.UP * 0.62
+		for lado: float in [1.0, -1.0]:
+			m.quadro(a * 0.5, b * 0.5, b * 0.5 + alto, a * 0.5 + alto, (a + b) * lado, Color("ffb81f"))
+			m.triangulo(a * 0.5 + alto, b * 0.5 + alto, bico, (a + b) * lado, Color("ffe27a"))
+		m.caixa(bico, Vector3.ONE * 0.13, Color("e8505b"))
+	return m.pronta()
+
+
 static func _nacho() -> ArrayMesh:
 	var m := _base()
 	m.prisma(PackedVector2Array([Vector2(-0.42, 0), Vector2(0.42, 0), Vector2(0.06, 0.88), Vector2(-0.06, 0.88)]), -0.08, 0.08, Color("ffb02e"), Color("d97a12"), PULO)
