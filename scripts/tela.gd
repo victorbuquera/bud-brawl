@@ -461,6 +461,7 @@ func _ajustar_margens() -> void:
 		var escala := tela.y / maxf(1.0, DisplayServer.window_get_size().y)
 		topo += DisplayServer.get_display_safe_area().position.y * escala
 	_margem.add_theme_constant_override("margin_top", int(topo))
+	loja.folga_do_topo(int(topo) + 4)
 	for lado: String in ["margin_left", "margin_right", "margin_bottom"]:
 		_margem.add_theme_constant_override(lado, 12)
 	_cartoes.custom_minimum_size.x = minf(LARGURA_CARTOES, tela.x - 32)

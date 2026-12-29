@@ -714,14 +714,31 @@ func _testar_loja() -> void:
 	jogo.tela.loja.abrir(p)
 	for q in 3:
 		await process_frame
-	var tudo := jogo.tela.loja._coluna.get_global_rect()
-	verificar("a loja cabe na tela", root.get_visible_rect().encloses(tudo))
+	verificar("a loja cabe na tela", root.get_visible_rect().encloses(jogo.tela.loja._corpo.get_global_rect()))
+	var vitrine := jogo.tela.loja._vitrine
+	verificar("a vitrine mostra só o que foi comprado", vitrine._objetos.vida.visible and vitrine._objetos.chance.visible and not vitrine._objetos.dano.visible)
+	verificar("com a loja aberta a cidade não é desenhada", root.disable_3d)
 	await foto("loja")
 	jogo.tela.loja._trocar(true)
+	verificar("a estufa tem um pé por vaso", vitrine._vasos.size() == p.vasos.size())
+	var broto := vitrine._vasos[0].mesh
+	p.regar(0)
+	jogo.tela.loja._refazer()
+	verificar("regar muda o vaso na estufa", vitrine._vasos[0].mesh != broto)
+	for q in 40:
+		await process_frame
 	await foto("estufa")
+	root.size = Vector2i(1280, 720)
+	for q in 3:
+		await process_frame
+	verificar("a loja cabe na tela deitada", root.get_visible_rect().encloses(jogo.tela.loja._corpo.get_global_rect()))
+	await foto("estufa_deitada")
+	root.size = Vector2i(540, 960)
+	for q in 3:
+		await process_frame
 	jogo.tela.loja._aceita_em = 0
 	jogo.tela.loja._sair()
-	verificar("abrir a porta começa outra partida", not jogo.acabou and not jogo.tela.loja.visible)
+	verificar("abrir a porta começa outra partida", not jogo.acabou and not jogo.tela.loja.visible and not root.disable_3d)
 	jogo.opcoes.assign(jogo._montar_opcoes())
 	jogo.opcoes[0] = { "titulo": Principal.BONUS[1].titulo, "texto": Principal.BONUS[1].texto, "icone": Principal.BONUS[1].icone, "nivel": 0, "maximo": 4, "nova": false, "etiqueta": "BÔNUS 2", "dica": "", "aplicar": jogo.ganhar_bonus.bind("cafe") }
 	jogo.tela.oferecer(jogo.opcoes)
@@ -858,6 +875,49 @@ func _testar_armas_e_itens() -> void:
 	await foto("armas")
 
 
+## Se a janela perde o foco, o jogo solta os controles; quem usa o PC durante o
+## teste causa isso, então o movimento é refeito em vez de contar como falha.
+func _sem_perder_o_foco(perdeu: Array, movimento: Callable) -> void:
+	for vez in 5:
+		perdeu[0] = false
+		jogo.reiniciar()
+		var resultados: Dictionary = await movimento.call()
+		if perdeu[0] and vez < 4:
+			continue
+		for nome: String in resultados:
+			verificar(nome, resultados[nome])
+		return
+
+
+func _testar_dedo(centro: Vector2, escala: Vector2) -> Dictionary:
+	var r := {}
+	dedo(centro, true)
+	await process_frame
+	deslizar(centro + Vector2(60, 0) * escala)
+	await esperar(0.6)
+	r["deslizar o dedo para a direita anda para +X"] = jogo.jogador.position.x > 1.5 and absf(jogo.jogador.position.z) < 0.3
+	r["o toque não dispara o tiro manual"] = not jogo.controle.atirando
+	deslizar(centro)
+	await esperar(0.1)
+	r["voltar o dedo inverte a direção"] = jogo.controle.direcao.x < -0.9
+	dedo(centro, false)
+	await esperar(0.1)
+	var parado: Vector3 = jogo.jogador.position
+	await esperar(0.3)
+	r["soltar para o personagem"] = jogo.jogador.position.is_equal_approx(parado)
+	return r
+
+
+func _testar_tecla(codigo: Key, rumo: Vector2) -> Dictionary:
+	var antes: Vector2 = jogo.jogador.plano()
+	tecla(codigo, true)
+	await esperar(0.3)
+	tecla(codigo, false)
+	await esperar(0.1)
+	var andou: Vector2 = jogo.jogador.plano() - antes
+	return { "tecla %s anda para %s" % [OS.get_keycode_string(codigo), rumo]: andou.length() > 0.8 and andou.normalized().dot(rumo) > 0.99 }
+
+
 func _rodar() -> void:
 	# O mouse de quem usa o PC não pode interferir nos toques simulados.
 	root.mouse_passthrough = true
@@ -868,29 +928,11 @@ func _rodar() -> void:
 
 	var escala := Vector2(root.size) / root.get_visible_rect().size
 	var centro := Vector2(270, 600) * escala
-	dedo(centro, true)
-	await process_frame
-	deslizar(centro + Vector2(60, 0) * escala)
-	await esperar(0.6)
-	verificar("deslizar o dedo para a direita anda para +X", jogo.jogador.position.x > 1.5 and absf(jogo.jogador.position.z) < 0.3)
-	verificar("o toque não dispara o tiro manual", not jogo.controle.atirando)
-	deslizar(centro)
-	await esperar(0.1)
-	verificar("voltar o dedo inverte a direção", jogo.controle.direcao.x < -0.9)
-	dedo(centro, false)
-	await esperar(0.1)
-	var parado: Vector3 = jogo.jogador.position
-	await esperar(0.3)
-	verificar("soltar para o personagem", jogo.jogador.position.is_equal_approx(parado))
-
+	var perdeu := [false]
+	root.focus_exited.connect(func() -> void: perdeu[0] = true)
+	await _sem_perder_o_foco(perdeu, _testar_dedo.bind(centro, escala))
 	for par: Array in [[KEY_W, Vector2(0, -1)], [KEY_LEFT, Vector2(-1, 0)], [KEY_S, Vector2(0, 1)], [KEY_RIGHT, Vector2(1, 0)]]:
-		var antes: Vector2 = jogo.jogador.plano()
-		tecla(par[0], true)
-		await esperar(0.3)
-		tecla(par[0], false)
-		await esperar(0.1)
-		var andou: Vector2 = jogo.jogador.plano() - antes
-		verificar("tecla %s anda para %s" % [OS.get_keycode_string(par[0]), par[1]], andou.length() > 0.8 and andou.normalized().dot(par[1]) > 0.99)
+		await _sem_perder_o_foco(perdeu, _testar_tecla.bind(par[0], par[1]))
 
 	verificar("começa só com o estilingue", jogo.armas.size() == 1 and jogo.armas[0] is Estilingue)
 	verificar("sem clicar não atira", jogo.horda.tiros() == 0)

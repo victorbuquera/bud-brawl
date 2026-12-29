@@ -23,6 +23,8 @@ const BLOQUEIO := {
 	"streetlight": Vector2(0.03, 0.03),
 	"trafficlight": Vector2(0.03, 0.03),
 }
+## Quadra ao norte em que fica o dispensário.
+const FACHADA := 1
 const GRAMA := Color("5f9e58")
 const GRAMA_ESCURA := Color("548f50")
 
@@ -38,6 +40,7 @@ func _init() -> void:
 	var pintura := Malha.new()
 	_montar_chao(pintura)
 	_montar_entorno()
+	_montar_fachada(pintura)
 	_montar_ruas()
 	_montar_pracas(pintura)
 	_fechar(pintura)
@@ -88,6 +91,32 @@ func _montar_entorno() -> void:
 			_predio(PREDIOS[(n + 3) % PREDIOS.size()], Vector3(-fundo, 0, k), PI / 2)
 			_predio(PREDIOS[(n + 5) % PREDIOS.size()], Vector3(fundo, 0, k), -PI / 2)
 		n += 1
+
+
+## Fachada da loja no prédio ao norte: toldo, letreiro, tapete e dois pés na porta.
+func _montar_fachada(pintura: Malha) -> void:
+	var porta := Vector3(FACHADA * QUADRA, 0, -4 * QUADRA + 0.65 * ESCALA)
+	for k in 8:
+		var x := porta.x - 3.15 + k * 0.9
+		var cor := Color("3f9e3b") if k % 2 else Color("f7f3ee")
+		pintura.transformacao = Transform3D(Basis(Vector3.RIGHT, 0.45), Vector3(x, 3.1, porta.z + 0.5))
+		pintura.caixa(Vector3.ZERO, Vector3(0.9, 0.1, 1.3), cor)
+		pintura.caixa(Vector3(0, -0.18, 0.62), Vector3(0.9, 0.34, 0.08), cor.darkened(0.12))
+	Vitrine.placa(pintura, Transform3D(Basis(Vector3.RIGHT, -0.4), porta + Vector3(0, 4.6, 0.6)), 1.35)
+	pintura.caixa(porta + Vector3(0, 0.03, 0.38), Vector3(2.4, 0.06, 0.6), Color("7a4fb0"))
+	for lado: float in [-1.0, 1.0]:
+		pintura.transformacao = Transform3D(Basis(Vector3.UP, lado), porta + Vector3(lado * 3.1, 0, 0.6))
+		Planta.pe(pintura)
+	pintura.transformacao = Transform3D.IDENTITY
+	var nome := Label3D.new()
+	nome.text = "DISPENSÁRIO DO BUD"
+	nome.font_size = 96
+	nome.outline_size = 28
+	nome.pixel_size = 0.0075
+	nome.modulate = Tela.OURO
+	nome.outline_modulate = Color("1f4a2c")
+	nome.transform = Transform3D(Basis(Vector3.RIGHT, -0.7), porta + Vector3(0, 3.35, 1.3))
+	add_child(nome)
 
 
 func _montar_ruas() -> void:
@@ -174,7 +203,7 @@ func _juntar(peca: String, onde: Transform3D) -> void:
 	if not _malhas.has(peca):
 		var partes := []
 		var cena: Node = load(PECAS % peca).instantiate()
-		_coletar(cena, Transform3D.IDENTITY, partes)
+		coletar(cena, Transform3D.IDENTITY, partes)
 		cena.free()
 		_malhas[peca] = partes
 	var chave := Vector2i((Vector2(onde.origin.x, onde.origin.z) / PEDACO).round())
@@ -184,12 +213,12 @@ func _juntar(peca: String, onde: Transform3D) -> void:
 		_pedacos[chave].append_from(parte[0], 0, onde * parte[1])
 
 
-func _coletar(no: Node, acima: Transform3D, partes: Array) -> void:
+static func coletar(no: Node, acima: Transform3D, partes: Array) -> void:
 	var aqui := acima * (no as Node3D).transform if no is Node3D else acima
 	if no is MeshInstance3D:
 		partes.append([no.mesh, aqui])
 	for filho in no.get_children():
-		_coletar(filho, aqui, partes)
+		coletar(filho, aqui, partes)
 
 
 func _fechar(pintura: Malha) -> void:

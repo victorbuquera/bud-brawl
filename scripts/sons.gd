@@ -8,7 +8,7 @@ const OPCOES := "user://opcoes.cfg"
 ## Volume em dB, descanso em milissegundos e quanto o tom varia a cada vez.
 const TABELA := {
 	"estilingue": [-13.0, 50, 0.08],
-	"acerto": [-17.0, 70, 0.15],
+	"acerto": [-15.0, 70, 0.15],
 	"croc_1": [-11.0, 0, 0.15],
 	"croc_2": [-9.0, 0, 0.15],
 	"croc_3": [-10.0, 0, 0.15],
@@ -26,11 +26,11 @@ const TABELA := {
 	"esquiva": [-11.0, 100, 0.06],
 	"fritar": [-13.0, 200, 0.08],
 	"explosao": [-8.0, 90, 0.12],
-	"plantar": [-12.0, 100, 0.08],
+	"plantar": [-9.0, 100, 0.08],
 	"cuspe": [-17.0, 80, 0.12],
 	"bastao": [-11.0, 80, 0.08],
-	"pancada": [-7.0, 80, 0.08],
-	"triturar": [-13.0, 150, 0.12],
+	"pancada": [-9.0, 80, 0.08],
+	"triturar": [-16.0, 150, 0.12],
 	"gema": [-19.0, 55, 0.0],
 	"ouro": [-17.0, 70, 0.03],
 	"nivel": [-10.0, 0, 0.0],
@@ -47,6 +47,8 @@ const TABELA := {
 	"entregue": [-8.0, 0, 0.0],
 	"desistiu": [-11.0, 0, 0.0],
 	"toque": [-12.0, 0, 0.0],
+	"porta": [-9.0, 0, 0.0],
+	"caixa": [-9.0, 0, 0.04],
 }
 const DESCANSO_DO_CROC := 45
 ## Escala pentatônica: qualquer sequência de cristais soa afinada.

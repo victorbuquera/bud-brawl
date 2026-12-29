@@ -149,6 +149,7 @@ func _ready() -> void:
 	tela.loja_pedida.connect(func() -> void: tela.loja.abrir(progresso))
 	tela.loja.mexeu.connect(func(som: String) -> void: sons.tocar(som))
 	tela.loja.porta_aberta.connect(func() -> void:
+		sons.tocar("porta")
 		reiniciar()
 		_ensinar())
 	reiniciar()
