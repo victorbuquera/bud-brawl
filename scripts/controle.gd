@@ -15,6 +15,12 @@ var atirando := false
 var esquivar := false
 ## Onde fica o botão de esquiva na tela.
 var area_esquiva := Rect2()
+## O botão do skate, só na cidade.
+var area_skate := Rect2()
+var trocar_skate := false
+## E o de guardar o estilingue.
+var area_guardar := Rect2()
+var guardar := false
 var _arrasto := Vector2.ZERO
 var _dedo := SEM_DEDO
 var _ancora := Vector2.ZERO
@@ -30,6 +36,12 @@ func _input(evento: InputEvent) -> void:
 
 func _unhandled_input(evento: InputEvent) -> void:
 	if evento is InputEventScreenTouch:
+		if evento.pressed and area_skate.has_point(evento.position):
+			trocar_skate = true
+			return
+		if evento.pressed and area_guardar.has_point(evento.position):
+			guardar = true
+			return
 		var outro_dedo: bool = _dedo != SEM_DEDO and evento.index != _dedo
 		if evento.pressed and (outro_dedo or area_esquiva.has_point(evento.position)):
 			esquivar = true
@@ -45,7 +57,11 @@ func _unhandled_input(evento: InputEvent) -> void:
 			if evento.button_index == MOUSE_BUTTON_RIGHT:
 				_apertar(DEDO_DO_MOUSE, evento.position, evento.pressed)
 			elif evento.button_index == MOUSE_BUTTON_LEFT and evento.pressed:
-				if area_esquiva.has_point(evento.position):
+				if area_skate.has_point(evento.position):
+					trocar_skate = true
+				elif area_guardar.has_point(evento.position):
+					guardar = true
+				elif area_esquiva.has_point(evento.position):
 					esquivar = true
 				else:
 					atirando = true
@@ -77,6 +93,8 @@ func soltar() -> void:
 	direcao = Vector2.ZERO
 	atirando = false
 	esquivar = false
+	trocar_skate = false
+	guardar = false
 
 
 func _notification(aviso: int) -> void:

@@ -4,14 +4,30 @@ extends RefCounted
 
 const CLARO := Color("5cc94e")
 const ESCURO := Color("2f9147")
+## Jeito de cada Progresso.Flor: cores, largura e número de dedos da folha,
+## altura do caule e rodas de folhas (altura, tamanho, quantas, queda).
+const JEITOS: Array[Dictionary] = [
+	{ "claro": CLARO, "escuro": ESCURO, "largo": 0.14, "dedos": 7, "caule": 0.95, "grosso": 0.07, "saias": [[0.2, 0.62, 5, 0.0], [0.5, 0.5, 5, -0.2]] },
+	# Indica: baixa, cheia, folha larga e escura.
+	{ "claro": Color("3f8f56"), "escuro": Color("23593f"), "largo": 0.25, "dedos": 5, "caule": 0.6, "grosso": 0.1, "saias": [[0.12, 0.78, 6, 0.12], [0.3, 0.68, 6, -0.1], [0.48, 0.5, 5, -0.4]] },
+	# Sativa: alta e magra, de dedos finos.
+	{ "claro": Color("93d65c"), "escuro": Color("5fae3f"), "largo": 0.07, "dedos": 7, "caule": 1.2, "grosso": 0.05, "saias": [[0.25, 0.62, 4, 0.2], [0.55, 0.55, 4, 0.05], [0.85, 0.44, 4, -0.15], [1.08, 0.3, 4, -0.45]] },
+	# Meio a Meio: cada metade da folha puxa a um dos pais.
+	{ "claro": Color("8fd64a"), "escuro": Color("7a4fc0"), "largo": 0.17, "dedos": 7, "caule": 0.85, "grosso": 0.07, "saias": [[0.2, 0.66, 5, 0.0], [0.5, 0.54, 5, -0.2]] },
+	# Colo de Vó: redonda e caída, como um abajur.
+	{ "claro": Color("86cfb4"), "escuro": Color("4f9a88"), "largo": 0.21, "dedos": 5, "caule": 0.75, "grosso": 0.08, "saias": [[0.35, 0.66, 6, 0.55], [0.62, 0.55, 6, 0.3]] },
+	# Puxa-Papo: três braços abertos, de folhas para cima.
+	{ "claro": Color("3fc79a"), "escuro": Color("1f7f78"), "largo": 0.12, "dedos": 5, "caule": 0.55, "grosso": 0.07, "saias": [[0.15, 0.6, 5, -0.35], [0.4, 0.46, 5, -0.7]] },
+]
+const FLORES: Array[Color] = [Color("7cc95a"), Color("8f66dc"), Color("c8f04a"), Color("ffd84a"), Color("ff8fc0"), Color("4fd0c0")]
 const DEDOS: Array[Vector2] = [Vector2(0, 1.0), Vector2(0.5, 0.9), Vector2(-0.5, 0.9), Vector2(1.0, 0.68), Vector2(-1.0, 0.68), Vector2(1.6, 0.4), Vector2(-1.6, 0.4)]
 
 
 ## Folha de sete dedos: nasce na origem, aponta para +Z e cai na ponta.
-static func folha(m: Malha, tamanho: float, claro := CLARO, escuro := ESCURO) -> void:
-	for dedo in DEDOS:
+static func folha(m: Malha, tamanho: float, claro := CLARO, escuro := ESCURO, largo := 0.14, dedos := 7) -> void:
+	for dedo: Vector2 in DEDOS.slice(0, dedos):
 		var frente := Vector3(sin(dedo.x), 0, cos(dedo.x)) * tamanho * dedo.y
-		var lado := Vector3(frente.z, 0, -frente.x) * 0.14
+		var lado := Vector3(frente.z, 0, -frente.x) * largo
 		var meio := frente * 0.5 + Vector3.UP * tamanho * 0.1
 		var ponta := frente + Vector3.DOWN * tamanho * 0.12
 		for s: float in [-1.0, 1.0]:
@@ -37,17 +53,96 @@ static func flor(m: Malha, raio: float, altura: float, cor := Color("7cc95a")) -
 
 
 ## Roda de folhas em volta do caule.
-static func saia(m: Malha, altura: float, tamanho: float, quantas: int, queda: float, giro := 0.0) -> void:
+static func saia(m: Malha, altura: float, tamanho: float, quantas: int, queda: float, giro := 0.0, qual := 0) -> void:
 	var antes := m.transformacao
 	for i in quantas:
 		m.transformacao = antes * Transform3D(Basis(Vector3.UP, giro + TAU * i / quantas) * Basis(Vector3.RIGHT, queda), Vector3(0, altura, 0))
 		m.transformacao = m.transformacao * Transform3D(Basis.IDENTITY, Vector3(0, 0, tamanho * 0.18))
-		folha(m, tamanho)
+		folha_de(m, tamanho, qual)
 	m.transformacao = antes
 
 
+static func folha_de(m: Malha, tamanho: float, qual: int) -> void:
+	var j := JEITOS[qual]
+	folha(m, tamanho, j.claro, j.escuro, j.largo, j.dedos)
+
+
+## A flor de cada espécie, nascendo em `pe`; cabe em 0,6 de altura por `escala`.
+static func florada(m: Malha, qual: int, pe: Vector3, escala: float) -> void:
+	var antes := m.transformacao
+	var em := func(p: Vector3, tamanho := 1.0) -> void: m.transformacao = antes * Transform3D(Basis.from_scale(Vector3.ONE * escala * tamanho), pe + p * escala)
+	var cor := FLORES[qual]
+	var escuro: Color = JEITOS[qual].escuro
+	em.call(Vector3.ZERO)
+	match qual:
+		Progresso.Flor.INDICA:
+			for i in 4:
+				var a := TAU * i / 4.0 + 0.4
+				em.call(Vector3(cos(a) * 0.3, -0.12, sin(a) * 0.3))
+				flor(m, 0.15, 0.16, cor.darkened(0.12))
+			em.call(Vector3.ZERO)
+			flor(m, 0.31, 0.3, cor)
+		Progresso.Flor.SATIVA:
+			for i in 7:
+				var largo := 0.15 * (1.0 - 0.1 * i)
+				for k in 3:
+					var a := TAU * k / 3.0 + i * 1.0
+					var onde := Vector3(cos(a) * largo * 0.6, 0.075 * i, sin(a) * largo * 0.6)
+					m.bola(onde, Vector3(largo, largo * 1.15, largo) * 0.6, 5, 3, cor if (i + k) % 2 else cor.darkened(0.14))
+					if k == i % 3:
+						m.vara(onde, onde + Vector3(cos(a), 0.7, sin(a)) * 0.15, 0.014, 0.006, 3, Color("ff8a2a"))
+			m.bola(Vector3(0, 0.53, 0), Vector3(0.045, 0.07, 0.045), 5, 3, cor.lightened(0.2))
+		Progresso.Flor.MEIO_A_MEIO:
+			for lado: float in [-1.0, 1.0]:
+				em.call(Vector3.ZERO)
+				m.vara(Vector3(0, -0.12, 0), Vector3(lado * 0.2, 0.08, 0), 0.04, 0.035, 5, escuro)
+				em.call(Vector3(lado * 0.2, 0.06, 0))
+				flor(m, 0.18, 0.32, cor if lado < 0.0 else Color("9a63e0"))
+		Progresso.Flor.COLO_DE_VO:
+			# Pompons de crochê.
+			for p: Vector3 in [Vector3(0, 0.3, 0), Vector3(0.26, 0.1, 0.08), Vector3(-0.25, 0.12, 0.1), Vector3(0.04, 0.08, -0.26), Vector3(0.02, 0.04, 0.28)]:
+				m.vara(Vector3(0, -0.1, 0), p, 0.03, 0.025, 4, escuro)
+				var r := 0.19 if p.x == 0.0 else 0.145
+				m.bola(p, Vector3.ONE * r, 9, 6, cor)
+				for k in 5:
+					var a := TAU * k / 5.0
+					m.bola(p + Vector3(cos(a), 0.35, sin(a)) * r * 0.82, Vector3.ONE * r * 0.3, 5, 3, cor.lightened(0.45))
+				m.bola(p + Vector3(0, r * 0.9, 0), Vector3.ONE * r * 0.35, 5, 3, Color("fff2b0"))
+		Progresso.Flor.PUXA_PAPO:
+			for i in 3:
+				var a := TAU * i / 3.0 + PI / 6.0
+				var ponta := Vector3(cos(a) * 0.36, 0.2, sin(a) * 0.36)
+				em.call(Vector3.ZERO)
+				m.vara(Vector3(0, -0.14, 0), ponta, 0.045, 0.03, 5, escuro)
+				em.call(ponta - Vector3(0, 0.04, 0))
+				flor(m, 0.13, 0.26, cor)
+			em.call(Vector3.ZERO)
+			flor(m, 0.12, 0.38, cor.lightened(0.15))
+		_:
+			flor(m, 0.27, 0.4, cor)
+	m.transformacao = antes
+
+
+## A planta da estufa e da rua: `crescida` de 0 a 1 traz folhas e, no fim, flor.
+static func especie(m: Malha, qual: int, crescida := 1.0) -> void:
+	var j := JEITOS[qual]
+	m.vara(Vector3.ZERO, Vector3(0, j.caule, 0), j.grosso, j.grosso * 0.6, 5, j.escuro)
+	for i in j.saias.size():
+		if i == 0 or crescida > 0.6 * i / (j.saias.size() - 1.0) - 0.3 * int(j.saias.size() == 2):
+			var s: Array = j.saias[i]
+			saia(m, s[0], s[1], s[2], s[3], 0.6 * i, qual)
+	if crescida > 0.6:
+		florada(m, qual, Vector3(0, j.caule - 0.12, 0), 0.63 + 0.37 * crescida)
+
+
 ## Pé adulto, no lugar dos arbustos da cidade.
-static func pe(m: Malha) -> void:
+static func pe(m: Malha, qual := 0) -> void:
+	if qual > 0:
+		var base := m.transformacao
+		m.transformacao = base * Transform3D(Basis.from_scale(Vector3.ONE * 1.2), Vector3.ZERO)
+		especie(m, qual)
+		m.transformacao = base
+		return
 	m.vara(Vector3.ZERO, Vector3(0, 1.3, 0), 0.07, 0.04, 5, ESCURO)
 	saia(m, 0.3, 0.72, 5, 0.1)
 	saia(m, 0.65, 0.6, 5, -0.1, 0.6)
@@ -58,13 +153,13 @@ static func pe(m: Malha) -> void:
 	m.transformacao = antes
 
 
-static func muda(m: Malha) -> void:
+static func muda(m: Malha, qual := 0) -> void:
 	m.disco(0.3, 0.03, 8, Color("5a3a28"))
-	m.vara(Vector3.ZERO, Vector3(0, 0.5, 0), 0.05, 0.04, 5, ESCURO)
-	saia(m, 0.22, 0.5, 4, -0.15)
+	m.vara(Vector3.ZERO, Vector3(0, 0.5, 0), 0.05, 0.04, 5, JEITOS[qual].escuro)
+	saia(m, 0.22, 0.5, 4, -0.15, 0.0, qual)
 	var antes := m.transformacao
 	m.transformacao = antes * Transform3D(Basis.IDENTITY, Vector3(0, 0.42, 0))
-	flor(m, 0.19, 0.26)
+	flor(m, 0.19, 0.26, FLORES[qual])
 	m.transformacao = antes
 
 

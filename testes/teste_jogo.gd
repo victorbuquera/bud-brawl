@@ -659,7 +659,12 @@ func _testar_socorro() -> void:
 		jogo.socorro.avancar(1.0 / 60)
 		_quadro()
 	await foto("fumaca")
+	verificar("a fumaça cobre a área com nuvens macias", jogo.socorro.nuvens.visible and jogo.socorro.nuvens._proxima > 20)
+	for i in 330:
+		jogo.socorro.avancar(1.0 / 60)
+	verificar("e some depois que a horda se solta", jogo.socorro._nevoa <= 0.0)
 	jogo.reiniciar()
+	verificar("recomeçar limpa a fumaça", not jogo.socorro.nuvens.visible)
 	jogo.itens_chao.clear()
 	jogo.socorro._espera = 0.0
 	jogo.socorro.avancar(0.01)
@@ -996,7 +1001,11 @@ func _testar_cuidado(p: Progresso) -> void:
 			if absf(c.marcador() - c._alvo) < 0.02 and c._despejo <= 0.0:
 				break
 			c.avancar(0.005)
-		c.tocar(Vector2.ZERO)
+		if vez == 1:
+			await apertar_espaco()
+			verificar("o espaço também rega", c._despejo > 0.0)
+		else:
+			c.tocar(Vector2.ZERO)
 		for i in 20:
 			c.avancar(0.02)
 		if vez == 0:
@@ -1007,8 +1016,14 @@ func _testar_cuidado(p: Progresso) -> void:
 	for i in 60:
 		c.avancar(0.05) if c._leitura > 0.0 else null
 	await foto("cuidado_podar")
+	var pelo_espaco := true
 	for f in c._folhas.duplicate():
-		if f.amarela:
+		if f.amarela and pelo_espaco:
+			pelo_espaco = false
+			mover_mouse(c._na_tela(c._meio(f)))
+			await apertar_espaco()
+			verificar("o espaço corta a folha embaixo do mouse", f.cortada)
+		elif f.amarela:
 			mouse(c._na_tela(c._meio(f)), true)
 			mouse(c._na_tela(c._meio(f)), false)
 			await process_frame
@@ -1035,7 +1050,8 @@ func _testar_cuidado(p: Progresso) -> void:
 	p.plantar(1, Progresso.Flor.CASA) if p.vasos[1].flor < 0 else null
 	p.vasos[1].falta = 30.0
 	loja._cuidar(1)
-	c.iniciar()
+	await apertar_espaco()
+	verificar("o espaço começa o minigame", not c._esperando and loja.cuidando())
 	for i in 3000:
 		c.avancar(0.02)
 		if c.fase == Cuidado.Fase.FIM:
@@ -1055,6 +1071,13 @@ func _testar_cuidado(p: Progresso) -> void:
 	p.guardar_flores(Progresso.Flor.SATIVA, 3, 3)
 	loja._refazer()
 	c.set_process(true)
+
+
+func apertar_espaco() -> void:
+	tecla(KEY_SPACE, true)
+	tecla(KEY_SPACE, false)
+	await process_frame
+	await process_frame
 
 
 ## A planta do minigame tem de caber inteira na tela.
@@ -1298,6 +1321,987 @@ func _testar_cruzamento() -> void:
 	jogo.reiniciar()
 
 
+func _testar_bairro(passeio: Passeio) -> void:
+	# A ronda e os eventos vêm na sorte: cada um tem o seu teste, sem atrapalhar os outros.
+	passeio.viatura.falta = 9999.0
+	passeio.piquenique._espera = 9999.0
+	var paredes := passeio.bairro.obstaculos + passeio._obstaculos
+	verificar("no passeio entra o bairro e saem as praças da partida (%d obstáculos)" % paredes.size(), not jogo.mapa.partida.visible and paredes.size() < 255)
+	# Alaga o mapa a partir da porta: tudo o que importa tem de ser alcançado a pé.
+	var visto := {}
+	var fila: Array[Vector2i] = [Vector2i(20, -63)]
+	visto[fila[0]] = true
+	while not fila.is_empty():
+		var aqui: Vector2i = fila.pop_back()
+		for passo: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var ali := aqui + passo
+			if visto.has(ali) or absi(ali.x) > 70 or ali.y < -70 or ali.y > Bairro.FIM * 2:
+				continue
+			if paredes.all(func(b: Rect2) -> bool: return not b.grow(Jogador.RAIO).has_point(Vector2(ali) * 0.5)):
+				visto[ali] = true
+				fila.append(ali)
+	var chega := func(p: Vector3) -> bool: return visto.keys().any(func(v: Vector2i) -> bool: return Vector2(v).distance_to(Vector2(p.x, p.z) * 2.0) < 2.8)
+	verificar("dá para chegar a pé nos vizinhos, na porta e na rua nova", (Passeio.LUGARES + [Passeio.PORTA, Vector3(-30, 0, 50), Vector3(30, 0, 50)]).all(chega))
+	var cachorro: Cachorro = passeio.figurantes[0]
+	var longe := Vector3(-30, 0, 50)
+	var limpos := true
+	for f: Figurante in passeio.figurantes.slice(1, 3):
+		for i in int(f.volta.get_baked_length() * 4):
+			var ponto := f.volta.sample_baked(i * 0.25)
+			limpos = limpos and paredes.all(func(b: Rect2) -> bool: return not b.grow(0.3).has_point(Vector2(ponto.x, ponto.z)))
+		var antes := f.position
+		for i in 60:
+			f.avancar(1.0 / 60, longe)
+		verificar("%s anda sozinho" % f.get_script().get_global_name(), f.position.distance_to(antes) > 0.6)
+		var barra := f.centro() + f._frente() * 1.6
+		for i in 60:
+			f.avancar(1.0 / 60, barra)
+		verificar("%s para antes de atropelar" % f.get_script().get_global_name(), f._ritmo == 0.0 and f.centro().distance_to(barra) > 0.4)
+	verificar("a volta dos figurantes não atravessa nada", limpos)
+	cachorro._cansado = 0.0
+	jogo.jogador.position = cachorro.position + Vector3(0.0, 0, 2.5)
+	await _quadros_do_jogo()
+	verificar("o cachorro percebe o Bud", cachorro.seguindo > 0.0)
+	jogo.jogador.position = Vector3(10, 0, -25.4)
+	await esperar(1.5)
+	verificar("e vai atrás dele sem subir em cima", cachorro.position.distance_to(jogo.jogador.position) < 2.2 and cachorro.position.distance_to(jogo.jogador.position) > 0.6)
+	await foto("cidade_cachorro")
+	for i in [1, 2]:
+		var f := passeio.figurantes[i]
+		if f is Sorveteiro:
+			f._relogio = Sorveteiro.ENTRE_PARADAS + 0.5
+		jogo.jogador.position = f.position + Vector3(1.9, 0, 1.4)
+		await _quadros_do_jogo()
+		await foto("cidade_figurante_%d" % i)
+	jogo.jogador.position = Vector3(10, 0, 44.2)
+	tecla(KEY_S, true)
+	await esperar(0.3)
+	tecla(KEY_S, false)
+	verificar("a rua nova ao sul dá para andar", jogo.jogador.position.z > 45.0)
+	await foto("cidade_sul")
+	jogo.jogador.position = Vector3(-30, 0, -6.6)
+	await _quadros_do_jogo()
+	await foto("cidade_reciclagem")
+	await _testar_cavar(passeio, cachorro)
+	await _testar_latido(passeio, cachorro)
+	await _testar_bola(passeio, cachorro)
+	_testar_vento(passeio)
+	await _testar_guardar(passeio)
+	await _testar_noite(passeio)
+	await _testar_pista(passeio)
+	await _testar_chao(passeio)
+	await _testar_basquete(passeio)
+	await _testar_turma(passeio)
+	await _testar_aquario(passeio)
+	await _testar_pulo(passeio)
+	await _testar_mapinha(passeio)
+	await _testar_skate(passeio)
+	await _testar_pesca(passeio)
+	await _testar_skate_shop(passeio)
+	_testar_tempo_da_cidade(passeio)
+
+
+func _testar_cavar(passeio: Passeio, cachorro: Cachorro) -> void:
+	var p := jogo.progresso
+	jogo.set_process(false)
+	p.cidade.cavou = false
+	p.cidade.raras = 0
+	cachorro.vir(true)
+	verificar("o cachorro não cava logo que o Bud chega", cachorro._cava_em >= 15.0)
+	cachorro._cava_em = 0.0
+	cachorro.position = Vector3(10, 0, -20)
+	jogo.jogador.position = Vector3(10, 0, -18.4)
+	for i in 30:
+		passeio.avancar(1.0 / 60)
+	verificar("no asfalto ele não cava", cachorro._cavando <= 0.0 and p.cidade.raras == 0)
+	cachorro.position = Vector3(12, 0, -27)
+	jogo.jogador.position = Vector3(12, 0, -25.4)
+	for i in 70:
+		passeio.avancar(1.0 / 60)
+	verificar("na grama ele cava", cachorro._cavando > 0.0 and p.cidade.raras == 0)
+	jogo.camera.position = jogo.jogador.position + Principal.CAMERA_BASE
+	await foto("cidade_cavando")
+	for i in 150:
+		passeio.avancar(1.0 / 60)
+	verificar("cavando ele acha uma semente rara e o jogo avisa", p.cidade.raras == 1 and passeio._aviso.visible and jogo.sons.tocados.get("achou", 0) > 0)
+	for q in 40:
+		await process_frame
+	await foto("cidade_semente")
+	verificar("só há uma por partida", not p.achar_semente() and p.cidade.raras == 1 and cachorro._cava_em == INF)
+	p.fechar_partida(0, 1.0)
+	verificar("depois de outra partida há outra", p.achar_semente() and p.cidade.raras == 2)
+	var q := Progresso.new("")
+	q.cidade.raras = 2
+	verificar("a rara planta de graça uma híbrida de duas estrelas", q.plantar_rara(0) and Progresso.RECEITAS.has(q.vasos[0].flor) and q.vasos[0].estrelas == 2 and q.cidade.raras == 1 and q.ouro == 0)
+	verificar("mas não libera a semente para sempre", q.hibridas.is_empty())
+	q.hibridas.assign([3, 4])
+	verificar("e prefere a que ainda não foi cruzada", q.plantar_rara(1) and q.vasos[1].flor == 5 and not q.plantar_rara(1))
+	var loja := jogo.tela.loja
+	q.cidade.raras = 1
+	q.vasos[0] = Progresso._vazio()
+	q.marcos.partida = true
+	q.guardar_flores(Progresso.Flor.PUXA_PAPO, 2, 3)
+	loja.abrir(q)
+	loja._trocar(true)
+	for k in 30:
+		await process_frame
+	await foto("estufa_rara")
+	var raras := loja._lista.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text.begins_with("Rara"))
+	verificar("a estufa oferece a semente rara", raras.size() == 1)
+	raras[0].pressed.emit()
+	verificar("e o botão planta", q.vasos[0].flor >= 3 and q.cidade.raras == 0)
+	loja.hide()
+	jogo.set_process(true)
+
+
+func _testar_latido(passeio: Passeio, cachorro: Cachorro) -> void:
+	jogo.set_process(false)
+	cachorro.vir(false)
+	jogo.jogador.position = Vector3(12, 0, -25.4)
+	jogo.sons.tocados.clear()
+	for i in 120:
+		passeio.avancar(1.0 / 60)
+	verificar("sem polícia o cachorro não late", not jogo.sons.tocados.has("latido"))
+	var guarda := Node3D.new()
+	guarda.add_to_group(Cachorro.POLICIA)
+	passeio.add_child(guarda)
+	guarda.position = cachorro.position + Vector3(Cachorro.FARO + 3.0, 0, 0)
+	for i in 10:
+		passeio.avancar(1.0 / 60)
+	verificar("com a polícia longe também não", not jogo.sons.tocados.has("latido"))
+	guarda.position = cachorro.position + Vector3(6, 0, 0)
+	for i in 10:
+		passeio.avancar(1.0 / 60)
+	verificar("com a polícia perto ele late", jogo.sons.tocados.has("latido") and cachorro._au.visible)
+	jogo.camera.position = jogo.jogador.position + Principal.CAMERA_BASE
+	await foto("cidade_latido")
+	guarda.free()
+	jogo.set_process(true)
+
+
+## Vento: nenhum som batendo igual, e o dash toca uma vez só.
+func _testar_vento(passeio: Passeio) -> void:
+	jogo.set_process(false)
+	var c := jogo.clima
+	var v := c.ventania
+	c.tipo = Clima.Tipo.VENTANIA
+	c.resta = 999.0
+	jogo.sons.tocados.clear()
+	var volumes := []
+	var rajadas := []
+	var desde := 0.0
+	v.set_process(false)
+	for i in 60 * 60:
+		c.passear(1.0 / 60)
+		var parte := v._parte
+		v._process(1.0 / 60)
+		desde += 1.0 / 60
+		if v._parte == 0 and parte != 0:
+			rajadas.append(desde)
+			desde = 0.0
+		volumes.append(v.volume_db)
+	verificar("a ventania é um som só, que não bate de novo", not jogo.sons.tocados.has("vento") and v.playing)
+	verificar("o vento sobe e desce de verdade", volumes.max() - volumes.slice(120).min() > 12.0)
+	verificar("nenhuma rajada vem no mesmo compasso", rajadas.size() >= 7 and rajadas.max() - rajadas.min() > 1.0)
+	c.tipo = Clima.Tipo.NADA
+	for i in 120:
+		c.passear(1.0 / 60)
+		v._process(1.0 / 60)
+	verificar("parou de ventar, o vento some", not v.playing)
+	jogo.sons.tocados.clear()
+	jogo.jogador.position = Vector3(0, 0, 0)
+	jogo.jogador.recarga = 0.0
+	jogo.controle.esquivar = true
+	for i in 240:
+		jogo._andar(1.0 / 60)
+	verificar("um dash toca um som só", jogo.sons.tocados.get("esquiva", 0) == 1 and not jogo.sons.tocados.has("vento"))
+	v.set_process(true)
+	jogo.set_process(true)
+
+
+func _testar_guardar(passeio: Passeio) -> void:
+	var j := jogo.jogador
+	var b := j._corpo
+	await _quadros_do_jogo()
+	var botao := passeio._botao_guardar.get_global_rect()
+	for tamanho: Vector2i in [Vector2i(1280, 720), Vector2i(540, 960)]:
+		root.size = tamanho
+		await _quadros_do_jogo()
+		botao = passeio._botao_guardar.get_global_rect()
+		verificar("o botão do estilingue tem lugar só dele %s" % tamanho, passeio._botao_guardar.visible and not [passeio._botao_skate, passeio._esquiva, passeio._mini].any(func(c: Control) -> bool: return c.get_global_rect().intersects(botao)))
+	mouse(botao.get_center(), true)
+	mouse(botao.get_center(), false)
+	await _quadros_do_jogo()
+	verificar("o botão começa a guardar", b.guardado and b.guardando() and b._solto.visible and b._corpo.mesh == Boneco._malha_livre)
+	await esperar(1.4)
+	verificar("o estilingue fica nas costas", not b.guardando() and b._solto.position.z < -0.2 and jogo.progresso.cidade.sem_estilingue)
+	tecla(KEY_R, true)
+	tecla(KEY_R, false)
+	await esperar(1.4)
+	verificar("a tecla R traz de volta para a mão", not b.guardado and not b._solto.visible and b._corpo.mesh == Boneco._malha and not jogo.progresso.cidade.sem_estilingue)
+	b.guardar(true, true)
+	passeio.terminar()
+	verificar("na partida ele está sempre na mão", not b.guardado and not b._solto.visible)
+	jogo.passeio.comecar()
+	await _quadros_do_jogo()
+
+
+func _testar_noite(passeio: Passeio) -> void:
+	jogo.set_process(false)
+	var c := jogo.clima
+	var hora := c.hora
+	c.tipo = Clima.Tipo.SOL
+	c.resta = 999.0
+	c.hora = Clima.DIA - 0.5
+	passeio.avancar(0.1)
+	var de_dia := not c.noite and not passeio.bairro._luzes.visible
+	for i in 60 * 5:
+		passeio.avancar(1.0 / 60)
+	verificar("anoitece com as luzes acesas e sem solzão", de_dia and c.noite and c.escuro == 1.0 and passeio.bairro._luzes.visible and c.tipo != Clima.Tipo.SOL)
+	jogo.jogador.position = Passeio.LAGO + Vector3(0, 0, -3.8)
+	jogo.set_process(true)
+	await esperar(1.0)
+	await foto("cidade_noite")
+	jogo.set_process(false)
+	c.hora = Clima.DIA + Clima.NOITE - 0.1
+	for i in 60 * 5:
+		passeio.avancar(1.0 / 60)
+	verificar("e amanhece de novo", not c.noite and c.escuro == 0.0 and not passeio.bairro._luzes.visible)
+	c.hora = hora
+	jogo.set_process(true)
+
+
+func _testar_pista(passeio: Passeio) -> void:
+	jogo.set_process(false)
+	var j := jogo.jogador
+	var guardado: Dictionary = jogo.progresso.cidade.skate
+	j.recarga = 0.0
+	j.montar_no_skate(false)
+	jogo.controle.soltar()
+	var pos := func(p: Vector2) -> Vector3: return Vector3(Pista.MEIO.x + p.x, 0, Pista.MEIO.y + p.y)
+	var anda := func(quadros: int, rumo: Vector2) -> Dictionary:
+		var r := { "alto": 0.0, "voou": false, "deslizou": 0, "longe": -INF }
+		for i in quadros:
+			j.direcao = rumo
+			j.avancar(1.0 / 60)
+			if not j.na_pista and not j.pulando:
+				var livre := jogo.horda.afastar(j.plano(), Jogador.RAIO)
+				j.position = Vector3(livre.x, 0, livre.y)
+			if j.na_pista:
+				r.alto = maxf(r.alto, j.pista.y)
+				r.voou = r.voou or j.pista.no_ar
+				r.deslizou += int(j.pista.no_trilho)
+			r.longe = maxf(r.longe, j.position.x - Pista.MEIO.x)
+		return r
+	j.position = pos.call(Vector2(0, -2))
+	anda.call(90, Vector2.RIGHT)
+	verificar("a pé, a rampa continua sendo parede", j.position.x < Pista.MEIO.x + Pista.PE.x and not j.na_pista)
+	var alturas := []
+	for n: int in [0, 4]:
+		jogo.progresso.cidade.skate = { "shape": n, "eixos": n, "rodas": n }
+		passeio._montar_skate()
+		j.position = pos.call(Vector2(-1.8, -2))
+		j.montar_no_skate(true)
+		var r: Dictionary = anda.call(100, Vector2.RIGHT)
+		alturas.append(r.alto)
+		verificar("subir a rampa voa na borda e volta para dentro (skate %d)" % n, r.voou and r.longe < Pista.PE.x + Pista.LARGO + 0.01)
+	print("      altura na rampa: skate ferrado %.1f, completo %.1f" % alturas)
+	verificar("skate melhor voa mais alto", alturas[0] > Pista.ALTO and alturas[1] > alturas[0] + 0.5)
+	j.montar_no_skate(true)
+	j.position = pos.call(Vector2(3.6, -2))
+	j.embalo = Vector2.ZERO
+	anda.call(150, Vector2.ZERO)
+	verificar("parado na rampa, o skate desce sozinho", absf(j.position.x - Pista.MEIO.x - 3.6) > 0.4 and Pista.altura(j.plano() - Pista.MEIO) < 0.35)
+	j.montar_no_skate(true)
+	j.position = pos.call(Vector2(-3, 3.6))
+	j.embalo = Vector2(9, 0)
+	verificar("a pirâmide joga para o alto", anda.call(50, Vector2.RIGHT).voou)
+	j.montar_no_skate(true)
+	j.position = pos.call(Vector2(4.7, 6.9))
+	j.embalo = Vector2(-9, 0)
+	var trilho: Dictionary = anda.call(70, Vector2.LEFT)
+	verificar("da rampinha ao corrimão, desliza até o fim e cai rolando", trilho.deslizou > 7 and not j.pista.no_trilho)
+	j.montar_no_skate(true)
+	j.position = pos.call(Vector2(0, -0.2))
+	j.recarga = 0.0
+	j.embalo = Vector2.ZERO
+	verificar("o dash na pista vira ollie", j.esquivar() and j.pista.ollie() and j.pista.no_ar and j.esquivando == 0.0)
+	anda.call(90, Vector2.ZERO)
+	verificar("e o ollie pousa", not j.pista.no_ar and j.pista.y < Pista.ALTO + 0.01)
+	j.montar_no_skate(false)
+	verificar("descer do skate apruma tudo", not j.na_pista and j.skate.transform == Transform3D.IDENTITY)
+	jogo.progresso.cidade.skate = guardado
+	passeio._montar_skate()
+	j.recarga = 0.0
+	jogo.set_process(true)
+	await _quadros_do_jogo()
+
+
+func _testar_chao(passeio: Passeio) -> void:
+	var j := jogo.jogador
+	var vistos := {}
+	for n in Bairro.NOMES.size():
+		vistos[Bairro.chao_em(Bairro.meio_da_quadra(n) + Vector3(2.0, 0, 3.0))] = true
+	vistos[Bairro.chao_em(Vector3(20, 0, 20))] = true
+	vistos[Bairro.chao_em(Vector3(10, 0, 14.6))] = true
+	verificar("cada tipo de chão existe e tem som", vistos.size() == 7 and vistos.keys().all(func(n: String) -> bool: return Rolagem.VOLUME.has(n)))
+	verificar("o parquinho é de areia e a rua de asfalto", Bairro.chao_em(Bairro.meio_da_quadra(11)) == "areia" and Bairro.chao_em(Vector3.ZERO) == "asfalto")
+	jogo.set_process(false)
+	j.montar_no_skate(false)
+	var pisos := {
+		"asfalto": Vector3(0, 0, 0), "calcada": Vector3(-14.7, 0, 5.5), "pedra": Bairro.meio_da_quadra(15) + Vector3(-1, 0, 3), "madeira": Bairro.meio_da_quadra(5) + Vector3(-1, 0, 2),
+		"grama": Bairro.meio_da_quadra(18) + Vector3(-1, 0, 3), "areia": Bairro.meio_da_quadra(11) + Vector3(-1, 0, 3), "quadra": Cesta.QUADRA,
+		"tapete": Bairro.meio_da_quadra(12) + Vector3(0, 0, 1), "terra": Bairro.meio_da_quadra(4) + Vector3(4.6, 0, 0),
+	}
+	var certos := true
+	var juntos := true
+	for piso: String in pisos:
+		jogo.sons.tocados.clear()
+		var pes := 0
+		for i in 90:
+			j.position = pisos[piso]
+			j.direcao = Vector2.RIGHT
+			j.avancar(1.0 / 60)
+			pes += int(j.pisou())
+			jogo.sons._livre_em.clear()
+			passeio._onde_estava = j.position
+			passeio._soar_o_chao()
+		var meus: Array = jogo.sons.tocados.keys().filter(func(n: String) -> bool: return n.begins_with("pisada_"))
+		certos = certos and meus == ["pisada_" + piso]
+		juntos = juntos and pes >= 4 and jogo.sons.tocados.get("pisada_" + piso, 0) == pes
+		if meus != ["pisada_" + piso]:
+			print("      ", piso, " tocou ", meus)
+	verificar("os nove pisos têm cada um o seu passo", certos)
+	verificar("cada pé no chão é um som, nem mais nem menos", juntos)
+	jogo.sons.tocados.clear()
+	j.direcao = Vector2.ZERO
+	for i in 60:
+		j.avancar(1.0 / 60)
+		passeio._soar_o_chao()
+	verificar("parado não tem passo", not jogo.sons.tocados.keys().any(func(n: String) -> bool: return n.begins_with("pisada_")))
+	verificar("na partida também: rua, calçada e grama", Mapa.passo_em(Vector3.ZERO) == "asfalto" and Mapa.passo_em(Vector3(-30, 0, -30)) == "grama" and Mapa.passo_em(Vector3(-30, 0, -10)) == "calcada")
+	j.montar_no_skate(true)
+	var tocou := {}
+	for par: Array in [["asfalto", Vector3.ZERO], ["areia", Bairro.meio_da_quadra(11)], ["madeira", Bairro.meio_da_quadra(5)]]:
+		j.position = par[1]
+		j.embalo = Vector2(8, 0)
+		for i in 40:
+			passeio._soar_o_chao()
+			await process_frame
+			if passeio.rolagem.tocando() == [par[0]]:
+				tocou[par[0]] = true
+	verificar("o skate troca de som com o chão", tocou.size() == 3)
+	j.montar_no_skate(false)
+	await esperar(0.5)
+	verificar("sem skate, sem rodinha", passeio.rolagem.tocando().is_empty())
+	jogo.set_process(true)
+
+
+func _testar_basquete(passeio: Passeio) -> void:
+	var c := passeio.cesta
+	var p := jogo.progresso
+	var guardado := [p.ouro, p.cidade.duplicate(true)]
+	p.cidade.arremessou = false
+	p.cidade.recorde_cesta = 0
+	jogo.set_process(false)
+	jogo.jogador.position = Cesta.BOLA + Vector3(1.4, 0, 0)
+	passeio.quicada.voltar()
+	for i in 30:
+		jogo.jogador.position.x -= 5.0 / 60
+		passeio.avancar(1.0 / 60)
+	verificar("esbarrar empurra a bola de basquete", passeio.quicada.position.x < Cesta.BOLA.x - 0.8)
+	jogo.jogador.position = Cesta.QUADRA
+	passeio.avancar(1.0 / 60)
+	verificar("na quadra aparece arremessar", passeio._acao.visible and passeio._acao.text.begins_with("Arremessar"))
+	passeio.agir()
+	verificar("arremessar abre o minigame", c.visible and passeio.ocupado() and not passeio.quicada.visible)
+	var arremessar := func(de: Vector3, forca: float) -> bool:
+		jogo.jogador.position = de
+		c._preparar()
+		c.forca = forca
+		c.soltar_bola()
+		for i in 240:
+			c._voar(1.0 / 60)
+		return c.acertou
+	var verde := true
+	var fraco := false
+	var cabe := true
+	for x: float in [26.2, 27.5, 29, 30, 31, 32.5, 33.8]:
+		for z: float in [47.9, 48.6, 50, 51.5, 53, 53.8]:
+			var de := Vector3(x, 0, z)
+			var f := Cesta.faixa(de)
+			for k: float in [-0.95, 0.0, 0.95]:
+				if not arremessar.call(de, f.x + f.y * k):
+					verde = false
+					print("      errou de ", de, " k ", k)
+			if Cesta.distancia(de) > 2.0:
+				fraco = arremessar.call(de, 0.02) or fraco
+			cabe = cabe and f.x + f.y < 0.95
+	verificar("soltar no verde é cesta de qualquer lugar da quadra", verde)
+	verificar("fraco demais não chega", not fraco)
+	verificar("a faixa verde cabe na barra", cabe)
+	verificar("quanto mais longe, mais pontos", [Vector3(30, 0, 48), Vector3(30, 0, 50), Vector3(30, 0, 52), Vector3(30, 0, 53.5)].map(Cesta.vale) == [1, 2, 3, 4] and Cesta.vale(Vector3(33.7, 0, 49)) == 3)
+	c.comecar()
+	jogo.jogador.position = Vector3(30, 0, 50)
+	jogo.set_process(true)
+	tecla(KEY_D, true)
+	await esperar(0.4)
+	var andou := jogo.jogador.position.x
+	await esperar(1.6)
+	verificar("na quadra o Bud anda, mas não sai dela", andou > 30.8 and jogo.jogador.position.x > 33.5 and jogo.jogador.position.x <= Cesta.CHAO.end.x and c.visible)
+	tecla(KEY_SPACE, true)
+	await esperar(0.2)
+	var parado := jogo.jogador.position
+	tecla(KEY_A, true)
+	tecla(KEY_D, false)
+	await esperar(0.2)
+	verificar("segurando a bola os pés ficam plantados", c.segurando and jogo.jogador.position.distance_to(parado) < 0.01)
+	tecla(KEY_SPACE, false)
+	await esperar(0.3)
+	tecla(KEY_A, false)
+	verificar("com a bola no ar já dá para andar", c.fase == Cesta.Fase.VOO and jogo.jogador.position.x < parado.x - 0.5)
+	jogo.set_process(false)
+	jogo.controle.soltar()
+	jogo.jogador.direcao = Vector2.ZERO
+	c.comecar()
+	var ouro := p.ouro
+	for de: Vector3 in [Vector3(30, 0, 48), Vector3(30, 0, 50), Vector3(30, 0, 52), Vector3(30, 0, 53.5), Vector3(30, 0, 53.5)]:
+		jogo.jogador.position = de
+		c._apertar(true)
+		c.avancar(0.1)
+		c.forca = Cesta.faixa(de).x
+		c._apertar(false)
+		jogo.jogador.position = Vector3(30, 0, 48)
+		for i in 300:
+			if c.fase != Cesta.Fase.VOO:
+				break
+			c.avancar(1.0 / 60)
+	verificar("vale o lugar de onde a bola saiu: 1, 2, 3, 4 e 4", c.fase == Cesta.Fase.FIM and c.pontos == 14 and p.cidade.recorde_cesta == 14 and p.ouro == ouro + 14)
+	verificar("o ouro do basquete é um por partida", p.fechar_basquete(9, 9) == 0 and p.ouro == ouro + 14 and p.cidade.recorde_cesta == 14)
+	await foto("cidade_basquete")
+	passeio.largar()
+	verificar("sair devolve o controle e a bola", not passeio.ocupado() and passeio.quicada.visible)
+	p.ouro = guardado[0]
+	p.cidade = guardado[1]
+	jogo.set_process(true)
+
+
+func _testar_turma(passeio: Passeio) -> void:
+	verificar("três amigos no piquenique", passeio.turma.size() == 3 and passeio.turma.all(func(f: Figurante) -> bool: return f.position.distance_to(Bairro.meio_da_quadra(18)) < 3.0))
+	jogo.jogador.position = passeio.turma[1].position + Vector3(0.1, 0, 0)
+	await _quadros_do_jogo()
+	verificar("o Bud não fica dentro deles", jogo.jogador.position.distance_to(passeio.turma[1].position) > 0.7)
+	var de := passeio._nuvens._proxima
+	await esperar(6.5)
+	verificar("eles soltam fumaça", passeio._nuvens._proxima != de)
+	await _testar_piquenique(passeio)
+	await _testar_ronda(passeio)
+
+
+func _testar_piquenique(passeio: Passeio) -> void:
+	var p := jogo.progresso
+	var pq := passeio.piquenique
+	var guardado := [p.ouro, p.cidade.duplicate(true), p.estoque.duplicate(), p._finas.duplicate(true)]
+	jogo.set_process(false)
+	jogo.jogador.direcao = Vector2.ZERO
+	p.ouro = 100
+	p.cidade.larica = ["pastel", "picole"]
+	p.cidade.dicas = [false, false]
+	jogo.jogador.position = Passeio.BALCAO_DO_PASTEL
+	passeio.avancar(1.0 / 60)
+	verificar("na barraca dá para comprar pastel", passeio._acao.visible and "pastel" in passeio._acao.text)
+	passeio.agir()
+	verificar("o pastel custa ouro e cabe um no bolso", p.ouro == 100 - Progresso.PRECO_LANCHE and p.cidade.pastel == 1 and not p.comprar_lanche("pastel"))
+	jogo.jogador.position = passeio.figurantes[2].position + Vector3(1.4, 0, 0)
+	passeio.avancar(1.0 / 60)
+	verificar("com o sorveteiro, picolé", "picolé" in passeio._acao.text)
+	jogo.jogador.position = passeio.turma[0].position + Vector3(0, 0, 0.9)
+	passeio.avancar(1.0 / 60)
+	passeio.agir()
+	verificar("dá para falar com o Juca", passeio.falando == Passeio.TURMA and passeio.ocupado())
+	await foto("cidade_lanche")
+	passeio._fechar_negocio(passeio._assunto(passeio.falando))
+	verificar("o lanche vira a dica da rua", p.cidade.pastel == 0 and p.cidade.dicas == [true, false] and passeio.viatura.nome_da_rua() in passeio._assunto(passeio.falando).fala)
+	verificar("a Bia sem picolé não conta nada", not p.dar_lanche(1))
+	passeio.calar()
+	p.cidade.nando_quer = 0
+	p.cidade.trocou_semente = false
+	p.guardar_flores(0, 1, 5)
+	var raras: int = p.cidade.raras
+	var flores := p.estoque[0]
+	verificar("o Nando troca flores por uma semente rara, uma vez", p.trocar_semente() and p.cidade.raras == raras + 1 and p.estoque[0] == flores - Progresso.FLORES_DA_SEMENTE and not p.trocar_semente())
+	p.cidade.astral = false
+	jogo.jogador.position = pq.position + Vector3(0, 0, 3)
+	pq.acontecer(Piquenique.Evento.VIOLAO)
+	var vida := jogo.vida_maxima()
+	var cedo := false
+	for i in 60 * 10:
+		pq.avancar(1.0 / 60)
+		if i == 60 * 5:
+			cedo = p.cidade.astral
+	verificar("quem para e ouve o violão ganha vida para a próxima partida", not cedo and p.cidade.astral and jogo.vida_maxima() == vida + Progresso.VIDA_DO_ASTRAL)
+	verificar("o violão toca e a música do jogo baixa", pq._violao.playing and pq._violao.volume_db > -12.0 and passeio.ouvindo_violao())
+	verificar("o bônus é um por partida", not p.ouvir_violao())
+	jogo.camera.position = jogo.jogador.position + Principal.CAMERA_BASE
+	await foto("cidade_violao")
+	pq.acontecer(Piquenique.Evento.FORMIGAS)
+	verificar("mudou o evento, o violão para", not pq._violao.playing)
+	var ouro := p.ouro
+	var alcanca := true
+	for f in pq.formigas:
+		var livre := jogo.horda.afastar(Vector2(f.global_position.x, f.global_position.z), Jogador.RAIO)
+		jogo.jogador.position = Vector3(livre.x, 0, livre.y)
+		pq.avancar(1.0 / 60)
+		alcanca = alcanca and not f.visible
+	verificar("pisar nas cinco filas de formigas salva o lanche", alcanca and p.ouro == ouro + Progresso.PREMIO_FORMIGAS and p.espantar_formigas() == 0)
+	pq.acontecer(Piquenique.Evento.RISADA)
+	jogo.jogador.position = pq.position + Vector3(0, 0, 3)
+	pq.avancar(1.0 / 60)
+	verificar("na crise de riso contam uma piada", passeio._texto_aviso.text in Piquenique.PIADAS)
+	var vistos := {}
+	for i in 60 * 60 * 8:
+		pq.avancar(1.0 / 60)
+		vistos[pq.evento] = true
+	verificar("os eventos se revezam, com pausa entre eles", vistos.size() == 4)
+	pq.comecar()
+	pq._espera = 9999.0
+	p.ouro = guardado[0]
+	p.cidade = guardado[1]
+	p.estoque.assign(guardado[2])
+	p._finas.assign(guardado[3])
+	jogo.set_process(true)
+
+
+func _testar_ronda(passeio: Passeio) -> void:
+	var p := jogo.progresso
+	var v := passeio.viatura
+	var guardado := [p.ouro, p.cidade.duplicate(true)]
+	jogo.set_process(false)
+	var livre := true
+	for n in Viatura.RUAS.size():
+		v.rua = n
+		var c := v._tracar()
+		for k in 200:
+			var q := c.sample_baked(c.get_baked_length() * k / 199.0)
+			livre = livre and passeio._paredes().all(func(r: Rect2) -> bool: return not r.grow(0.8).has_point(Vector2(q.x, q.z)))
+	verificar("a viatura cabe nas cinco ruas", livre)
+	v.vir(2, false)
+	p.ouro = 100
+	p.cidade.dicas = [true, true]
+	jogo.jogador.position = Vector3(0, 0, 45)
+	v.falta = 0.01
+	for i in 60 * 20:
+		passeio.avancar(1.0 / 60)
+	verificar("longe da rua a polícia passa e vai embora", p.ouro == 100 and not v.visible and v.falta > 20.0)
+	jogo.jogador.position = Vector3(0, 0, 1.5)
+	v.falta = 0.01
+	for i in 60 * 9:
+		passeio.avancar(1.0 / 60)
+	verificar("no caminho dela tem blitz, com taxa, uma vez só", p.ouro == 100 - Progresso.TAXA_DA_BLITZ and p.cidade.blitz and v.visible)
+	verificar("e a viatura não atropela", v.position.x < -3.0)
+	jogo.camera.position = jogo.jogador.position + Principal.CAMERA_BASE
+	await foto("cidade_blitz")
+	jogo.jogador.position = Vector3(0, 0, 45)
+	for i in 60 * 12:
+		passeio.avancar(1.0 / 60)
+	verificar("caminho livre, ela segue", not v.visible)
+	p.ouro = guardado[0]
+	p.cidade = guardado[1]
+	v.vir(p.cidade.ronda, p.cidade.blitz)
+	v.falta = 9999.0
+	jogo.set_process(true)
+
+
+func _testar_aquario(passeio: Passeio) -> void:
+	var p := jogo.progresso
+	var guardado: Dictionary = p.cidade.duplicate(true)
+	p.cidade.peixes = {}
+	p.cidade.aquario = []
+	var vida := jogo.vida_maxima()
+	verificar("peixe nunca pego não entra no aquário", not p.colocar_no_aquario(0))
+	p.cidade.peixes = { 0: 2, 6: 1, 8: 1 }
+	verificar("cada espécie entra uma vez só", p.colocar_no_aquario(0) and not p.colocar_no_aquario(0) and p.cidade.peixes[0] == 2)
+	verificar("o lambari dá vida", jogo.vida_maxima() == vida + 2.0)
+	verificar("os raros dão estufa e dano", p.colocar_no_aquario(6) and p.colocar_no_aquario(8) and p.do_aquario("estufa") == 0.1 and p.do_aquario("dano") == 0.06)
+	for chave: String in ["dano", "vida"]:
+		var comum := 0.0
+		for i in Pescaria.BONUS.size():
+			comum = maxf(comum, Pescaria.BONUS[i].quanto if Pescaria.BONUS[i].chave == chave and Pescaria.PEIXES[i].raro == 0 else 0.0)
+		verificar("o bônus comum de %s é pequeno" % chave, comum <= (0.01 if chave == "dano" else 3.0))
+	verificar("há um bônus para cada peixe", Pescaria.BONUS.size() == Pescaria.PEIXES.size())
+	passeio.pescaria.comecar()
+	for tamanho: Vector2i in [Vector2i(1280, 720), Vector2i(540, 960)]:
+		root.size = tamanho
+		passeio.abrir_colecao(true)
+		await _quadros_do_jogo()
+		verificar("o peixário cabe na tela %s" % tamanho, passeio._peixario.get_child_count() == Pescaria.PEIXES.size() + 1 and root.get_visible_rect().encloses(passeio._colecao.get_child(0).get_global_rect()))
+		await foto("peixario_%d" % tamanho.x)
+	passeio.largar()
+	verificar("fechar o peixário volta para a pesca", not passeio.lendo_colecao() and passeio.pescaria.visible)
+	passeio.largar()
+	var loja := jogo.tela.loja
+	loja.progresso = p
+	loja._trocar(false, true)
+	var antes: int = p.cidade.aquario.size()
+	p.cidade.peixes[1] = 1
+	loja._refazer()
+	var botoes := loja._lista.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == "Colocar" and not b.is_queued_for_deletion())
+	botoes[0].pressed.emit()
+	await process_frame
+	verificar("a aba do aquário coloca o peixe", botoes.size() == 1 and p.cidade.aquario.size() == antes + 1 and loja._aquario.moradores.size() == antes + 1)
+	loja._trocar(false)
+	verificar("a loja volta com a vitrine", loja._vitrine.visible and not loja._aquario.visible)
+	p.cidade = guardado
+	jogo._aplicar_melhorias()
+
+
+func _testar_bola(passeio: Passeio, cachorro: Cachorro) -> void:
+	var bola := passeio.bola
+	cachorro.position = Cachorro.CASA
+	cachorro.seguindo = 0.0
+	cachorro._cansado = 99.0
+	jogo.set_process(false)
+	jogo.jogador.position = Bola.MEIO + Vector3(-1.5, 0, 0)
+	bola.voltar()
+	for i in 60:
+		passeio.avancar(1.0 / 60)
+	verificar("sem esbarrão a bola fica parada", bola.position == Bola.MEIO)
+	for i in 30:
+		jogo.jogador.position.x += 6.0 / 60
+		passeio.avancar(1.0 / 60)
+	verificar("andando, o Bud empurra a bola para a frente", bola.position.x > Bola.MEIO.x + 1.5 and absf(bola.position.z - Bola.MEIO.z) < 0.1)
+	for i in 400:
+		passeio.avancar(1.0 / 60)
+	verificar("a bola para sozinha ou volta ao meio", bola.rapidez.length() < 0.2)
+	bola.voltar()
+	jogo.jogador.position = Vector3(-30, 0, 40)
+	bola.rapidez = Vector2(14, 0)
+	var antes_do_gol := passeio.gols
+	var maximo := -INF
+	for i in 90:
+		passeio.avancar(1.0 / 60)
+		maximo = maxf(maximo, bola.position.x)
+	verificar("o gol conta uma vez, com som e placar", passeio.gols == antes_do_gol + 1 and jogo.sons.tocados.get("gol", 0) >= 1 and passeio.bairro.placar.text == "GOLS %d" % passeio.gols)
+	verificar("a rede segura a bola dentro do gol", maximo > -25.8 and maximo < -25.2 and bola.fora())
+	for i in 300:
+		passeio.avancar(1.0 / 60)
+	verificar("depois do gol ela volta para o meio", bola.position.distance_to(Bola.MEIO) < 0.01)
+	var tinha := passeio.gols
+	for lado: float in [1.0, -1.0]:
+		# Por trás, contra a rede; e pelo lado, raspando a trave.
+		for de: Array in [[Vector3(lado * 5.6, 0, 0), Vector2(-lado * 12, 0)], [Vector3(lado * 4.6, 0, 2.4), Vector2(0, -12)]]:
+			bola.voltar()
+			bola.position = Bola.MEIO + de[0]
+			bola.rapidez = de[1]
+			for i in 60:
+				passeio.avancar(1.0 / 60)
+	verificar("por trás ou pelo lado do gol não vale", passeio.gols == tinha)
+	for i in 60 * 14:
+		passeio.avancar(1.0 / 60)
+	verificar("e a bola volta sozinha para o meio", bola.position.distance_to(Bola.MEIO) < 0.01)
+	bola.rapidez = Vector2(-14, 0)
+	for i in 30:
+		passeio.avancar(1.0 / 60)
+	bola.position = Bola.MEIO + Vector3(1, 0, 0)
+	bola.rapidez = Vector2.ZERO
+	for i in 130:
+		passeio.avancar(1.0 / 60)
+	bola.rapidez = Vector2(14, 0)
+	for i in 60:
+		passeio.avancar(1.0 / 60)
+	verificar("depois de um gol, mesmo que a bola escape da rede, o próximo conta", passeio.gols == tinha + 2)
+	bola.voltar()
+	cachorro._cansado = 0.0
+	cachorro.position = Bola.MEIO + Vector3(0, 0, 3)
+	jogo.jogador.position = Bola.MEIO + Vector3(3, 0, 2.6)
+	var tocou := false
+	for i in 120:
+		passeio.avancar(1.0 / 60)
+		tocou = tocou or bola.rapidez.length() > 1.0
+	verificar("o cachorro também corre atrás e empurra a bola", tocou)
+	jogo.set_process(true)
+	await _quadros_do_jogo()
+	await foto("cidade_bola")
+
+
+func _pular_de(passeio: Passeio, de: Vector2, rumo: Vector2, retrato := "") -> Dictionary:
+	var j := jogo.jogador
+	j.levantar()
+	j.position = Vector3(de.x, 0, de.y)
+	j.direcao = rumo
+	j.esquivar()
+	passeio.saltar()
+	var r := { "pulou": j.pulando, "alto": 0.0, "tempo": j.esquivando }
+	while j.pulando:
+		j.avancar(1.0 / 60)
+		r.alto = maxf(r.alto, j._corpo.position.y)
+		if retrato != "" and j.esquivando < r.tempo * 0.5:
+			jogo.camera.position = j.position + Principal.CAMERA_BASE
+			await foto(retrato)
+			retrato = ""
+	r.cabe = passeio._paredes().all(func(p: Rect2) -> bool: return not p.grow(Jogador.RAIO - 0.05).has_point(j.plano()))
+	return r
+
+
+func _testar_pulo(passeio: Passeio) -> void:
+	jogo.set_process(false)
+	for f in passeio.figurantes:
+		f.position = Vector3(0, 0, -60)
+	# De cada lado livre de cada obstáculo do bairro, encostado nele.
+	var paredes := passeio._paredes()
+	var sem_pulo := []
+	var ruins := []
+	var pulos := 0
+	var mais_alto := 0.0
+	var mais_longo := 0.0
+	for r in paredes:
+		var deu := false
+		# O começo é o lugar livre mais perto, até 3 m para trás.
+		for rumo: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+			var de: Vector2 = r.get_center() - rumo * ((r.size * 0.5).dot(rumo.abs()) + Jogador.RAIO + 0.01)
+			var preso := func() -> bool: return paredes.any(func(p: Rect2) -> bool: return p.grow(Jogador.RAIO - 0.02).has_point(de))
+			for recuo in 12:
+				if not preso.call():
+					break
+				de -= rumo * 0.25
+			if absf(de.x) > 35.0 or de.y < -35.0 or de.y > Bairro.FIM or paredes.any(func(p: Rect2) -> bool: return p.grow(Jogador.RAIO - 0.02).has_point(de)):
+				continue
+			var salto: Dictionary = await _pular_de(passeio, de, rumo)
+			if not salto.pulou:
+				continue
+			pulos += 1
+			mais_alto = maxf(mais_alto, salto.alto)
+			mais_longo = maxf(mais_longo, de.distance_to(jogo.jogador.plano()))
+			var passou: bool = (jogo.jogador.plano() - r.get_center()).dot(rumo) > (r.size * 0.5).dot(rumo.abs())
+			if passou and salto.cabe and is_equal_approx(jogo.jogador._corpo.position.y, jogo.jogador.chao):
+				deu = true
+			else:
+				ruins.append([r, rumo])
+		if not deu:
+			sem_pulo.append(r)
+	print("      %d obstáculos, %d pulos; o mais alto %.1f, o mais longo %.1f; sem pulo: %s" % [paredes.size(), pulos, mais_alto, mais_longo, sem_pulo])
+	verificar("todo pulo passa para o outro lado e cai onde cabe", pulos > 0 and ruins.is_empty())
+	verificar("todos os obstáculos se pulam", sem_pulo.is_empty())
+	jogo.jogador.levantar()
+	jogo.jogador.position = Vector3(0, 0, 0)
+	verificar("sem nada na frente, o dash continua rente ao chão", not (await _pular_de(passeio, Vector2(0, -4), Vector2.DOWN)).pulou)
+	var lago := Bairro.meio_da_quadra(14)
+	await _pular_de(passeio, Vector2(lago.x, lago.z - 3.4), Vector2.DOWN, "cidade_pulo_lago")
+	var carro: Rect2 = passeio.bairro.obstaculos.filter(func(r: Rect2) -> bool: return minf(r.size.x, r.size.y) > 1.8 and maxf(r.size.x, r.size.y) > 4.0 and maxf(r.size.x, r.size.y) < 4.9)[0]
+	var lado := Vector2.DOWN if carro.size.x > carro.size.y else Vector2.RIGHT
+	await _pular_de(passeio, carro.get_center() - lado * 1.6, lado, "cidade_pulo_carro")
+	jogo.jogador.levantar()
+	passeio.comecar()
+	jogo.set_process(true)
+	jogo.jogador.position = Vector3(34.9, 0, -11)
+	tecla(KEY_A, true)
+	await esperar(0.6)
+	tecla(KEY_A, false)
+	verificar("andando, a cerca continua barrando", jogo.jogador.position.x > 34.3)
+	jogo.jogador.recarga = 0.0
+	tecla(KEY_A, true)
+	await _quadros_do_jogo()
+	await apertar_espaco()
+	await esperar(0.4)
+	tecla(KEY_A, false)
+	verificar("com a tecla do dash ele passa a cerca", jogo.jogador.position.x < 34.0)
+
+
+func _testar_mapinha(passeio: Passeio) -> void:
+	jogo.jogador.position = Vector3(10, 0, -5)
+	await _quadros_do_jogo()
+	verificar("o minimapa fica na tela, sem o mapa grande", passeio._mini.visible and not passeio._mapa.visible and root.get_visible_rect().encloses(passeio._mini.get_global_rect()))
+	verificar("no minimapa o Bud fica no meio", passeio._mini.na_tela(jogo.jogador.position).distance_to(passeio._mini.size * 0.5) < 1.0)
+	await foto("cidade_minimapa")
+	var onde := passeio._mini.get_global_rect().get_center()
+	mouse(onde, true)
+	mouse(onde, false)
+	await _quadros_do_jogo()
+	verificar("tocar no minimapa abre o mapa", passeio._mapa.visible and passeio.ocupado() and not passeio._acao.visible)
+	await foto("cidade_mapa")
+	var parado := jogo.jogador.position
+	tecla(KEY_S, true)
+	await esperar(0.3)
+	tecla(KEY_S, false)
+	verificar("com o mapa aberto o Bud fica parado", jogo.jogador.position.distance_to(parado) < 0.1)
+	root.size = Vector2i(1280, 720)
+	await _quadros_do_jogo()
+	await foto("cidade_mapa_deitado")
+	verificar("deitado o mapa cabe na tela", root.get_visible_rect().encloses(passeio._grande.get_global_rect()))
+	tecla(KEY_M, true)
+	tecla(KEY_M, false)
+	await _quadros_do_jogo()
+	verificar("a tecla M fecha o mapa", not passeio._mapa.visible and passeio._mini.visible)
+	await foto("cidade_minimapa_deitado")
+	root.size = Vector2i(540, 960)
+	await _quadros_do_jogo()
+
+
+func _testar_skate(passeio: Passeio) -> void:
+	var j := jogo.jogador
+	var p := jogo.progresso
+	var anda := func() -> float:
+		j.position = Vector3(-6, 0, 0)
+		j.embalo = Vector2.ZERO
+		tecla(KEY_D, true)
+		await esperar(1.2)
+		tecla(KEY_D, false)
+		return j.position.x + 6.0
+	var a_pe: float = await anda.call()
+	tecla(KEY_Q, true)
+	tecla(KEY_Q, false)
+	await _quadros_do_jogo()
+	verificar("a tecla Q sobe no skate", j.skate.visible)
+	var ferrado: float = await anda.call()
+	var solto := j.position.x
+	await esperar(0.4)
+	verificar("sem apertar nada o skate continua rolando", j.position.x > solto + 0.6)
+	await foto("cidade_skate")
+	p.cidade.skate = { "shape": 4, "eixos": 4, "rodas": 4 }
+	passeio._montar_skate()
+	var novo: float = await anda.call()
+	print("      em 1,2 s: a pé %.1f, skate ferrado %.1f, skate completo %.1f" % [a_pe, ferrado, novo])
+	verificar("até a tábua ferrada ganha de andar, e a completa ganha dela", ferrado > a_pe and novo > ferrado * 1.2)
+	p.cidade.skate = { "shape": 0, "eixos": 0, "rodas": 0 }
+	passeio._montar_skate()
+	var botao := passeio._botao_skate.get_global_rect()
+	verificar("o botão do skate não encosta no do dash", passeio._botao_skate.visible and not botao.intersects(passeio._esquiva.get_global_rect()))
+	jogo.controle.soltar()
+	var escala := Vector2(root.size) / root.get_visible_rect().size
+	mouse(botao.get_center() * escala, true)
+	mouse(botao.get_center() * escala, false)
+	await _quadros_do_jogo()
+	verificar("tocar no botão desce do skate", not j.skate.visible and not j.pulando)
+
+
+func _testar_pesca(passeio: Passeio) -> void:
+	var p := jogo.progresso
+	var pe := passeio.pescaria
+	var guardado := [p.ouro, p.cidade.duplicate(true)]
+	jogo.jogador.position = Passeio.LAGO + Vector3(0, 0, -3.8)
+	passeio.trocar_skate()
+	await _quadros_do_jogo()
+	verificar("na beira do lago aparece pescar", passeio._acao.visible and passeio._acao.text.begins_with("Pescar"))
+	tecla(KEY_E, true)
+	tecla(KEY_E, false)
+	await _quadros_do_jogo()
+	verificar("pescar abre a pescaria e desce do skate", pe.visible and passeio.ocupado() and not jogo.jogador.skate.visible)
+	await apertar_espaco()
+	verificar("o espaço lança a linha", pe.fase == Pescaria.Fase.ESPERA)
+	await esperar(3.6)
+	verificar("o peixe morde sozinho", pe.fase in [Pescaria.Fase.BRIGA, Pescaria.Fase.FIM])
+	jogo.set_process(false)
+	# Quem espera a hora certa ganha; quem só segura arrebenta; quem não puxa perde.
+	var pescar := func(vara: int, qual: int, jeito: int) -> bool:
+		p.cidade.vara = vara
+		p.cidade.pescados = 0
+		pe.fisgar(qual)
+		var visto := []
+		for i in 3000:
+			if pe.fase != Pescaria.Fase.BRIGA:
+				break
+			visto.append(pe.brava)
+			pe.segurando = [not visto[maxi(0, visto.size() - 16)], true, false][jeito]
+			pe._idade += 1.0 / 60
+			pe._brigar(1.0 / 60)
+		return pe.pegou
+	var conta := func(vara: int, qual: int, jeito: int) -> int: return range(30).filter(func(_i: int) -> bool: return pescar.call(vara, qual, jeito)).size()
+	verificar("soltar na hora certa pega o peixe", conta.call(0, 0, 0) >= 28 and conta.call(1, 5, 0) >= 20 and conta.call(4, 8, 0) >= 28)
+	verificar("só segurar arrebenta a linha com peixe forte", conta.call(0, 4, 1) <= 3 and conta.call(2, 8, 1) == 0)
+	verificar("sem puxar o peixe escapa", conta.call(4, 0, 2) == 0)
+	var soma := func(tempo: int, isca: int, vara: int) -> float:
+		var c := Pescaria.chances(vara, isca, tempo)
+		var raros := 0.0
+		for i in c.size():
+			raros += c[i] if Pescaria.PEIXES[i].raro > 0 else 0.0
+		return raros / c.reduce(func(a: float, b: float) -> float: return a + b)
+	print("      raros: tempo limpo %.0f%%, chuva %.0f%%, chuva com vaga-lume %.0f%%" % [soma.call(0, 0, 0) * 100, soma.call(1, 0, 0) * 100, soma.call(1, 2, 2) * 100])
+	verificar("a chuva traz os raros e a isca boa mais ainda", soma.call(0, 0, 0) < 0.06 and soma.call(1, 0, 0) > 0.25 and soma.call(1, 2, 2) > soma.call(1, 0, 0) * 1.5)
+	verificar("peixe grande pede vara e isca", Pescaria.chances(0, 0, 1)[5] == 0.0 and Pescaria.chances(1, 1, 1)[5] > 0.0 and Pescaria.chances(1, 2, 1)[8] == 0.0 and Pescaria.chances(2, 2, 1)[8] > 0.0)
+	verificar("o dourado só vem na chuva", range(5).all(func(t: int) -> bool: return (Pescaria.chances(4, 2, t)[5] > 0.0) == (t == 1)))
+	verificar("a carpa colorida só vem de noite", Pescaria.chances(4, 2, 0)[11] == 0.0 and Pescaria.chances(4, 2, 0, true)[11] > 0.0)
+	verificar("os lendários existem e são os mais difíceis", Pescaria.chances(4, 2, 0)[12] > 0.0 and Pescaria.chances(4, 2, 1)[8] < Pescaria.chances(4, 2, 1)[5])
+	var ordem := Pescaria.ORDEM.duplicate()
+	ordem.sort()
+	verificar("a coleção mostra todos os peixes uma vez", ordem == range(Pescaria.PEIXES.size()))
+	p.cidade.peixes = {}
+	p.cidade.pescados = 0
+	p.cidade.raros = 0
+	p.ouro = 0
+	verificar("peixe comum vira ouro e o raro fica guardado", p.pegar_peixe(1) and not p.pegar_peixe(1) and p.pegar_peixe(6) and p.ouro == 12 and p.cidade.raros == 1)
+	p.cidade.pescados = Pescaria.POR_PARTIDA
+	pe.fase = Pescaria.Fase.PRONTO
+	pe.lancar()
+	verificar("o lago sossega até a próxima partida", pe.fase == Pescaria.Fase.PRONTO and not p.pode_pescar())
+	p.cidade.skate = { "shape": 1, "eixos": 0, "rodas": 1 }
+	p.cidade.raros = 2
+	verificar("o Zé troca um raro pela peça mais atrasada, uma por partida", p.trocar_peixe() and p.cidade.skate.eixos == 1 and p.cidade.raros == 1 and not p.trocar_peixe())
+	p.ouro = 75
+	verificar("vara e isca se compram com ouro", p.cidade.vara == 4 and not p.comprar_vara())
+	p.cidade.vara = 0
+	verificar("a vara melhora e a minhoca se gasta", p.comprar_vara() and p.cidade.vara == 1 and p.comprar_iscas(1) and p.ouro == 0 and p.cidade.isca == 1)
+	for i in Pescaria.ISCAS_POR_COMPRA:
+		p.gastar_isca()
+	verificar("sem minhoca volta para o miolo de pão", p.cidade.isca == 0 and p.cidade.iscas[1] == 0)
+	jogo.set_process(true)
+	passeio.largar()
+	await _quadros_do_jogo()
+	verificar("sair da pesca devolve o controle", not passeio.ocupado())
+	p.ouro = guardado[0]
+	p.cidade = guardado[1]
+
+
+func _testar_skate_shop(passeio: Passeio) -> void:
+	var p := jogo.progresso
+	var guardado := [p.ouro, p.cidade.duplicate(true)]
+	jogo.jogador.position = Passeio.LUGARES[Passeio.Quem.RALADO] + Vector3(0.3, 0, 1.6)
+	await _quadros_do_jogo()
+	verificar("o Ralado atende na frente da loja", passeio._acao.text.begins_with("Falar com Ralado"))
+	p.ouro = 0
+	verificar("sem ouro não sai peça", not p.comprar_peca("rodas"))
+	p.ouro = 10000
+	passeio.falar(Passeio.Quem.RALADO)
+	_apertar_na_conversa("50")
+	verificar("comprar troca a peça do skate na hora", p.parceria() == 1 and p.ouro == 9950 and jogo.jogador.skate.niveis == p.cidade.skate)
+	verificar("peça melhor só para parceiro", not p.comprar_peca("shape") and p.falta_parceria("shape") == 1)
+	var compras := 1
+	while Skate.PECAS.any(func(q: String) -> bool: return p.comprar_peca(q)):
+		compras += 1
+	verificar("comprando sempre se chega ao skate completo", compras == 12 and p.parceria() == 12)
+	verificar("a pintura muda e depois troca de graça", p.pintar_skate() and p.cidade.pintura == 1 and p.pintar_skate() and p.pintar_skate() and p.pintar_skate() and p.pintar_skate() and p.cidade.pintura == 0)
+	for tamanho: Vector2i in [Vector2i(1280, 720), Vector2i(540, 960)]:
+		root.size = tamanho
+		for q: int in [Passeio.Quem.RALADO, Passeio.Quem.ZE]:
+			passeio.falar(q)
+			await _quadros_do_jogo()
+			verificar("a conversa com lista cabe na tela (%s, %d)" % [tamanho, q], root.get_visible_rect().encloses(passeio._painel.get_global_rect()))
+	passeio.calar()
+	p.ouro = guardado[0]
+	p.cidade = guardado[1]
+	passeio._montar_skate()
+
+
+func _testar_tempo_da_cidade(passeio: Passeio) -> void:
+	var c := jogo.clima
+	var vistos := {}
+	var ouro := jogo.progresso.ouro
+	c.hora = 0.0
+	for i in 60:
+		c.resta = 0.0
+		verificar_calado("virou", c.passear(0.1))
+		vistos[c.tipo] = true
+	verificar("na cidade o tempo vira entre limpo, chuva, vento e sol", vistos.size() == 4 and not vistos.has(Clima.Tipo.MOEDAS) and jogo.progresso.ouro == ouro)
+	c.tipo = Clima.Tipo.CHUVA
+	passeio._virar_tempo()
+	verificar("a chuva avisa dos peixes raros", "raros" in passeio._texto_aviso.text)
+
+
+## Só aparece na lista se der errado.
+func verificar_calado(nome: String, ok: bool) -> void:
+	if not ok:
+		verificar(nome, false)
+
+
 func _testar_passeio() -> void:
 	const ARQUIVO := "user://teste_progresso.cfg"
 	DirAccess.remove_absolute(ARQUIVO)
@@ -1322,14 +2326,15 @@ func _testar_passeio() -> void:
 	tecla(KEY_S, false)
 	verificar("dá para andar na cidade", jogo.jogador.position.z > antes.z + 1.0)
 	var livres := true
-	for i in 3:
+	for i in Passeio.LUGARES.size():
 		var pe := Vector2(Passeio.LUGARES[i].x, Passeio.LUGARES[i].z)
-		livres = livres and jogo.mapa.obstaculos.all(func(b: Rect2) -> bool: return not b.grow(0.6).has_point(pe))
+		livres = livres and passeio.bairro.obstaculos.all(func(b: Rect2) -> bool: return not b.grow(0.6).has_point(pe))
 		jogo.jogador.position = Passeio.LUGARES[i]
 		await _quadros_do_jogo()
 		livres = livres and jogo.jogador.plano().distance_to(pe) > 0.7
 	verificar("os vizinhos têm lugar e ninguém passa por dentro deles", livres)
 
+	await _testar_bairro(passeio)
 	p.cidade.pedido = { "flor": 0, "quantas": 2, "feito": false }
 	p.cidade.troca = { "quer": 0, "da": 2, "feita": false }
 	jogo.jogador.position = Passeio.LUGARES[0] + Vector3(0.3, 0, 1.6)
@@ -1499,14 +2504,42 @@ func _testar_sons() -> void:
 			var achados := RegEx.create_from_string("sons\\.tocar\\(\"(\\w+)\"").search_all(FileAccess.get_file_as_string("res://scripts/" + arquivo))
 			for achado in achados:
 				usados[achado.get_string(1)] = true
-	verificar("todo som pedido no código existe", usados.size() > 20 and usados.keys().all(func(n: String) -> bool: return n in Sons.TABELA))
+	verificar("todo som pedido no código existe", usados.size() > 20 and usados.keys().all(func(n: String) -> bool: return n in Sons.TABELA or (n.ends_with("_") and Sons.TABELA.keys().any(func(m: String) -> bool: return m.begins_with(n)))))
 	verificar("todo som da tabela carrega", Sons.TABELA.keys().all(func(n: String) -> bool: return jogo.sons._sons[n] is AudioStream))
 
 	var estava := jogo.sons.ligado
+	var volumes: Dictionary = jogo.sons.volumes.duplicate()
 	jogo.tela._botao_som.pressed.emit()
-	verificar("botão de som liga e desliga", jogo.sons.ligado != estava and AudioServer.is_bus_mute(0) == estava)
-	jogo.tela._botao_som.pressed.emit()
-	verificar("e volta como estava", jogo.sons.ligado == estava)
+	verificar("o botão de som abre o menu", jogo.menu_som.visible)
+	await foto("menu_som")
+	jogo.menu_som._liga.pressed.emit()
+	verificar("nele dá para calar tudo", jogo.sons.ligado != estava and AudioServer.is_bus_mute(0) == estava)
+	jogo.menu_som._liga.pressed.emit()
+	verificar("e voltar como estava", jogo.sons.ligado == estava)
+	var separados := true
+	for nome in Sons.CANAIS:
+		var outros := Sons.CANAIS.filter(func(n: String) -> bool: return n != nome)
+		var antes_deles := outros.map(func(n: String) -> float: return AudioServer.get_bus_volume_db(AudioServer.get_bus_index(n)))
+		jogo.sons.definir_volume(nome, 0.4)
+		separados = separados and AudioServer.get_bus_volume_db(AudioServer.get_bus_index(nome)) < -5.0
+		separados = separados and outros.map(func(n: String) -> float: return AudioServer.get_bus_volume_db(AudioServer.get_bus_index(n))) == antes_deles
+		jogo.sons.definir_volume(nome, volumes[nome])
+	verificar("música, efeitos e passos têm cada um o seu volume", separados)
+	jogo.menu_som.fechar()
+	verificar("e o menu fecha", not jogo.menu_som.visible)
+	var chuva := jogo.clima.chuvarada
+	var fortes := []
+	for aperto: float in [0.0, 1.0]:
+		chuva.aperto = aperto
+		for i in 60 * 4:
+			chuva.chover(jogo.sons)
+			chuva.aperto = aperto
+			chuva._process(1.0 / 60)
+		fortes.append(chuva.find_children("*", "AudioStreamPlayer", true, false).map(func(a: AudioStreamPlayer) -> float: return a.volume_db if a.playing else -80.0).max())
+	verificar("a chuva tem fundo contínuo e aperta", chuva.tocando() and fortes[1] > fortes[0] + 3.0)
+	for i in 60 * 5:
+		chuva._process(1.0 / 60)
+	verificar("parou a chuva, para o chiado", not chuva.tocando())
 
 
 func _testar_armas_e_itens() -> void:

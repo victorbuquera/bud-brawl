@@ -4,6 +4,8 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabl
 
 uniform vec2 centro;
 uniform float forca = 0.0;
+// De garoa a pancada: na garoa, só metade dos pingos cai.
+uniform float aperto = 1.0;
 const float LADO = 26.0;
 
 void vertex() {
@@ -11,6 +13,7 @@ void vertex() {
 	vec2 canto = mod(UV2 - centro, LADO) - LADO * 0.5;
 	VERTEX.xz += canto;
 	VERTEX.y += (1.0 - fract(TIME * 1.7 + UV.x)) * 11.0;
+	VERTEX *= step(fract(UV.x * 37.0), 0.45 + 0.55 * aperto);
 }
 
 void fragment() {

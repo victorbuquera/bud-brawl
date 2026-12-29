@@ -18,10 +18,30 @@ const TERMINA_DE_PUXAR := 0.85
 ## trás, o gorro esconderia a mão da câmera de cima.
 const PUXADO := Vector3(-0.16, 1.85, 0.66)
 const DURACAO_DO_SALTO := 0.45
+## Guardar o estilingue: ergue, roda no dedo, joga por cima do ombro e prende
+## nas costas. Sacar é o mesmo caminho de volta.
+const GUARDAR := 1.0
+const RODA_ATE := 0.5
+const PRENDE_EM := 0.84
+const VOLTAS := 2.0
+## Por onde a mão passa, no espaço do esqueleto.
+const MAO_NO_ALTO := Vector3(-0.75, 2.25, 0.55)
+const MAO_NO_OMBRO := Vector3(-0.5, 2.3, -0.3)
+const NAS_COSTAS := Vector3(-0.08, 1.5, -0.42)
 ## Ponta de cada braço da forquilha, no desenho do estilingue.
 const PONTA := Vector2(0.27, 0.46)
 
+## Segundos entre uma remada e outra.
+const REMADA := 1.05
+## Altura do tornozelo com o pé levantado e com ele no chão, na corrida.
+const PE_NO_ALTO := 0.2
+const PE_NO_CHAO := 0.06
+
 static var _malha: ArrayMesh
+## O mesmo Bud, de mãos vazias.
+static var _malha_livre: ArrayMesh
+## A forquilha vista da mão que segura.
+static var _na_mao := Transform3D.IDENTITY
 ## Meio do elástico em descanso, visto da mão que segura o estilingue.
 static var _descanso := Vector3.ZERO
 
@@ -37,6 +57,23 @@ var _inclinado := 0.0
 var _cena: Node3D
 var _esqueleto: Skeleton3D
 var _ossos := {}
+var guardado := false
+## Um pé encostou no chão neste quadro.
+var pisou := false
+var _no_alto := {}
+## O que o corpo faz em cima do skate; quem preenche é o Jogador.
+var no_skate := false
+var pose := { "no_ar": false, "agarra": false, "trilho": false, "rapidez": 0.0, "rema": false, "ladeira": false, "solta": 1.0, "baque": 0.0 }
+var _suave := { "no_ar": 0.0, "agarra": 0.0, "trilho": 0.0, "rapidez": 0.0, "ladeira": 0.0 }
+var _em_cima := 0.0
+var _remada := 0.0
+var _tempo := 0.0
+var _canela := {}
+## De 0, na mão, a 1, preso nas costas.
+var _guarda := 0.0
+var _tranco := 0.0
+var _corpo: MeshInstance3D
+var _solto := MeshInstance3D.new()
 
 
 func montar(material: Material) -> void:
@@ -48,11 +85,20 @@ func montar(material: Material) -> void:
 	var esqueleto: Skeleton3D = corpo.get_parent()
 	_cena = cena
 	_esqueleto = esqueleto
-	for nome: String in ["UpperArm.L", "LowerArm.L", "Fist.L", "Fist.R", "PoleTarget.L", "PoleTarget.R"]:
+	for nome: String in ["UpperArm.L", "LowerArm.L", "Fist.L", "UpperArm.R", "LowerArm.R", "Fist.R", "Torso", "PoleTarget.L", "PoleTarget.R", "Body_2", "Abdomen", "Neck", "Head", "UpperLeg.L", "LowerLeg.L", "Foot.L", "UpperLeg.R", "LowerLeg.R", "Foot.R"]:
 		_ossos[nome] = esqueleto.find_bone(nome)
+	for lado: String in ["L", "R"]:
+		_canela[lado] = esqueleto.get_bone_global_rest(_ossos["LowerLeg." + lado]).affine_inverse() * esqueleto.get_bone_global_rest(_ossos["Foot." + lado]).origin
 	if _malha == null:
-		_malha = _pintar(corpo, esqueleto, tocador)
+		_malha = _pintar(corpo, esqueleto, tocador, true)
+		_malha_livre = _pintar(corpo, esqueleto, tocador, false)
+	_corpo = corpo
 	corpo.mesh = _malha
+	_solto.mesh = _estilingue_solto()
+	_solto.material_override = material
+	_solto.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_solto.hide()
+	esqueleto.add_child(_solto)
 	corpo.material_override = material
 	corpo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for nome: String in ["Idle", "Run"]:
@@ -75,14 +121,171 @@ func avancar(dt: float, ritmo: float, mirando: bool) -> void:
 	_arvore["parameters/ritmo/scale"] = ritmo / PASSO
 	_arvore["parameters/mirar/blend_amount"] = _mirando
 	_arvore.advance(dt)
+	_pisar()
+	_andar_de_skate(dt)
 	_desde_o_tiro += dt
 	_puxar_elastico()
+	_guardar(dt)
 	_balancar(dt, ritmo)
+
+
+## O passo é o pé que estava no alto chegando ao chão: assim o som casa com a
+## animação em qualquer velocidade.
+func _pisar() -> void:
+	pisou = false
+	for lado: String in ["L", "R"]:
+		var y := _esqueleto.get_bone_global_pose(_ossos["Foot." + lado]).origin.y
+		if y > PE_NO_ALTO:
+			_no_alto[lado] = true
+		elif y < PE_NO_CHAO and _no_alto.get(lado, false):
+			_no_alto[lado] = false
+			pisou = pisou or _correndo > 0.4
+
+
+## Em cima da prancha: joelhos dobrados, pés nos parafusos, braços de
+## equilíbrio e a cabeça virada para onde vai. A mesma conta serve para remar
+## com o pé, agachar no ar, agarrar a prancha e absorver o pouso.
+func _andar_de_skate(dt: float) -> void:
+	_em_cima = move_toward(_em_cima, float(no_skate), dt * 6.0)
+	if _em_cima <= 0.0:
+		_remada = 0.0
+		return
+	var k := 1.0 - exp(-13.0 * dt)
+	for nome: String in _suave:
+		_suave[nome] = lerpf(_suave[nome], float(pose[nome]), k)
+	# Uma remada que começou vai até o fim.
+	if pose.rema and not pose.no_ar or _remada > 0.0:
+		_remada += dt / REMADA
+		if _remada >= 1.0 or pose.no_ar or pose.trilho:
+			_remada = 0.0
+	var pe_fora := smoothstep(0.0, 0.14, _remada) * (1.0 - smoothstep(0.46, 0.62, _remada))
+	_tempo += dt * (1.5 + 3.0 * _suave.rapidez)
+	var ar: float = _suave.no_ar
+	var trilho: float = _suave.trilho
+	var agarra: float = _suave.agarra
+	var solta := sin(clampf(pose.solta, 0.0, 1.0) * PI) if pose.no_ar else 0.0
+	var dobra := clampf(0.12 + 0.2 * _suave.rapidez + 0.22 * _suave.ladeira + 0.3 * ar + 0.3 * agarra + 0.3 * trilho + 0.7 * pose.baque, 0.0, 1.0)
+	dobra = lerpf(dobra, 0.62, pe_fora)
+	var peso := _em_cima
+	# Quadril para baixo e para trás dos pés.
+	var bacia: int = _ossos["Body_2"]
+	var descida := 0.52 * dobra - 0.16 * solta
+	_esqueleto.set_bone_pose_position(bacia, _esqueleto.get_bone_pose_position(bacia) + _para_o_osso(bacia, Vector3(0, -descida, -0.3 * dobra)) * peso)
+	# As costas fecham para a frente; o pescoço devolve o olhar para o caminho.
+	var curva := (0.12 + 0.62 * dobra + 0.25 * agarra) * peso
+	var torce := (-0.25 - 0.45 * pe_fora) * peso
+	for nome: String in ["Abdomen", "Torso"]:
+		var osso: int = _ossos[nome]
+		_girar(osso, Basis(Vector3.UP, torce * 0.5) * Basis(Vector3.RIGHT, curva * 0.5) * _esqueleto.get_bone_global_pose(osso).basis)
+	for nome: String in ["Neck", "Head"]:
+		var osso: int = _ossos[nome]
+		_girar(osso, Basis(Vector3.UP, (-0.42 - torce * -0.2) * peso) * Basis(Vector3.RIGHT, -curva * 0.42) * _esqueleto.get_bone_global_pose(osso).basis)
+	# Os pés moram na prancha: o direito na frente, o esquerdo atrás.
+	for lado: String in ["R", "L"]:
+		var na_prancha := Vector3(0.02, 0.0, 0.3 if lado == "R" else -0.33)
+		var alvo := _da_prancha(na_prancha) + Vector3(0, 0.03 + 0.24 * solta, 0)
+		if lado == "L" and pe_fora > 0.0:
+			# Pisa ao lado, na frente, e empurra o chão para trás.
+			var empurra := smoothstep(0.1, 0.5, _remada)
+			var no_chao := _da_prancha(Vector3(0.36, -Skate.ALTO, lerpf(0.34, -0.62, empurra))) + Vector3(0, 0.03 + 0.12 * smoothstep(0.44, 0.6, _remada), 0)
+			alvo = alvo.lerp(no_chao, pe_fora)
+		_levar_pe(lado, alvo, peso)
+	# Braços: caídos parado, abertos no embalo, no alto no ar.
+	var abre := clampf(0.25 + 0.5 * _suave.rapidez + 0.45 * trilho + 0.35 * ar + 0.4 * _suave.ladeira, 0.0, 1.0)
+	for lado: String in ["R", "L"]:
+		var s := 1.0 if lado == "L" else -1.0
+		var ombro := _esqueleto.get_bone_global_pose(_ossos["UpperArm." + lado]).origin
+		var onda := sin(_tempo * 1.7 + s) * (0.05 + 0.13 * trilho)
+		var caido := ombro + Vector3(s * 0.22, -0.82, 0.18)
+		var aberto := ombro + Vector3(s * 0.8, -0.28 + onda + 0.35 * ar, 0.12 - s * onda)
+		var mao := caido.lerp(aberto, abre)
+		if pe_fora > 0.0:
+			# Na remada os braços vão e voltam trocados com a perna.
+			mao = mao.lerp(ombro + Vector3(s * 0.4, -0.55, 0.5 * s * cos(_remada * TAU)), pe_fora * 0.8)
+		if lado == "L":
+			mao = mao.lerp(_da_prancha(Vector3(0.24, 0.02, -0.02)), agarra)
+		elif agarra > 0.0:
+			mao = mao.lerp(ombro + Vector3(-0.55, 0.62, -0.05), agarra)
+		var agora := _esqueleto.get_bone_global_pose(_ossos["Fist." + lado]).origin
+		_levar_mao(agora.lerp(mao, peso), peso, lado)
+
+
+## Um ponto da prancha (em metros, z para a frente) no espaço do esqueleto.
+static func _da_prancha(p: Vector3) -> Vector3:
+	return p.rotated(Vector3.UP, -Jogador.DE_LADO) / ESCALA
+
+
+## Um deslocamento do esqueleto visto pelo pai do osso.
+func _para_o_osso(osso: int, d: Vector3) -> Vector3:
+	return _esqueleto.get_bone_global_pose(_esqueleto.get_bone_parent(osso)).basis.inverse() * d
+
+
+## Dobra coxa e canela para o pé chegar ao ponto, com o joelho para a frente.
+func _levar_pe(lado: String, ate: Vector3, peso: float) -> void:
+	var coxa: int = _ossos["UpperLeg." + lado]
+	var canela: int = _ossos["LowerLeg." + lado]
+	var pe: int = _ossos["Foot." + lado]
+	ate = _esqueleto.get_bone_global_pose(pe).origin.lerp(ate, peso)
+	var de := _esqueleto.get_bone_global_pose(coxa)
+	var joelho := _esqueleto.get_bone_global_pose(canela).origin
+	var a := de.origin.distance_to(joelho)
+	var b: float = _canela[lado].length()
+	var eixo := ate - de.origin
+	var longe := clampf(eixo.length(), absf(a - b) + 0.01, a + b - 0.01)
+	eixo = eixo.normalized()
+	var ao_longo := (a * a - b * b + longe * longe) / (2.0 * longe)
+	var fora := Vector3(0.35 if lado == "L" else -0.35, 0.1, 1.0).slide(eixo).normalized()
+	var novo := de.origin + eixo * ao_longo + fora * sqrt(maxf(a * a - ao_longo * ao_longo, 0.0))
+	_girar(coxa, Basis(Quaternion((joelho - de.origin).normalized(), (novo - de.origin).normalized())) * de.basis.orthonormalized())
+	var perna := _esqueleto.get_bone_global_pose(canela)
+	var ponta: Vector3 = (perna.basis.orthonormalized() * _canela[lado]).normalized()
+	_girar(canela, Basis(Quaternion(ponta, (de.origin + eixo * longe - perna.origin).normalized())) * perna.basis.orthonormalized())
+	var pai := _esqueleto.get_bone_global_pose(_esqueleto.get_bone_parent(pe))
+	_esqueleto.set_bone_pose_position(pe, pai.affine_inverse() * (de.origin + eixo * longe))
 
 
 func atirou(intervalo: float) -> void:
 	_desde_o_tiro = 0.0
 	_intervalo = intervalo
+
+
+func guardar(sim: bool, ja := false) -> void:
+	guardado = sim
+	if ja:
+		_guarda = float(sim)
+		_tranco = 0.0
+		_guardar(0.0)
+
+
+func guardando() -> bool:
+	return _guarda != float(guardado)
+
+
+func _guardar(dt: float) -> void:
+	var antes := _guarda
+	_guarda = move_toward(_guarda, float(guardado), dt / GUARDAR)
+	if antes < PRENDE_EM and _guarda >= PRENDE_EM:
+		_tranco = 1.0
+	_tranco = maxf(0.0, _tranco - dt * 5.0)
+	_solto.visible = _guarda > 0.0
+	_corpo.mesh = _malha_livre if _solto.visible else _malha
+	if not _solto.visible:
+		return
+	var vai := smoothstep(RODA_ATE, PRENDE_EM, _guarda)
+	var peso := smoothstep(0.0, 0.18, _guarda) * (1.0 - smoothstep(PRENDE_EM, 1.0, _guarda))
+	if peso > 0.001:
+		var mao := _esqueleto.get_bone_global_pose(_ossos["Fist.R"]).origin
+		# Por cima do ombro, e não por dentro da cabeça.
+		var alvo := MAO_NO_ALTO.lerp(MAO_NO_OMBRO, vai) + Vector3(-0.15, 0.4, 0) * sin(vai * PI)
+		_levar_mao(mao.lerp(alvo, peso), peso, "R")
+	var roda := smoothstep(0.1, RODA_ATE, _guarda) * VOLTAS * TAU
+	var na_mao := _esqueleto.get_bone_global_pose(_ossos["Fist.R"]) * _na_mao
+	var em_pe := Transform3D(Basis(Vector3.BACK, 0.0).scaled(Vector3.ONE * 1.35), na_mao.origin)
+	na_mao = na_mao.interpolate_with(em_pe, smoothstep(0.0, 0.18, _guarda))
+	na_mao.basis = na_mao.basis * Basis(Vector3.BACK, roda)
+	var osso := _esqueleto.get_bone_global_pose(_ossos["Torso"]) * _esqueleto.get_bone_global_rest(_ossos["Torso"]).affine_inverse()
+	var costas := osso * Transform3D(Basis(Vector3.BACK, 0.65).scaled(Vector3.ONE * 1.35 * (1.0 + 0.25 * sin(_tranco * PI))), NAS_COSTAS)
+	_solto.transform = na_mao.interpolate_with(costas, vai)
 
 
 func comemorar() -> void:
@@ -106,11 +309,11 @@ func _puxar_elastico() -> void:
 		_levar_mao(mao.lerp(puxado, _mirando), _mirando)
 
 
-## Dobra ombro e cotovelo esquerdos para a mão chegar ao ponto.
-func _levar_mao(ate: Vector3, peso: float) -> void:
-	var braco := _esqueleto.get_bone_global_pose(_ossos["UpperArm.L"])
-	var antebraco := _esqueleto.get_bone_global_pose(_ossos["LowerArm.L"])
-	var mao := _esqueleto.get_bone_global_pose(_ossos["Fist.L"]).origin
+## Dobra ombro e cotovelo desse lado para a mão chegar ao ponto.
+func _levar_mao(ate: Vector3, peso: float, lado := "L") -> void:
+	var braco := _esqueleto.get_bone_global_pose(_ossos["UpperArm." + lado])
+	var antebraco := _esqueleto.get_bone_global_pose(_ossos["LowerArm." + lado])
+	var mao := _esqueleto.get_bone_global_pose(_ossos["Fist." + lado]).origin
 	var a := braco.origin.distance_to(antebraco.origin)
 	var b := antebraco.origin.distance_to(mao)
 	var eixo := ate - braco.origin
@@ -118,14 +321,14 @@ func _levar_mao(ate: Vector3, peso: float) -> void:
 	eixo = eixo.normalized()
 	var ao_longo := (a * a - b * b + longe * longe) / (2.0 * longe)
 	# O cotovelo abre para fora, que é o que a câmera de cima mostra.
-	var fora := (antebraco.origin - braco.origin).slide(eixo).normalized().lerp(Vector3(1, -0.25, -0.35).slide(eixo).normalized(), peso).normalized()
+	var fora := (antebraco.origin - braco.origin).slide(eixo).normalized().lerp(Vector3(1.0 if lado == "L" else -1.0, -0.25, -0.35).slide(eixo).normalized(), peso).normalized()
 	var cotovelo := braco.origin + eixo * ao_longo + fora * sqrt(maxf(a * a - ao_longo * ao_longo, 0.0))
 	braco.basis = Basis(Quaternion((antebraco.origin - braco.origin).normalized(), (cotovelo - braco.origin).normalized())) * braco.basis
-	_girar(_ossos["UpperArm.L"], braco.basis)
-	antebraco = _esqueleto.get_bone_global_pose(_ossos["LowerArm.L"])
-	mao = _esqueleto.get_bone_global_pose(_ossos["Fist.L"]).origin
+	_girar(_ossos["UpperArm." + lado], braco.basis)
+	antebraco = _esqueleto.get_bone_global_pose(_ossos["LowerArm." + lado])
+	mao = _esqueleto.get_bone_global_pose(_ossos["Fist." + lado]).origin
 	antebraco.basis = Basis(Quaternion((mao - antebraco.origin).normalized(), (braco.origin + eixo * longe - antebraco.origin).normalized())) * antebraco.basis
-	_girar(_ossos["LowerArm.L"], antebraco.basis)
+	_girar(_ossos["LowerArm." + lado], antebraco.basis)
 
 
 ## Só a rotação: a animação não repõe a escala dos ossos, e gravá-la a cada
@@ -194,7 +397,7 @@ static func _misturas(esqueleto: NodePath) -> AnimationNodeBlendTree:
 
 
 ## Junta corpo repintado, roupa e estilingue numa superfície só: um desenho em vez de nove.
-static func _pintar(corpo: MeshInstance3D, esqueleto: Skeleton3D, tocador: AnimationPlayer) -> ArrayMesh:
+static func _pintar(corpo: MeshInstance3D, esqueleto: Skeleton3D, tocador: AnimationPlayer, armado: bool) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for s in corpo.mesh.get_surface_count():
@@ -221,14 +424,18 @@ static func _pintar(corpo: MeshInstance3D, esqueleto: Skeleton3D, tocador: Anima
 	_vestir(st, _roupa_da_cabeca(), corpo.skin, "Head")
 	for lado: float in [-1.0, 1.0]:
 		_vestir(st, _chinelo(lado), corpo.skin, "Foot.L" if lado > 0.0 else "Foot.R")
+	if not armado:
+		st.index()
+		return st.commit()
 	# O estilingue é desenhado na pose de tiro e trazido de volta para a pose de repouso da mão.
 	tocador.play("Shoot_OneHanded")
 	tocador.seek(0.0, true)
 	var pose := esqueleto.get_bone_global_pose(esqueleto.find_bone("Fist.R"))
 	tocador.stop()
 	var repouso := corpo.skin.get_bind_pose(_vinculo(corpo.skin, "Fist.R")).affine_inverse()
-	_vestir(st, _estilingue(pose.origin), corpo.skin, "Fist.R", repouso * pose.affine_inverse())
+	_vestir(st, _estilingue(_forquilha(pose.origin)), corpo.skin, "Fist.R", repouso * pose.affine_inverse())
 	var forquilha := _forquilha(pose.origin)
+	_na_mao = pose.affine_inverse() * forquilha
 	_descanso = pose.affine_inverse() * (forquilha * Vector3(0, PONTA.y, -0.1))
 	var bolsa := corpo.skin.get_bind_pose(_vinculo(corpo.skin, "PoleTarget.R")).affine_inverse()
 	for lado: float in [-1.0, 1.0]:
@@ -319,11 +526,20 @@ static func _forquilha(mao: Vector3) -> Transform3D:
 	return Transform3D(Basis(Vector3.RIGHT, 0.4).scaled(Vector3.ONE * 1.35), mao + Vector3(0, 0, 0.1))
 
 
-static func _estilingue(mao: Vector3) -> Malha:
+## Fora da mão, com o elástico frouxo entre as pontas.
+static func _estilingue_solto() -> ArrayMesh:
+	var m := _estilingue(Transform3D.IDENTITY)
+	for lado: float in [-1.0, 1.0]:
+		m.vara(Vector3(lado * PONTA.x, PONTA.y, 0), Vector3(lado * 0.07, 0.24, -0.08), 0.03, 0.03, 4, Color("ffd9a0"))
+	m.caixa(Vector3(0, 0.23, -0.08), Vector3(0.17, 0.12, 0.05), Color("7a4a2a"))
+	return m.pronta()
+
+
+static func _estilingue(onde: Transform3D) -> Malha:
 	var m := Malha.new()
 	var madeira := Color("b87440")
 	var casca := Color("8a5530")
-	m.transformacao = _forquilha(mao)
+	m.transformacao = onde
 	m.vara(Vector3(0, -0.3, 0), Vector3(0, 0.08, 0), 0.075, 0.085, 6, madeira)
 	m.vara(Vector3(0, -0.16, 0), Vector3(0, 0.02, 0), 0.095, 0.095, 6, Color("e8505b"))
 	for lado: float in [-1.0, 1.0]:

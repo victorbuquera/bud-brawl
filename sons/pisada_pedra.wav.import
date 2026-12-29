@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://bfp1d5ql3qxpe"
-path="res://.godot/imported/chuva.wav-256e50ee49e7b2f766bb1a489c399170.sample"
+uid="uid://dw2imlrn0f5el"
+path="res://.godot/imported/pisada_pedra.wav-3dcd44da7516fbe0f4e526b0f2d0fa91.sample"
 
 [deps]
 
-source_file="res://sons/chuva.wav"
-dest_files=["res://.godot/imported/chuva.wav-256e50ee49e7b2f766bb1a489c399170.sample"]
+source_file="res://sons/pisada_pedra.wav"
+dest_files=["res://.godot/imported/pisada_pedra.wav-3dcd44da7516fbe0f4e526b0f2d0fa91.sample"]
 
 [params]
 

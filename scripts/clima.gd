@@ -12,7 +12,10 @@ const PINGOS := 260
 const LADO := 26.0
 const ENTRE_RAJADAS := 1.7
 const ENTRE_MOEDAS := 0.3
-const ENTRE_SONS_DE_CHUVA := 1.3
+## O dia da cidade, em segundos. A hora continua de um passeio para o outro.
+const DIA := 100.0
+const NOITE := 70.0
+const LUAR := Color(0.56, 0.59, 0.82)
 
 var jogo: Principal
 var tipo := Tipo.NADA
@@ -25,6 +28,13 @@ var _forca := 0.0
 var _chuva := MeshInstance3D.new()
 var _material := ShaderMaterial.new()
 var _clarao := ColorRect.new()
+var noite := false
+var hora := 0.0
+## De 0, dia claro, a 1, noite fechada.
+var escuro := 0.0
+var _breu := ColorRect.new()
+var ventania := Ventania.new()
+var chuvarada := Chuvarada.new()
 ## Quanto mais rápido cada arma trabalha em cada tempo.
 var _ajuda := {
 	Tipo.CHUVA: { Sementes: 1.3, Vaso: 1.3, Trepadeira: 1.4, Regador: 1.5, Gambiarra: 1.15 },
@@ -41,6 +51,8 @@ func _ready() -> void:
 	_chuva.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_chuva.custom_aabb = AABB(Vector3(-LADO, -1, -LADO), Vector3(LADO * 2, 14, LADO * 2))
 	add_child(_chuva)
+	add_child(ventania)
+	add_child(chuvarada)
 	var frente := CanvasLayer.new()
 	# Entre o mundo e a interface.
 	frente.layer = 0
@@ -49,6 +61,12 @@ func _ready() -> void:
 	_clarao.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_clarao.set_anchors_preset(Control.PRESET_FULL_RECT)
 	frente.add_child(_clarao)
+	var escurece := CanvasItemMaterial.new()
+	escurece.blend_mode = CanvasItemMaterial.BLEND_MODE_MUL
+	_breu.material = escurece
+	_breu.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_breu.set_anchors_preset(Control.PRESET_FULL_RECT)
+	frente.add_child(_breu)
 	limpar()
 
 
@@ -61,6 +79,8 @@ func limpar() -> void:
 	_clarao.visible = false
 	_clarao.color.a = 0.0
 	_fila.clear()
+	noite = false
+	_escurecer(0.0)
 	if jogo and jogo.horda:
 		jogo.horda.definir_chuva(false)
 
@@ -111,6 +131,14 @@ func avancar(dt: float) -> void:
 			tipo = Tipo.NADA
 			_espera = INTERVALO
 			jogo.horda.definir_chuva(false)
+	_mostrar(dt)
+
+
+func _mostrar(dt: float) -> void:
+	if tipo == Tipo.VENTANIA:
+		ventania.soprar()
+	elif tipo == Tipo.CHUVA:
+		chuvarada.chover(jogo.sons)
 	_forca = move_toward(_forca, 1.0 if tipo == Tipo.CHUVA else 0.0, dt * 1.5)
 	_clarao.color.a = move_toward(_clarao.color.a, 0.16 if tipo == Tipo.SOL else 0.0, dt * 0.2)
 	_clarao.visible = _clarao.color.a > 0.0
@@ -118,22 +146,47 @@ func avancar(dt: float) -> void:
 	if _chuva.visible:
 		_chuva.position = jogo.jogador.position
 		_material.set_shader_parameter("centro", jogo.jogador.plano())
-		_material.set_shader_parameter("forca", _forca)
+		_material.set_shader_parameter("forca", _forca * lerpf(0.55, 1.25, chuvarada.aperto))
+		_material.set_shader_parameter("aperto", chuvarada.aperto)
+
+
+func _escurecer(quanto: float) -> void:
+	escuro = quanto
+	_breu.visible = quanto > 0.0
+	_breu.color = Color.WHITE.lerp(LUAR, quanto)
+
+
+## Na cidade o tempo também vira, sem horda e sem moedas do céu.
+func passear(dt: float) -> bool:
+	hora = fmod(hora + dt, DIA + NOITE)
+	noite = hora >= DIA
+	_escurecer(move_toward(escuro, float(noite), dt * 0.4))
+	resta -= dt
+	var virou := resta <= 0.0 or (noite and tipo == Tipo.SOL)
+	if virou:
+		var outros := [Tipo.NADA, Tipo.CHUVA, Tipo.VENTANIA, Tipo.SOL].filter(func(t: Tipo) -> bool: return t != tipo and not (noite and t == Tipo.SOL))
+		tipo = outros.pick_random()
+		resta = randf_range(50.0, 80.0)
+	# Na cidade as folhas voam junto com a rajada que se ouve.
+	if ventania.subiu() and tipo == Tipo.VENTANIA:
+		_ventar(jogo.jogador.plano())
+	_mostrar(dt)
+	return virou
+
+
+func _ventar(centro: Vector2) -> void:
+	for i in 26:
+		var onde := centro + Vector2(randf_range(-7, 7), randf_range(-9, 9)) - _vento * 4.0
+		jogo.fagulhas.soltar(Vector3(onde.x, randf_range(0.4, 1.8), onde.y), Vector3(_vento.x, 0, _vento.y) * randf_range(10, 16), Fagulhas.VENTO.pick_random(), 0.2, 0.7, 0.0, 0.25)
 
 
 func _bater() -> void:
 	var centro := jogo.jogador.plano()
 	match tipo:
-		Tipo.CHUVA:
-			_batida += ENTRE_SONS_DE_CHUVA
-			jogo.sons.tocar("chuva")
 		Tipo.VENTANIA:
 			_batida += ENTRE_RAJADAS
-			jogo.sons.tocar("vento", 0.8)
+			_ventar(centro)
 			jogo.horda.empurrar(centro - _vento * 14.0, _vento, 30.0, 1.0, 24.0)
-			for i in 26:
-				var onde := centro + Vector2(randf_range(-7, 7), randf_range(-9, 9)) - _vento * 4.0
-				jogo.fagulhas.soltar(Vector3(onde.x, randf_range(0.4, 1.8), onde.y), Vector3(_vento.x, 0, _vento.y) * randf_range(10, 16), Fagulhas.VENTO.pick_random(), 0.2, 0.7, 0.0, 0.25)
 		Tipo.MOEDAS:
 			_batida += ENTRE_MOEDAS
 			var onde := centro + Vector2.from_angle(randf() * TAU) * randf_range(2.8, 6.5)

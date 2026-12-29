@@ -38,6 +38,11 @@ func triangulo(a: Vector3, b: Vector3, c: Vector3, fora: Vector3, cor: Color, uv
 		_st.add_vertex(transformacao * p)
 
 
+## Copia uma malha já pronta, a partir da transformação atual.
+func juntar(malha: ArrayMesh, onde: Transform3D) -> void:
+	_st.append_from(malha, 0, transformacao * onde)
+
+
 func quadro(a: Vector3, b: Vector3, c: Vector3, d: Vector3, fora: Vector3, cor: Color, uv := Vector2.ZERO) -> void:
 	triangulo(a, b, c, fora, cor, uv)
 	triangulo(a, c, d, fora, cor, uv)

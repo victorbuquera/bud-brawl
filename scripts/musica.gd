@@ -24,6 +24,7 @@ func _ready() -> void:
 		_faixas.set_sync_stream(i, faixa)
 	_faixas.set_sync_stream_volume(1, MUDO)
 	stream = _faixas
+	bus = Sons.canal("Musica")
 	volume_db = VOLUME
 	play()
 

@@ -67,6 +67,84 @@ def desce(de, ate, curva=1.0):
     return lambda p: de * (ate / de) ** (p ** curva)
 
 
+def emendar(s, cruza):
+    """O fim se funde com o começo: dá para repetir sem ouvir a emenda."""
+    k = int(cruza * TAXA)
+    s = s[int(0.01 * TAXA):-int(0.01 * TAXA)]
+    n = len(s) - k
+    return [s[i] * math.sin(math.pi / 2 * i / k) + s[n + i] * math.cos(math.pi / 2 * i / k) if i < k else s[i] for i in range(n)]
+
+
+def torcida(dur):
+    """Meia dúzia de vozes longe, num "eeeh" que sobe e cai."""
+    vozes = []
+    for _ in range(9):
+        f = sorte.uniform(150, 330)
+        treme = sorte.uniform(20, 36)
+        voz = tom(dur - 0.3, lambda p, f=f, t=treme: f * (1 + 0.16 * math.sin(math.pi * min(1, p * 1.4)) + 0.012 * math.sin(p * t)), "serra", 0.13, 0.12, 2.2)
+        vozes.append((sorte.uniform(0, 0.2), voz))
+    return juntar((0, ruido(dur, lambda p: 900 + 500 * math.sin(math.pi * p), 0.5, 0.15, 2.4, foco=0.6)), *vozes)
+
+
+def rolar(corpo, juntas=0, junta=None, dur=2.4):
+    """Som de roda que se repete sem emenda; as juntas do piso caem sempre no compasso."""
+    s = emendar(corpo(dur + 0.42), 0.4)
+    n = len(s)
+    pico = max(abs(v) for v in s)
+    s = [v / pico for v in s]
+    for k in range(juntas):
+        for atraso, forca in ((0.0, 1.0), (0.075, 0.7)):
+            for i, v in enumerate(junta()):
+                s[(int((k + 0.1) * n / juntas) + int(atraso * TAXA) + i) % n] += v * forca * sorte.uniform(0.8, 1.0)
+    return s
+
+
+def pedrinhas(dur, quantas, corte, forca):
+    """Grãos soltos estalando debaixo da roda."""
+    return juntar((0, vazio(dur)), *[(sorte.uniform(0, dur - 0.05), ruido(sorte.uniform(0.006, 0.02), corte * sorte.uniform(0.6, 1.5), forca * sorte.uniform(0.3, 1.0), 0.0005, 4)) for _ in range(quantas)])
+
+
+def firme(dur, corte, vol=1.0, foco=0.7, tipo="faixa"):
+    return ruido(dur, corte, vol, 0.0, 0.0, tipo, foco)
+
+
+def corda(freq, dur, vol=1.0):
+    """Corda dedilhada: um chiado curto que dá voltas e vai perdendo o brilho."""
+    n = max(2, int(TAXA / freq - 0.5))
+    volta = [sorte.uniform(-1, 1) for _ in range(n)]
+    volta = [(volta[i] + volta[i - 1] + volta[i - 2]) / 3 for i in range(n)]
+    saida = []
+    total = int(dur * TAXA)
+    for i in range(total):
+        k = i % n
+        v = volta[k]
+        volta[k] = (v + volta[(k + 1) % n]) * 0.4985
+        saida.append(v * vol * min(1.0, (total - i) / (0.05 * TAXA)))
+    return saida
+
+
+def violao():
+    """Quatro acordes de roda, baixo e batida, que emendam no começo."""
+    acordes = [(98.0, 196.0, 246.9, 293.7, 392.0), (82.4, 164.8, 196.0, 246.9, 329.6), (130.8, 196.0, 261.6, 329.6, 392.0), (146.8, 220.0, 293.7, 370.0, 440.0)]
+    tempo = 0.3
+    dura = len(acordes) * 8 * tempo
+    s = vazio(dura)
+    def por(t, c):
+        k = int(t * TAXA)
+        for i, v in enumerate(c):
+            s[(k + i) % len(s)] += v
+    for a, notas_ in enumerate(acordes):
+        for b in range(8):
+            t = (a * 8 + b) * tempo
+            if b in (0, 4):
+                por(t, corda(notas_[0], 1.4, 1.0))
+            if b in (0, 2, 3, 5, 6, 7):
+                ordem = notas_[1:] if b % 2 == 0 else notas_[:0:-1]
+                for i, f in enumerate(ordem):
+                    por(t + i * 0.013, corda(f, 1.1, 0.5 if b in (0, 3, 6) else 0.32))
+    return s
+
+
 def croc(graos, dur, corte):
     partes = [(0, ruido(dur, corte * 0.5, 0.6, queda=9))]
     for _ in range(graos):
@@ -92,7 +170,13 @@ SONS = {
     "vapor": lambda: ruido(0.26, lambda p: 4200 - 2200 * p, 1.0, 0.012, 3.5, foco=0.6),
     "brotar": lambda: juntar(*[(i * 0.05, croc(2, 0.06, 1100)) for i in range(5)], (0, tom(0.35, lambda p: 120 + 190 * p + 25 * math.sin(p * 50), "tri", 0.5, 0.02, 2))),
     "agua": lambda: ruido(0.7, lambda p: 1600 + 700 * math.sin(p * 31), 0.9, 0.06, 1.6, foco=0.9),
-    "chuva": lambda: [v * min(1.0, 3 * (1 - i / 51200)) for i, v in enumerate(ruido(1.6, 3000, 0.8, 0.4, 0.2, foco=1.2))],
+    # A chuva em camadas: o chiado fino, a pancada grossa e as gotas de perto,
+    # que caem na poça, na folha e na lata.
+    "chuva_chiado": lambda: emendar(juntar((0, firme(6.4, 4600, 0.75, 1.7)), (0, firme(6.4, 1900, 0.35, 1.7)), (0, pedrinhas(6.4, 700, 3600, 0.35))), 0.8),
+    "chuva_pancada": lambda: emendar(juntar((0, firme(5.4, 900, 0.6, 1.5)), (0, firme(5.4, 260, 0.9, 1.3, "baixo")), (0, firme(5.4, 3200, 0.45, 1.6)), (0, pedrinhas(5.4, 1500, 1700, 0.7))), 0.8),
+    "gota_poca": lambda: juntar((0, ruido(0.006, 3000, 0.4, 0.0004, 5)), (0.004, tom(0.09, lambda p: 720 + 900 * p ** 0.6, "seno", 0.9, 0.002, 6)), (0.05, tom(0.06, lambda p: 1250 + 700 * p, "seno", 0.3, 0.002, 6))),
+    "gota_folha": lambda: juntar((0, ruido(0.02, 1500, 0.9, 0.0005, 6)), (0, tom(0.05, desce(420, 240), "seno", 0.8, 0.001, 6))),
+    "gota_lata": lambda: juntar((0, ruido(0.008, 3800, 0.5, 0.0004, 5)), (0, tom(0.16, 1130, "seno", 0.6, 0.0005, 8)), (0, tom(0.1, 2710, "seno", 0.3, 0.0005, 9))),
     "trovao": lambda: juntar((0, ruido(0.12, 2600, 0.8, 0.001, 5)), (0.05, ruido(1.4, lambda p: 210 - 130 * p, 2.2, 0.02, 2.6, "baixo"))),
     "esquiva": lambda: ruido(0.22, lambda p: 700 + 2600 * p, 1.0, 0.02, 2.5, foco=0.4),
     "fritar": lambda: juntar((0, croc(12, 0.45, 2900)), (0, ruido(0.5, 3600, 0.35, 0.03, 2))),
@@ -118,6 +202,49 @@ SONS = {
     "pedido": lambda: juntar(*[(t, tom(0.35, f, "seno", 0.6, 0.002, 5)) for t, f in ((0, MI * 2), (0, MI * 4.02), (0.16, DO * 2), (0.16, DO * 4.02))]),
     "entregue": lambda: juntar((0, ruido(0.04, 3200, 0.8, 0.0005, 5)), (0.06, tom(0.6, SOL * 3, "seno", 0.6, 0.001, 5)), (0.06, tom(0.5, SOL * 4.5, "seno", 0.35, 0.001, 6)), (0.06, tom(0.4, SOL * 8.1, "seno", 0.12, 0.001, 8)), (0.12, notas([DO * 2, MI * 2, SOL * 2], 0.07, 0.2, "tri"))),
     "desistiu": lambda: notas([MI * 0.5, DO * 0.5], 0.17, 0.26, "serra", 3),
+    "cavar": lambda: juntar((0, ruido(0.13, lambda p: 1500 - 700 * p, 1.0, 0.01, 4)), (0.02, ruido(0.08, 420, 0.7, 0.004, 5))),
+    "molinete": lambda: juntar((0, ruido(0.02, 3400, 0.8, 0.0005, 5)), (0, tom(0.03, 1250, "quadrada", 0.4, 0.0005, 6))),
+    "fisgada": lambda: juntar((0, tom(0.16, lambda p: 260 + 620 * p, "seno", 1.0, 0.002, 3)), (0.03, ruido(0.25, 1500, 0.6, 0.01, 4))),
+    "arrebentou": lambda: juntar((0, ruido(0.03, 3600, 1.0, 0.0005, 5)), (0.01, tom(0.3, desce(900, 160), "tri", 0.8, 0.001, 4))),
+    # Couro: um estalo seco e um baque grave, e mais nada.
+    "chute": lambda: juntar((0, ruido(0.018, 2100, 0.8, 0.0004, 5)), (0, tom(0.085, desce(210, 88, 0.6), "seno", 1.0, 0.001, 5)), (0, ruido(0.05, 480, 0.7, 0.001, 6, "baixo"))),
+    "gol": lambda: juntar(*[(t, tom(d, lambda p: 2350 + 90 * math.sin(p * d * 170), "seno", 0.32, 0.01, 1.0)) for t, d in ((0.12, 0.14), (0.3, 0.42))], (0, ruido(0.25, 2600, 0.35, 0.01, 5)), (0.2, torcida(1.7))),
+    "quique": lambda: juntar((0, tom(0.12, desce(180, 105), "seno", 1.0, 0.001, 5)), (0, tom(0.07, 640, "tri", 0.18, 0.0005, 7)), (0, ruido(0.012, 1500, 0.4, 0.0004, 5))),
+    "aro": lambda: juntar(*[(0, tom(0.45, f, "seno", v, 0.0005, q)) for f, v, q in ((523, 0.6, 7), (1210, 0.45, 9), (2130, 0.25, 12))], (0, tom(0.08, 170, "seno", 0.7, 0.001, 6))),
+    "cesta": lambda: juntar((0, ruido(0.28, lambda p: 3400 - 1900 * p, 1.0, 0.03, 2.5, foco=0.8)), (0.09, ruido(0.14, 2300, 0.6, 0.02, 4))),
+    "pouso": lambda: juntar((0, ruido(0.03, 1500, 0.9, 0.0005, 5)), (0, tom(0.1, desce(150, 80), "seno", 0.9, 0.001, 5)), (0.035, ruido(0.03, 2100, 0.6, 0.0005, 6))),
+    "ventania": lambda: emendar(juntar((0, ruido(7.0, 1500, 0.8, 0.0, 0.0, foco=1.3)), (0, ruido(7.0, 420, 1.4, 0.0, 0.0, foco=1.0))), 0.9),
+    "pisada_areia": lambda: juntar((0, ruido(0.16, lambda p: 2300 - 900 * p, 0.8, 0.03, 3, foco=1.1)), (0, pedrinhas(0.16, 14, 3200, 0.5)), (0, ruido(0.1, 300, 0.7, 0.01, 4, "baixo"))),
+    # O pé em cada piso. Tênis no asfalto: um tapa seco de borracha e mais nada.
+    "pisada_asfalto": lambda: juntar((0, ruido(0.03, 1700, 1.0, 0.0008, 6)), (0, tom(0.05, desce(190, 95), "seno", 0.7, 0.001, 6)), (0.028, ruido(0.025, 2600, 0.3, 0.002, 6))),
+    # Calçada: laje, um pouco mais oca e clara.
+    "pisada_calcada": lambda: juntar((0, ruido(0.024, 2300, 0.9, 0.0006, 6)), (0, tom(0.06, desce(270, 170), "tri", 0.6, 0.001, 6)), (0.04, ruido(0.03, 1900, 0.35, 0.003, 5))),
+    # Pedra e azulejo: estalo agudo com um restinho de eco.
+    "pisada_pedra": lambda: juntar((0, ruido(0.012, 3600, 1.0, 0.0004, 5)), (0, tom(0.05, 620, "tri", 0.5, 0.0005, 7)), (0, tom(0.05, 210, "seno", 0.6, 0.001, 6)), (0.06, ruido(0.05, 2600, 0.12, 0.004, 4))),
+    # Tábua: toc oco, com a madeira cantando embaixo.
+    "pisada_madeira": lambda: juntar((0, ruido(0.012, 1300, 0.6, 0.0006, 5)), (0, tom(0.13, desce(165, 120, 0.5), "tri", 1.0, 0.001, 5)), (0, tom(0.09, 338, "seno", 0.45, 0.001, 6)), (0.05, tom(0.06, 470, "seno", 0.15, 0.002, 6))),
+    # Grama: só folha amassando.
+    "pisada_grama": lambda: juntar((0, ruido(0.13, lambda p: 3600 - 1500 * p, 0.7, 0.025, 3.5, foco=1.2)), (0.01, pedrinhas(0.1, 9, 2600, 0.35)), (0, ruido(0.08, 240, 0.8, 0.006, 5, "baixo"))),
+    # Terra batida: baque fofo e uns grãos.
+    "pisada_terra": lambda: juntar((0, ruido(0.07, 700, 0.9, 0.002, 5)), (0, tom(0.07, desce(150, 80), "seno", 0.8, 0.002, 5)), (0.02, pedrinhas(0.09, 7, 2300, 0.4))),
+    # Quadra lisa: borracha macia, com um guincho bem curto.
+    "pisada_quadra": lambda: juntar((0, ruido(0.03, 900, 0.9, 0.001, 6)), (0, tom(0.06, desce(160, 100), "seno", 0.8, 0.001, 5)), (0.015, tom(0.045, lambda p: 1500 + 500 * p, "tri", 0.1, 0.01, 4))),
+    # Tapete: abafado.
+    "pisada_tapete": lambda: juntar((0, ruido(0.1, 330, 1.0, 0.006, 5, "baixo")), (0, tom(0.08, desce(120, 70), "seno", 0.7, 0.004, 5))),
+    # O skate em cada chão: asfalto áspero, calçada com juntas, pedra que bate,
+    # tábua oca, mato abafado, areia que raspa, quadra lisa, rampa funda e cano.
+    "rolar_asfalto": lambda: rolar(lambda d: juntar((0, firme(d, 520, 0.9)), (0, firme(d, 190, 1.0, 0.8)), (0, pedrinhas(d, 90, 1900, 0.7)))),
+    "rolar_calcada": lambda: rolar(lambda d: juntar((0, firme(d, 380, 0.8)), (0, firme(d, 150, 0.9))), 4, lambda: juntar((0, ruido(0.02, 1500, 0.9, 0.0005, 5)), (0, tom(0.07, 150, "seno", 0.9, 0.001, 5)))),
+    "rolar_pedra": lambda: rolar(lambda d: juntar((0, firme(d, 700, 0.35)), (0, firme(d, 170, 0.5))), 9, lambda: juntar((0, ruido(0.018, 2300, 1.0, 0.0005, 5)), (0, tom(0.05, 240, "tri", 0.8, 0.001, 6)))),
+    "rolar_madeira": lambda: rolar(lambda d: juntar((0, firme(d, 230, 0.7, 0.35)), (0, firme(d, 120, 0.6))), 8, lambda: juntar((0, tom(0.09, sorte.uniform(175, 215), "tri", 1.2, 0.001, 5)), (0, tom(0.05, 470, "seno", 0.4, 0.001, 7)))),
+    "rolar_grama": lambda: rolar(lambda d: juntar((0, firme(d, 1500, 0.25, 1.3)), (0, firme(d, 210, 1.2, 1.2, "baixo")), (0, pedrinhas(d, 40, 1100, 0.35)))),
+    "rolar_areia": lambda: rolar(lambda d: juntar((0, firme(d, 2700, 0.8, 1.3)), (0, firme(d, 900, 0.4, 1.0)), (0, pedrinhas(d, 260, 3400, 0.8)))),
+    "rolar_quadra": lambda: rolar(lambda d: juntar((0, firme(d, 260, 1.0, 0.5)), (0, firme(d, 1050, 0.12, 0.3)))),
+    "rolar_rampa": lambda: rolar(lambda d: juntar((0, firme(d, 135, 1.2, 0.3)), (0, firme(d, 330, 0.6, 0.4))), 2, lambda: tom(0.14, 98, "seno", 0.9, 0.002, 5)),
+    "rolar_metal": lambda: rolar(lambda d: juntar((0, firme(d, 2850, 0.7, 0.18)), (0, firme(d, 1720, 0.6, 0.12)), (0, firme(d, 4300, 0.35, 0.2)))),
+    "violao": violao,
+    "sirene": lambda: tom(1.5, lambda p: 620 + 300 * math.sin(math.pi * ((p * 2) % 1)), "tri", 0.8, 0.05, 1.2),
+    "latido": lambda: juntar(*[(t, juntar((0, tom(0.15, lambda p: 330 + 330 * math.sin(math.pi * min(1, p * 1.5)), "serra", 0.9, 0.006, 3.5)), (0, ruido(0.12, 1300, 0.6, 0.004, 5)))) for t in (0, 0.21)]),
     "toque": lambda: tom(0.045, desce(900, 620), "tri", 0.8, 0.001, 4),
 }
 

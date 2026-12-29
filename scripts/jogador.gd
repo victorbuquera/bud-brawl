@@ -9,19 +9,41 @@ const DURACAO_ESQUIVA := 0.18
 const RAPIDEZ_ESQUIVA := 21.0
 const RECARGA_ESQUIVA := 3.0
 const PASSO_TENIS := 0.03
+## Em cima do skate o corpo vai de lado, como todo skatista.
+const DE_LADO := 1.1
 
 var direcao := Vector2.ZERO
 var limite := 35.0
+## No passeio o mapa vai mais longe para o sul.
+var limite_sul := 35.0
 var chinelo := 0
 var pressa := 1.0
 ## A sede pesa nas pernas, mas não nas armas.
 var folego := 1.0
 ## Níveis comprados na loja.
 var tenis := 0
+## O que os peixes do aquário somam na velocidade.
+var nado := 0.0
 var recarga_total := RECARGA_ESQUIVA
 ## Segundos que faltam da esquiva em curso e para poder dar outra.
 var esquivando := 0.0
+## Esta esquiva passa por cima do que está no caminho.
+var pulando := false
+var _altura := 0.0
+var _deitado := 0.0
+var _cruza := 0.0
+var _duracao := DURACAO_ESQUIVA
+var _rapidez := RAPIDEZ_ESQUIVA
 var recarga := 0.0
+var skate := Skate.new()
+## Velocidade em cima do skate, que não some de uma hora para outra.
+var embalo := Vector2.ZERO
+## Na cidade, a física das rampas; `na_pista` diz se é ela que manda agora.
+var pista: Pista
+var na_pista := false
+## Na cidade o chão é pintado: o Bud pisa em cima da tinta.
+var chao := 0.0
+var _sombra := MeshInstance3D.new()
 var _rumo_esquiva := Vector2.ZERO
 var _material := Malha.material()
 var _corpo := Boneco.new()
@@ -32,37 +54,64 @@ var _pisca := 0.0
 
 func _ready() -> void:
 	_material.set_shader_parameter("cor_pisca", Color("ff4d4d"))
-	var sombra := MeshInstance3D.new()
 	var s := Malha.new()
 	s.disco(0.5, 0.03, 10, Color(0.2, 0.15, 0.32))
-	sombra.mesh = s.pronta()
-	sombra.material_override = Malha.material()
-	add_child(sombra)
+	_sombra.mesh = s.pronta()
+	_sombra.material_override = Malha.material()
+	add_child(_sombra)
 	add_child(_corpo)
+	add_child(skate)
 	_corpo.montar(_material)
 
 
 func avancar(dt: float) -> void:
-	var velocidade := VELOCIDADE * (1.0 + PASSO_CHINELO * chinelo + PASSO_TENIS * tenis) * pressa * folego
-	position.x = clampf(position.x + direcao.x * velocidade * dt, -limite, limite)
-	position.z = clampf(position.z + direcao.y * velocidade * dt, -limite, limite)
+	var velocidade := VELOCIDADE * (1.0 + PASSO_CHINELO * chinelo + PASSO_TENIS * tenis + nado) * pressa * folego
+	# No ar não se anda: o pulo já sabe onde vai cair.
+	var passo := Vector2.ZERO if pulando else direcao * velocidade * dt
+	na_pista = pista != null and pista.cuida()
+	var vinha := rotation.y
+	if na_pista:
+		passo = Vector2.ZERO
+		pista.avancar(dt, direcao)
+	elif skate.visible and not pulando:
+		embalo = embalo.move_toward(direcao * skate.rapidez(), (skate.arranque() if direcao != Vector2.ZERO else Skate.ROLAR) * dt)
+		passo = embalo * dt
+	if pista != null and not na_pista:
+		pista.parar()
+	position.x = clampf(position.x + passo.x, -limite, limite)
+	position.z = clampf(position.z + passo.y, -limite, limite_sul)
 	recarga = maxf(0.0, recarga - dt * pressa)
 	if esquivando > 0.0:
 		var agora := minf(dt, esquivando)
 		esquivando -= agora
-		position.x = clampf(position.x + _rumo_esquiva.x * RAPIDEZ_ESQUIVA * agora, -limite, limite)
-		position.z = clampf(position.z + _rumo_esquiva.y * RAPIDEZ_ESQUIVA * agora, -limite, limite)
-	var estica := esquivando / DURACAO_ESQUIVA
+		position.x = clampf(position.x + _rumo_esquiva.x * _rapidez * agora, -limite, limite)
+		position.z = clampf(position.z + _rumo_esquiva.y * _rapidez * agora, -limite, limite_sul)
+	var estica := esquivando / _duracao
+	pulando = pulando and esquivando > 0.0
+	if skate.visible:
+		_aprumar()
+	_corpo.position = Vector3.ZERO
+	_corpo.position.y = _altura * sqrt(maxf(sin(estica * PI), 0.0)) if pulando else 0.0
+	skate.position.y = _corpo.position.y
+	_corpo.position.y += Skate.ALTO if skate.visible else chao
+	_corpo.rotation.y = DE_LADO if skate.visible else 0.0
+	_sombra.position.y = chao * 0.2
+	if skate.visible:
+		_posar_no_skate(dt)
 	scale = Vector3(1.0 - 0.2 * estica, 1.0 - 0.2 * estica, 1.0 + 0.4 * estica)
 	_mirando = maxf(0.0, _mirando - dt)
-	var frente := _mira if _mirando > 0.0 else direcao
+	var frente := _mira if _mirando > 0.0 else Vector2.ZERO if na_pista and pista.voltando else embalo if skate.visible and embalo.length() > 0.4 else direcao
 	if frente.length_squared() > 0.001:
 		rotation.y = lerp_angle(rotation.y, atan2(frente.x, frente.y), 1.0 - exp(-(30.0 if _mirando > 0.0 else 14.0) * dt))
-	var ritmo := direcao.length() * velocidade
+	var ritmo := direcao.length() * velocidade if not skate.visible else 0.0
 	# Mirando para trás, as pernas correm de ré em vez de deslizar.
 	if direcao.dot(Vector2(sin(rotation.y), cos(rotation.y))) < -0.1:
 		ritmo = -ritmo
 	_corpo.avancar(dt, ritmo, _mirando > 0.0)
+	# Deita na curva, tanto mais quanto mais rápido vai.
+	var curva := wrapf(rotation.y - vinha, -PI, PI) / maxf(dt, 0.001)
+	var solto := skate.visible and not (na_pista and (pista.no_ar or pista.no_trilho))
+	_deitado = lerpf(_deitado, clampf(curva * embalo.length() * 0.012, -0.38, 0.38) if solto else 0.0, 1.0 - exp(-9.0 * dt))
 	_pisca = maxf(0.0, _pisca - dt * 3.0)
 	_material.set_shader_parameter("pisca", _pisca * 0.7)
 
@@ -71,12 +120,87 @@ func avancar(dt: float) -> void:
 func esquivar() -> bool:
 	if recarga > 0.0:
 		return false
-	recarga = recarga_total
-	esquivando = DURACAO_ESQUIVA
+	recarga = recarga_total * (skate.recarga() if skate.visible else 1.0)
+	_duracao = DURACAO_ESQUIVA
+	_rapidez = RAPIDEZ_ESQUIVA
+	esquivando = _duracao
 	_rumo_esquiva = direcao.normalized() if direcao.length_squared() > 0.01 else Vector2(sin(rotation.y), cos(rotation.y))
+	if skate.visible:
+		embalo = _rumo_esquiva * maxf(embalo.length(), skate.rapidez() * 0.8)
 	_mirando = 0.0
 	rotation.y = atan2(_rumo_esquiva.x, _rumo_esquiva.y)
 	return true
+
+
+## Põe corpo, prancha e sombra na altura e na inclinação do chão, e diz ao
+## boneco o que ele está fazendo em cima da prancha.
+func _posar_no_skate(dt: float) -> void:
+	var tomba := Basis.IDENTITY
+	var alto := _corpo.position.y - Skate.ALTO
+	var gira := Basis.IDENTITY
+	var p := pista if na_pista else null
+	if p != null:
+		tomba = Basis(Quaternion(Vector3.UP, p.normal.rotated(Vector3.UP, -rotation.y)))
+		alto = p.y
+		_sombra.position.y = Pista.chao_em(plano())
+		if p.no_ar and not p.voltando and p.virada < 1.0:
+			var parte := smoothstep(0.1, 0.9, p.virada)
+			match p.manobra:
+				Pista.Manobra.OLLIE:
+					gira = Basis(Vector3.RIGHT, -0.75 * sin(p.virada * PI) * (1.0 - p.virada))
+				Pista.Manobra.FLIP:
+					gira = Basis(Vector3.BACK, TAU * parte)
+				Pista.Manobra.SHOVE:
+					gira = Basis(Vector3.UP, TAU * parte)
+	_cruza = lerpf(_cruza, PI * 0.5 if p != null and p.no_trilho and p.atravessado else 0.0, 1.0 - exp(-16.0 * dt))
+	tomba = tomba * Basis(Vector3.BACK, -_deitado) * Basis(Vector3.UP, _cruza)
+	# A prancha roda em torno do próprio meio, não das rodas.
+	var eixo := Vector3(0, 0.2, 0)
+	skate.transform = Transform3D(tomba * gira, Vector3(0, alto, 0) + tomba * (eixo - gira * eixo))
+	_corpo.transform = Transform3D(tomba * Basis(Vector3.UP, DE_LADO), Vector3(0, alto, 0) + tomba.y * Skate.ALTO)
+	var no_ar := pulando or (p != null and p.no_ar)
+	_corpo.pose.no_ar = no_ar
+	_corpo.pose.agarra = p != null and p.no_ar and (p.voltando or p._no_ar_ha > 0.22) and p.virada >= 1.0
+	_corpo.pose.trilho = p != null and p.no_trilho
+	_corpo.pose.rapidez = clampf(embalo.length() / 9.0, 0.0, 1.0)
+	_corpo.pose.rema = direcao != Vector2.ZERO and not no_ar and (p == null or (not p.no_trilho and p.normal.y > 0.99)) and embalo.dot(direcao) > 0.5
+	_corpo.pose.ladeira = p.normal.y < 0.97 if p != null else false
+	_corpo.pose.solta = p.virada if p != null and p.manobra != Pista.Manobra.OLLIE else 1.0
+	_corpo.pose.baque = p.baque if p != null else 0.0
+
+
+func _aprumar() -> void:
+	skate.transform = Transform3D.IDENTITY
+	_corpo.transform = Transform3D.IDENTITY
+
+
+func montar_no_skate(subir: bool) -> void:
+	_aprumar()
+	if pista != null:
+		pista.parar()
+	na_pista = false
+	_deitado = 0.0
+	_cruza = 0.0
+	_corpo.no_skate = subir
+	skate.visible = subir
+	embalo = Vector2.ZERO
+	_corpo.position.y = Skate.ALTO if subir else 0.0
+	_corpo.rotation.y = DE_LADO if subir else 0.0
+
+
+## Bateu ou raspou: o embalo fica só com o que andou de verdade.
+func raspar(andou: Vector2) -> void:
+	if skate.visible and andou.length() < embalo.length() * 0.95:
+		embalo = andou
+
+
+## A esquiva que acabou de começar vira um pulo deste tamanho.
+func pular(distancia: float, altura: float) -> void:
+	pulando = true
+	_altura = altura
+	_duracao = maxf(distancia / RAPIDEZ_ESQUIVA, 0.08 + 0.09 * altura)
+	_rapidez = distancia / _duracao
+	esquivando = _duracao
 
 
 func plano() -> Vector2:
@@ -86,6 +210,19 @@ func plano() -> Vector2:
 func mirar(para: Vector2) -> void:
 	_mira = para
 	_mirando = 0.35
+
+
+## Verdadeiro uma vez a cada pé que encosta no chão, no quadro em que encosta.
+func pisou() -> bool:
+	return _corpo.pisou
+
+
+func guardar(sim: bool, ja := false) -> void:
+	_corpo.guardar(sim, ja)
+
+
+func guardou() -> bool:
+	return _corpo.guardado
 
 
 func atirou(intervalo: float) -> void:
@@ -108,6 +245,8 @@ func avancar_queda(dt: float) -> void:
 
 
 func levantar() -> void:
+	pulando = false
+	_corpo.position.y = 0.0
 	esquivando = 0.0
 	recarga = 0.0
 	scale = Vector3.ONE

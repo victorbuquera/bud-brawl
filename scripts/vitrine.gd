@@ -6,7 +6,6 @@ extends TextureRect
 const PECAS := "res://modelos/loja/%s"
 const ESTUFA := 18.0
 const TERRA := Color("5a3a28")
-const CORES: Array[Color] = [Color("7cc95a"), Color("8f66dc"), Color("c8f04a"), Color("ffd84a"), Color("ff8fc0"), Color("4fd0c0")]
 const MOLHADA := Color("3a241a")
 const PLACAS := 5
 const ALTURA_DA_LUZ := 3.62
@@ -214,7 +213,7 @@ func _montar_estufa() -> void:
 		for z: float in [-1.9, 1.5]:
 			m.transformacao = Transform3D(Basis.from_scale(Vector3.ONE * 1.35), Vector3(ESTUFA + lado * 5.6, 0, z))
 			if lado > 0.0 or z < 0.0:
-				Planta.pe(m)
+				Planta.pe(m, 1 if lado > 0.0 else 2 if z < 0.0 else 4)
 		for y: float in [4.7, 7.2]:
 			_pendurada(m, Vector3(ESTUFA + lado * (4.9 if y < 5.0 else 2.2), y, -2.3))
 	m.transformacao = Transform3D.IDENTITY
@@ -367,17 +366,8 @@ static func _vaso(flor: int, crescida: float, regado: bool) -> ArrayMesh:
 	m.disco(0.48, 0.63, 10, MOLHADA if regado else TERRA)
 	if flor < 0:
 		return m.pronta()
-	var porte: Vector3 = [Vector3(1.0, 1.0, 1.0), Vector3(1.15, 0.85, 1.15), Vector3(0.85, 1.25, 0.85), Vector3(1.05, 1.1, 1.05), Vector3(1.15, 0.95, 1.15), Vector3(0.95, 1.15, 0.95)][flor]
-	m.transformacao = Transform3D(Basis.from_scale(porte * lerpf(0.35, 1.08, crescida)), Vector3(0, 0.62, 0))
-	m.vara(Vector3.ZERO, Vector3(0, 0.95, 0), 0.07, 0.04, 5, Planta.ESCURO)
-	Planta.saia(m, 0.2, 0.62, 5, 0.0)
-	if crescida > 0.3:
-		Planta.saia(m, 0.5, 0.5, 5, -0.2, 0.6)
-	if crescida > 0.6:
-		var antes := m.transformacao
-		m.transformacao = antes * Transform3D(Basis.IDENTITY, Vector3(0, 0.75, 0))
-		Planta.flor(m, 0.17 + 0.1 * crescida, 0.4, CORES[flor])
-		m.transformacao = antes
+	m.transformacao = Transform3D(Basis.from_scale(Vector3.ONE * lerpf(0.35, 1.08, crescida)), Vector3(0, 0.62, 0))
+	Planta.especie(m, flor, crescida)
 	m.transformacao = Transform3D.IDENTITY
 	if regado:
 		for i in 5:
@@ -398,7 +388,7 @@ func _figura(malha: Mesh, material: Material) -> MeshInstance3D:
 static func _por(st: SurfaceTool, peca: String, onde: Vector3, giro: float, escala: float) -> void:
 	var partes := []
 	var cena: Node = load(PECAS % peca).instantiate()
-	Mapa.coletar(cena, Transform3D.IDENTITY, partes)
+	Pecas.coletar(cena, Transform3D.IDENTITY, partes)
 	cena.free()
 	var base := Transform3D(Basis(Vector3.UP, giro).scaled(Vector3.ONE * escala), onde)
 	for parte: Array in partes:

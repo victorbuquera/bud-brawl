@@ -16,6 +16,7 @@ const RAIO_BOMBA := 3.3
 const DANO := 4.0
 const RAIO_FUMACA := 15.0
 const TRAVA := 5.0
+const ENTRE_NUVENS := 0.055
 const TAMANHO := 1.7
 
 var jogo: Principal
@@ -27,6 +28,9 @@ var _andou := 0.0
 var _bomba := 0.0
 var _nevoa := 0.0
 var _aviao := MeshInstance3D.new()
+var _onde_nevoa := Vector2.ZERO
+var _reposicao := 0.0
+var nuvens := Nevoa.new()
 
 
 func _ready() -> void:
@@ -36,6 +40,7 @@ func _ready() -> void:
 	_aviao.material_override = Malha.material()
 	_aviao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_aviao)
+	add_child(nuvens)
 	limpar()
 
 
@@ -44,9 +49,11 @@ func limpar() -> void:
 	_aviao.visible = false
 	_espera = PRIMEIRO
 	_nevoa = 0.0
+	nuvens.limpar()
 
 
 func avancar(dt: float) -> void:
+	nuvens.avancar(dt)
 	_espera -= dt
 	if _espera <= 0.0:
 		_espera = INTERVALO
@@ -58,9 +65,10 @@ func avancar(dt: float) -> void:
 		_voar(dt)
 	if _nevoa > 0.0:
 		_nevoa -= dt
-		for i in 3:
-			var onde := _centro + Vector2.from_angle(randf() * TAU) * sqrt(randf()) * RAIO_FUMACA * 0.7
-			jogo.fagulhas.soltar(Vector3(onde.x, randf_range(0.3, 1.2), onde.y), Vector3(randf_range(-0.5, 0.5), 0.5, randf_range(-0.5, 0.5)), Fagulhas.FUMACA.pick_random(), 0.42, 1.2, -0.2)
+		_reposicao -= dt
+		if _reposicao <= 0.0:
+			_reposicao += ENTRE_NUVENS
+			nuvens.repor(_onde_nevoa, RAIO_FUMACA * 0.7)
 
 
 func chamar_aviao() -> void:
@@ -108,8 +116,10 @@ func _bombardear(agora: Vector2) -> void:
 
 
 func soltar_fumaca() -> void:
-	_centro = jogo.jogador.plano() if not voando else _centro
-	_nevoa = TRAVA - 1.0
+	_onde_nevoa = jogo.jogador.plano()
+	_nevoa = TRAVA - 1.2
+	_reposicao = 0.5
+	nuvens.estourar(_onde_nevoa)
 	jogo.horda.enredar(jogo.jogador.plano(), RAIO_FUMACA, 0.0, TRAVA)
 	jogo.efeitos.onda(jogo.jogador.plano(), RAIO_FUMACA, Color(0.85, 0.95, 0.85, 0.8))
 	jogo.sons.tocar("baforada", 0.7)

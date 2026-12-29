@@ -1,0 +1,219 @@
+# Regras do Bud Brawl em detalhe
+
+Tudo aqui foi tirado do código em `4e3440e`. Se um número mudar no código, vale o código. Distâncias estão em unidades do jogo; Bud começa com 100 de vida.
+
+## Cartas ao subir de nível
+
+- O jogo para e mostra até 3 cartas, sorteadas com a mesma chance entre tudo o que está disponível. Experiência para subir: 6 + 5 x o nível atual.
+- **Evoluir uma arma** que Bud já tem. A carta mostra os números que mudam e, na última, o bônus máximo.
+- **Arma nova**, entre 14: Isqueiro, Cachimbo, Vaso, Ventilador, Bastão, Dichavador, Gambiarra, Regador, Tesoura, Vaporizador, Trepadeira, Sementes, Bandeja e Pólen. A carta avisa o combo que ela completa.
+- **Chinelo**: +8% de velocidade ao andar.
+- **Casca grossa**: +15 de vida máxima e cura tudo.
+- **Café coado**: todas as armas 6% mais rápidas.
+- **Adubo especial**: +8% de dano.
+- **Molas no pé**: a esquiva recarrega 10% mais rápido.
+- O Chinelo e cada bônus podem sair até 5 vezes.
+- **O que não existe:** limite de armas carregadas, trocar as cartas sorteadas, recusar as três ou descartar uma arma. A carta também não diz qual clima ajuda a arma.
+
+## Aquário: bônus que valem na partida
+
+Cada espécie de peixe colocada no aquário da loja vale para sempre, uma vez só. Somam com as melhorias da loja.
+
+| Peixe | Bônus |
+|---|---|
+| Lambari | +2 de vida |
+| Tilápia | +3% de ouro por entrega |
+| Traíra | +1% de dano |
+| Carpa | Estufa 2% mais rápida |
+| Bagre | +3 de vida |
+| Piau | +2% de ouro por entrega |
+| Tucunaré | Anda 1% mais rápido |
+| Dourado (raro) | +10% de ouro por entrega |
+| Carpa Kush (raro) | Estufa 10% mais rápida |
+| Bagre Chapado (raro) | Dash recarrega 6% antes |
+| Carpa Colorida (raro) | Anda 3% mais rápido |
+| Pirarucu Ancião (lendário) | +6% de dano |
+| Tilápia Gigante (lendário) | +20 de vida |
+
+## Clima: quais armas ele ajuda
+
+O primeiro clima vem aos 50 s. Depois que um acaba, o próximo demora 35 s. Os quatro saem em ordem sorteada, sem repetir até todos terem passado. As armas em alta ficam destacadas na tela.
+
+**O bônus acelera o relógio da arma, não aumenta o dano.** Com +40%, ela ataca mais vezes, mas o que ela põe no chão (vaso, nuvem, muda) também acaba mais cedo: o dano total sobe, a área coberta não. A sativa e o Café coado funcionam do mesmo jeito e multiplicam com o clima.
+
+| Clima | Dura | Armas que ficam mais rápidas | O que mais acontece |
+|---|---|---|---|
+| Chuva | 22 s | Regador +50%, Trepadeira +40%, Sementes +30%, Vaso +30%, Gambiarra +15% | Plantas ficam regadas mesmo sem Regador. A Gambiarra dá o dobro em todos. Ninguém continua queimando. Mata a sede da Boca Seca. |
+| Ventania | 14 s | Ventilador +60%, Pólen +40%, Folha +35%, Cachimbo +35%, Tesoura +30%, Folha em chamas +25% | Uma rajada a cada 1,7 s empurra a horda inteira por perto, sempre para o mesmo lado. |
+| Chuva de moedas | 10 s | Estilingue, Bastão, Dichavador e Bandeja +40%, Trituradora +25% | Cai uma moeda perto de Bud a cada 0,3 s. |
+| Solzão | 18 s | Isqueiro +50%, Vaporizador +40%, Quantum Board +40%, Folha em chamas +25% | Só a luz da tela muda. |
+
+**O que o clima não faz:** não fere Bud, não deixa arma nenhuma mais lenta e não dá bônus às armas fora da linha dele. A única perda é o fogo na chuva: Isqueiro, Folha em chamas e combos de fogo ainda dão o golpe, mas sem a queimadura depois.
+
+## As armas, uma por uma
+
+São 17: o Estilingue inicial, a Folha no chão, as 14 das cartas e a Quantum Board da loja. Todas têm 5 níveis. "Ritmo +20%" quer dizer que a espera entre os ataques ficou menor. O número antes do parêntese é o nível a que a carta leva.
+
+**Estilingue**
+- Faz: Arma inicial. Atira sozinho no inimigo mais próximo, até 11 de distância (ou na mira, com o tiro automático desligado).
+- Não faz: Sem alvo ao alcance, não atira.
+- Do nível 1 ao 5: dano 1 → 2; um tiro a cada 0,28 → 0,17 s.
+- Cada carta: 2) Ritmo +33%; 3) Sementes 1 → 2; 4) Dano +100%; 5) Sementes 2 → 3, Ritmo +24%.
+- Bônus máximo: a cada 5 disparos, 10 sementes em roda.
+
+**Folha**
+- Faz: Fica no chão no começo da partida. Gira em volta de Bud e corta quem encosta. O mesmo inimigo só leva um corte dela a cada 0,25 s.
+- Não faz: Não persegue ninguém: só corta onde passa. Não aparece nas cartas enquanto não for pega no chão.
+- Do nível 1 ao 5: dano 1 → 2; distância de Bud 1,7 → 2,9.
+- Cada carta: 2) Tamanho +35%, Órbita +12%; 3) Folhas 1 → 2, Pontas 3 → 5, Tamanho +17%, Órbita +16%; 4) Tamanho +19%, Órbita +14%, Dano +100%; 5) Folhas 2 → 3, Pontas 5 → 7, Tamanho +19%, Órbita +16%.
+- Bônus máximo: cada folha solta uma lâmina a cada 0,35 s.
+
+**Isqueiro**
+- Faz: Chama em cone, para onde Bud olha, por 0,55 s. Quem é atingido continua queimando por 2,5 s (0,7 de dano por segundo).
+- Não faz: Não mira sozinho nem acerta atrás. Na chuva, o golpe da chama vale, mas ninguém continua queimando.
+- Do nível 1 ao 5: dano por golpe 0,6 → 1,5; alcance 2,5 → 5; espera 1,5 → 1 s.
+- Cada carta: 2) Alcance +20%, Largura +15%, Ritmo +7%; 3) Alcance +20%, Largura +13%, Ritmo +12%, Dano +33%; 4) Alcance +17%, Largura +12%, Ritmo +9%, Dano +38%; 5) Alcance +19%, Largura +14%, Ritmo +15%, Dano +36%.
+- Bônus máximo: cada chama termina numa explosão de raio 2,2 com o dobro do dano.
+
+**Cachimbo**
+- Faz: Sopra nuvens em direção à horda. Elas ficam 3,8 s, ferem a cada 0,45 s e deixam lento quem está dentro (40% da velocidade; o chefe, 75%).
+- Não faz: Não empurra e não segura ninguém parado.
+- Do nível 1 ao 5: dano 0,5 → 1,6; raio 1,6 → 2,8; espera 2,8 → 2,1 s.
+- Cada carta: 2) Ritmo +12%, Tamanho +25%, Dano +40%; 3) Nuvens 1 → 2, Dano +14%; 4) Ritmo +9%, Tamanho +20%, Dano +63%; 5) Nuvens 2 → 3, Ritmo +10%, Tamanho +17%, Dano +23%.
+- Bônus máximo: as nuvens duram 60% mais.
+
+**Vaso**
+- Faz: Planta fixa que atira no mais próximo, até 8 de distância, por 10 s. Bud planta onde está.
+- Não faz: Não anda e não bloqueia o caminho.
+- Do nível 1 ao 5: dano 1 → 2; um tiro a cada 0,55 → 0,28 s.
+- Cada carta: 2) Ritmo +45%; 3) Vasos 1 → 2; 4) Dano +100%; 5) Vasos 2 → 3, Ritmo +36%.
+- Bônus máximo: ao murchar, 12 sementes em roda com o dobro do dano.
+
+**Ventilador**
+- Faz: Rajada que empurra a horda para longe, na direção do mais próximo.
+- Não faz: **Não causa dano nenhum até o nível 4.** Só ganha tempo e ajuda outras armas.
+- Do nível 1 ao 5: empurrão 18 → 34; alcance 4 → 7; espera 2,6 → 1,7 s.
+- Cada carta: 2) Alcance +20%, Empurrão +22%, Largura +20%; 3) Alcance +15%, Empurrão +18%, Largura +33%, Ritmo +18%; 4) Alcance +13%, Empurrão +15%, Largura +31%, Ritmo +16%; 5) Alcance +13%, Empurrão +13%, Acerta em toda a volta, Ritmo +12%.
+- Bônus máximo: sopra em toda a volta e cada rajada dá 3 de dano.
+
+**Bastão baseado**
+- Faz: Golpe corpo a corpo em arco para onde Bud olha, com empurrão.
+- Não faz: Não acerta atrás antes do nível 5. Não queima sozinho: precisa do Isqueiro.
+- Do nível 1 ao 5: dano 2 → 4; alcance 2,2 → 3,8; espera 1,3 → 1 s.
+- Cada carta: 2) Alcance +18%, Largura +27%, Ritmo +8%, Empurrão +11%; 3) Alcance +12%, Largura +21%, Batidas 1 → 2; 4) Alcance +14%, Largura +22%, Ritmo +9%, Dano +75%, Empurrão +30%; 5) Alcance +15%, Acerta em toda a volta, Ritmo +10%, Dano +14%, Empurrão +15%.
+- Bônus máximo: volta inteira, mais uma onda até 1,5x o alcance com metade do dano.
+
+**Dichavador**
+- Faz: Moedor que corre sozinho atrás dos inimigos, morde a cada 0,16 s e volta para recarregar.
+- Não faz: Não se afasta mais de 7,5 de Bud. Durante a recarga não causa dano.
+- Do nível 1 ao 5: dano por mordida 0,7 → 1,8; solto por 4 → 7 s; recarga 3 → 1,6 s.
+- Cada carta: 2) Tamanho +25%, Velocidade +25%, Dano +14%, Duração +25%, Ritmo +15%; 3) Moedores 1 → 2; 4) Tamanho +15%, Velocidade +13%, Dano +100%, Duração +20%, Ritmo +18%; 5) Moedores 2 → 3, Tamanho +22%, Velocidade +12%, Dano +13%, Duração +17%, Ritmo +38%.
+- Bônus máximo: ao triturar, 35% de chance de cuspir 3 lâminas.
+
+**Gambiarra**
+- Faz: Raio que começa no mais próximo e pula para outros a até 3,4 de distância. Dá o dobro em quem está molhado e em todos durante a chuva.
+- Não faz: Não molha ninguém e não atinge o mesmo alvo duas vezes no mesmo raio.
+- Do nível 1 ao 5: dano 1,2 → 3; alcance 5,5 → 7,5; espera 1,9 → 1,2 s.
+- Cada carta: 2) Alvos 3 → 4, Ritmo +12%, Dano +25%, Alcance +9%; 3) Alvos 4 → 6, Ritmo +6%, Dano +7%, Alcance +8%; 4) Ritmo +7%, Dano +63%, Alcance +8%; 5) Alvos 6 → 9, Ritmo +25%, Dano +15%, Alcance +7%.
+- Bônus máximo: o último alvo explode num raio de 2.
+
+**Regador de adubo**
+- Faz: Jato de 0,7 s na direção do mais próximo: fere, empurra, apaga o fogo e molha por 4 s. Deixa uma poça que fere por 4,5 s. Só de estar equipado, melhora as plantas (ver combos).
+- Não faz: Fere pouco sozinho, e apaga o fogo das suas próprias armas.
+- Do nível 1 ao 5: dano por golpe 0,4 → 1,3; alcance 3,4 → 6; espera 2,3 → 1,4 s.
+- Cada carta: 2) Alcance +18%, Largura +19%, Ritmo +10%, Dano +25%; 3) Alcance +15%, Largura +24%, Ritmo +11%, Dano +40%; 4) Alcance +13%, Largura +21%, Ritmo +12%, Dano +43%; 5) Alcance +15%, Largura +27%, Ritmo +21%, Dano +30%.
+- Bônus máximo: banho em toda a volta, até 75% do alcance, com o triplo do dano.
+
+**Tesoura de poda**
+- Faz: Corte forte em cone na direção do mais próximo: ela mira sozinha.
+- Não faz: Não acerta em toda a volta em nenhum nível.
+- Do nível 1 ao 5: dano 2,5 → 5,5; alcance 2,6 → 4,4; espera 1,2 → 0,85 s.
+- Cada carta: 2) Alcance +15%, Largura +10%, Ritmo +14%, Dano +20%; 3) Alcance +10%, Largura +9%, Dano +7%, Cortes 1 → 2; 4) Alcance +15%, Largura +11%, Ritmo +11%, Dano +41%; 5) Alcance +16%, Largura +13%, Ritmo +12%, Dano +22%, Cortes 2 → 3.
+- Bônus máximo: cada corte lança 3 lâminas com 60% do dano.
+
+**Vaporizador**
+- Faz: Vários jatos curtos seguidos, mirando sozinho no mais próximo.
+- Não faz: Não deixa lento e não queima sem o Isqueiro. O vapor some na hora, ao contrário da nuvem do Cachimbo.
+- Do nível 1 ao 5: dano por jato 0,7 → 1,6; alcance 2,8 → 4,6; espera 1,7 → 1,2 s.
+- Cada carta: 2) Alcance +14%, Largura +8%, Ritmo +6%, Dano +14%, Jatos 2 → 3; 3) Alcance +13%, Largura +15%, Ritmo +7%, Dano +25%; 4) Alcance +11%, Largura +13%, Ritmo +7%, Dano +30%, Jatos 3 → 4; 5) Alcance +15%, Largura +18%, Ritmo +17%, Dano +23%, Jatos 4 → 5.
+- Bônus máximo: o último jato sopra em toda a volta.
+
+**Trepadeira**
+- Faz: Galhos brotam embaixo de um inimigo sorteado a até 7,5 de Bud, prendem e ferem a cada 0,4 s, por 2,8 s.
+- Não faz: Não escolhe o mais próximo: o alvo é sorteado.
+- Do nível 1 ao 5: dano 0,6 → 1,8; raio 1,5 → 2,4; espera 3,6 → 2,5 s.
+- Cada carta: 2) Ritmo +13%, Tamanho +20%, Dano +33%; 3) Galhos 1 → 2, Dano +13%; 4) Ritmo +14%, Tamanho +17%, Dano +56%; 5) Galhos 2 → 3, Ritmo +12%, Tamanho +14%, Dano +29%.
+- Bônus máximo: ao murchar, 8 espinhos em roda. Galho cortado pela Tesoura não solta os espinhos, solta as folhas do combo.
+
+**Pacote de sementes**
+- Faz: Joga sementes em volta. Cada uma leva 1 s para crescer e atira até 5,5 de distância; dura 7 s.
+- Não faz: A muda não anda e não atira enquanto cresce. No máximo 12 ao mesmo tempo.
+- Do nível 1 ao 5: dano 0,8 → 1,9; joga a cada 5 → 3,6 s; muda atira a cada 0,8 → 0,45 s.
+- Cada carta: 2) Mudas 2 → 3, Tiro das mudas +7%, Dano +13%; 3) Ritmo +19%, Tiro das mudas +25%, Dano +22%; 4) Mudas 3 → 4, Ritmo +5%, Tiro das mudas +9%, Dano +45%; 5) Mudas 4 → 6, Ritmo +11%, Tiro das mudas +22%, Dano +19%.
+- Bônus máximo: ao murchar, explode num raio de 1,8 com o dobro do dano.
+
+**Bandeja**
+- Faz: Escudo automático: quando alguém chega a 1,35 de Bud, bate, empurra e impede qualquer mordida por 0,8 s.
+- Não faz: Não ataca de longe. Recarregando, não protege.
+- Do nível 1 ao 5: dano 1,5 → 4,2; alcance 2,1 → 3,2; espera 3,4 → 1,7 s.
+- Cada carta: 2) Ritmo +13%, Dano +33%, Alcance +10%, Largura +20%, Empurrão +14%; 3) Ritmo +15%, Dano +30%, Alcance +13%, Largura +25%, Empurrão +13%; 4) Ritmo +18%, Dano +31%, Alcance +8%, Largura +27%, Empurrão +17%; 5) Ritmo +29%, Dano +24%, Alcance +14%, Acerta em toda a volta, Empurrão +14%.
+- Bônus máximo: volta inteira e 8 cristais com metade do dano.
+
+**Pólen**
+- Faz: Nuvem de 3,6 s que deixa tonto: o inimigo roda sem rumo, a 60% da velocidade, e não morde.
+- Não faz: Fere pouco: serve para defender.
+- Do nível 1 ao 5: dano 0,35 → 1; tontura 1,2 → 2,5 s; raio 1,5 → 2,5; espera 3,4 → 2,4 s.
+- Cada carta: 2) Ritmo +13%, Tamanho +20%, Dano +29%, Tontura +25%; 3) Nuvens 1 → 2, Tamanho +6%, Dano +22%, Tontura +13%; 4) Ritmo +15%, Tamanho +16%, Dano +45%, Tontura +18%; 5) Nuvens 2 → 3, Ritmo +8%, Tamanho +14%, Dano +25%, Tontura +25%.
+- Bônus máximo: ao sumir, 7 sementes em roda com o dobro do dano.
+
+**Quantum Board**
+- Faz: Comprada na loja; depois disso vai junto em toda partida, no nível 1, e sobe pelas cartas. A luz voa até o inimigo, persegue devagar e fere a cada 0,25 s. Cada nível da loja depois do primeiro dá +15% de dano.
+- Não faz: Não aparece como arma nova nas cartas e não cura sozinha: precisa do Regador.
+- Do nível 1 ao 5: dano 0,45 → 1,2; raio 1,6 → 3; acesa por 1,5 → 2,6 s; espera 2,4 → 1,5 s.
+- Cada carta: 2) Tamanho +19%, Ritmo +9%, Dano +22%, Duração +13%; 3) Tamanho +16%, Ritmo +10%, Dano +36%, Duração +12%; 4) Tamanho +14%, Ritmo +11%, Dano +27%, Duração +16%; 5) Tamanho +20%, Ritmo +20%, Dano +26%, Duração +18%.
+- Bônus máximo: ao apagar, explode em fogo (4 de dano, mais o bônus da loja).
+
+## Combos: ter as duas armas já basta
+
+| Combo | Armas | Efeito |
+|---|---|---|
+| Nuvem explosiva | Cachimbo + Isqueiro | A chama explode a nuvem: 6x o dano dela, com fogo. |
+| Fumacê | Cachimbo + Ventilador | A rajada aumenta a nuvem em 30%, empurra e a divide em três. |
+| Bastão em brasa | Bastão + Isqueiro | O golpe queima e solta 3 labaredas. |
+| Choque molhado | Gambiarra + Regador | O raio dá o dobro em quem foi molhado. |
+| Nuvem carregada | Gambiarra + Cachimbo | Cada nuvem solta um raio em até 3 inimigos, com 70% do dano. |
+| Vaso regado | Vaso + Regador | O vaso atira 40% mais rápido. |
+| Adubação | Sementes + Regador | As mudas crescem em cerca de um terço do tempo e atiram duas sementes. |
+| Poda explosiva | Tesoura + Trepadeira | Cortar um galho solta 10 folhas afiadas, com 2 de dano. |
+| Lança-chamas | Vaporizador + Isqueiro | Alcance +35%, dano +80% e queima. |
+| Selva de fumaça | Trepadeira + Cachimbo | Galho na fumaça dura mais que o dobro e fere 60% mais. |
+| Vaso adubado | Vaso + Folha | Com a Folha a até 3,2 do vaso, ele atira no dobro da velocidade. Soma com o Vaso regado. |
+| Pólen fluorescente | Pólen + Quantum Board | O pólen fere 2,2x mais. |
+| Estufa portátil | Quantum Board + Regador | Bud recupera 2,5 de vida por segundo dentro da luz. |
+| Primavera | Pólen + Ventilador | A nuvem de pólen fica 35% maior. |
+| Bandeja empoeirada | Bandeja + Pólen | A bandejada deixa tonto por 2 s quem está em volta. |
+
+Na chuva, Vaso regado e Adubação valem mesmo sem o Regador, e o choque dobrado vale para todos.
+
+## Fusões: as duas armas no nível 5
+
+- **Folha + Isqueiro = Folha em chamas:** 3 folhas maiores, 3 de dano, queimam e soltam uma labareda a cada 0,22 s. Bastão em brasa e Lança-chamas continuam valendo.
+- **Folha + Dichavador = Trituradora de folhas:** 3 folhas, 4 de dano, dão a volta em Bud 2x mais rápido e giram 2,4x mais rápido.
+- As duas armas somem e viram uma, que não evolui mais. A Folha só serve para uma das fusões em cada partida.
+
+## Itens, inimigos e eventos
+
+- **Comida:** +30 de vida. **Água:** +8 de vida e tira a sede. **Ímã:** puxa tudo o que está no chão.
+- **Indica**, 12 s: só entram 40% do dano das mordidas. **Sativa**, 10 s: pés e armas 30% mais rápidos. **Baseado**, 6 s: invencível.
+- **Avião de baseados:** bombas que matam inimigo comum; o chefe só sente. **Bomba de fumaça:** trava a horda por perto durante 5 s. O primeiro especial vem aos 60 s, depois um a cada 70 s.
+- **Cozinheiro:** frita mais inimigos. **Escudeiro:** protege quem está em volta, que passa a levar só 20% do dano. **Boleto:** se vencer, leva 20% do ouro da partida (até 40); derrubado, devolve e dá mais 15. **Boca Seca:** perto dela, Bud fica com sede e anda a 68%; enquanto ela vive, Sementes, Vaso, Trepadeira, Regador e Pólen trabalham a 60%. Molhada, ela leva o dobro.
+- **Cercos:** aos 30 s e depois a cada 45 s. **Chefes:** aos 60 s e depois a cada 90 s (Dom Nachão, Batatona, Palitossauro); deixam um baú.
+- **Desafio do baú:** aos 75 s e depois a cada 80 s. Ficar na zona 12 s, mais 4 s por baú já ganho, até 28 s. Sair por até 3 s não perde. Dá 30 de ouro e o baú.
+- **Baú:** sobe uma arma sorteada em um nível. Com tudo no máximo, dá 50 de ouro.
+- **Entregas:** a primeira aos 10 s, prazo de 40 s. Mais estrelas na flor dão mais ouro (1x, 1,5x, 2x) e poder mais longo (1x, 1,35x, 1,7x).
+- **Esquiva:** 0,18 s sem levar mordida; recarrega em 3 s.
+
+## O que a cidade muda na partida
+
+- **Rodinha de violão:** ficar parado 8 s perto dela, no piquenique, dá +20 de vida máxima na próxima partida, uma vez por partida. O bônus some quando ela acaba.
+- **Passos:** na partida há três pisos com som próprio (rua, calçada e grama); não muda nada no jogo.

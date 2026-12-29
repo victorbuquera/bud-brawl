@@ -107,7 +107,7 @@ func avancar(dt: float) -> void:
 
 func premio() -> int:
 	var preco: float = 1.0 if flor < 0 else Progresso.FLORES[flor].preco * Progresso.PAGA[estrelas - 1]
-	return roundi(MOEDAS * (2 + mini(feitas, 4)) * preco * (1.0 + 0.15 * jogo.progresso.nivel("entrega")))
+	return roundi(MOEDAS * (2 + mini(feitas, 4)) * preco * (1.0 + 0.15 * jogo.progresso.nivel("entrega") + jogo.progresso.do_aquario("entrega")))
 
 
 ## Para onde a seta da tela aponta; nulo sem pedido.

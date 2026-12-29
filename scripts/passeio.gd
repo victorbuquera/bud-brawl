@@ -2,19 +2,72 @@ class_name Passeio
 extends Node3D
 ## A cidade sem horda: andar, conversar com os vizinhos e entrar na loja.
 
-enum Quem { CIDA, ZE, CAIO }
+enum Quem { CIDA, ZE, CAIO, RALADO }
 
 const PORTA := Vector3(Mapa.FACHADA * Mapa.QUADRA, 0, -34.6)
 const CHEGADA := Vector3(Mapa.FACHADA * Mapa.QUADRA, 0, -31.5)
 const PASSADA := 1.35
-const LUGARES: Array[Vector3] = [Vector3(7.4, 0, -26.6), Vector3(-10, 0, -9.2), Vector3(10, 0, 11.0)]
-const OLHOS := "2b1d1a"
+const LUGARES: Array[Vector3] = [Vector3(7.4, 0, -26.6), Vector3(-10, 0, -9.2), Vector3(10, 0, 11.0), Vector3(-30, 0, 8.6)]
+const LAGO := Vector3(10, 0, 50)
+## Até onde, do meio do lago, dá para pescar da margem.
+const MARGEM := 4.7
+const ZOOM_DA_PESCA := 0.68
+
+## Pulo do dash: o que anda no mínimo e no máximo, e entre que alturas.
+const ALCANCE := 4.6
+const PULO_MAXIMO := 12.0
+const PULO_BAIXO := 1.15
+const PULO_ALTO := 6.0
+const CASA := 0.5
+## Daqui para cima, quem fala é a turma do piquenique.
+const TURMA := 10
+const BALCAO_DO_PASTEL := Vector3(29.7, 0, 9.4)
 
 var jogo: Principal
 var vizinhos: Array[Vizinho] = []
+## Só é montado no primeiro passeio, para não atrasar a abertura do jogo.
+var bairro: Bairro
+var figurantes: Array[Figurante] = []
+var bola: Bola
+## A bola solta da quadra de basquete.
+var quicada: Bola
+var cesta: Cesta
+var _colecao := MarginContainer.new()
+var _peixario := Peixario.new()
+## A turma sentada no piquenique.
+var turma: Array[Figurante] = []
+var piquenique: Piquenique
+var viatura: Viatura
+## O lanche à venda aqui perto, ou "".
+var _lanche := ""
+var gols := 0
+var rolagem := Rolagem.new()
+## Para onde a câmera olha, a partir do Bud.
+var desvio := Vector3.ZERO
+var _nuvens := Nevoa.new()
+var _na_quadra := false
+var _pisou := 0.0
+var _onde_estava := Vector3.ZERO
+var _foto: SubViewport
+var _mini := Mapinha.new()
+var _mapa := MarginContainer.new()
+var _grande := Mapinha.new()
+var _esquiva := BotaoEsquiva.new()
 ## Com quem se está falando, ou -1.
 var falando := -1
+var pescaria: Pescaria
+var zoom := 1.0
+var _botao_skate := BotaoEsquiva.new()
+var _botao_guardar := BotaoEsquiva.new()
+var _icone_aviso := TextureRect.new()
+var _medindo := -1
+var _malhas_medidas: Array = []
 var _perto := -1
+var _no_lago := false
+var _alturas := {}
+var _aviso := PanelContainer.new()
+var _texto_aviso := Label.new()
+var _aviso_falta := 0.0
 var _obstaculos: Array[Rect2] = []
 var _camada := CanvasLayer.new()
 var _margem := MarginContainer.new()
@@ -28,12 +81,19 @@ var _conversa := VBoxContainer.new()
 func _ready() -> void:
 	vizinhos.assign([
 		Vizinho.new("Dona Cida", preload("res://icones/pacote.svg"), preload("res://modelos/personagem/freguesa.gltf"),
-			{ "Skin": "c98660", "Pants": "7a5cb5", "Shirt": "ffb3c7", "Detail": "e8505b", "Belt": "5b3a29", "Face": OLHOS, "Hair": "e4e0ea" }),
+			{ "Skin": "c98660", "Pants": "7a5cb5", "Shirt": "ffb3c7", "Detail": "e8505b", "Belt": "5b3a29", "Face": Vizinho.OLHOS, "Hair": "e4e0ea" }),
 		Vizinho.new("Zé Bota", preload("res://icones/sementes.svg"), preload("res://modelos/personagem/cauboi.gltf"),
-			{ "Skin": "e0a27a", "Jacket": "8a5530", "Top": "f0d9a8", "Scarf": "e8505b", "HatBrown": "7a4a2a", "HatLightBrown": "c98a4a", "Pants": "3d5f9a", "Face": OLHOS, "Hair": "b8642e" }),
+			{ "Skin": "e0a27a", "Jacket": "8a5530", "Top": "f0d9a8", "Scarf": "e8505b", "HatBrown": "7a4a2a", "HatLightBrown": "c98a4a", "Pants": "3d5f9a", "Face": Vizinho.OLHOS, "Hair": "b8642e" }),
 		Vizinho.new("Caio Gourmet", preload("res://icones/chefe.svg"), preload("res://modelos/personagem/engravatado.gltf"),
-			{ "Skin": "f0bf9a", "Black": "4a3f78", "Belt": "ffd23f", "Shirt": "fff4ec", "Details": "ffd23f", "Face": OLHOS, "Hair": "2f2340" }),
+			{ "Skin": "f0bf9a", "Black": "4a3f78", "Belt": "ffd23f", "Shirt": "fff4ec", "Details": "ffd23f", "Face": Vizinho.OLHOS, "Hair": "2f2340" }),
+		Vizinho.new("Ralado", preload("res://icones/skate.svg"), preload("res://modelos/personagem/ciclista.gltf"),
+			{ "Skin": "c98660", "Pants": "6b6f55", "Shirt": "ff7a2f", "Detail": "ffd23f", "Belt": "2b2636", "Face": Vizinho.OLHOS, "Hair": "d9b25a" }),
 	])
+	# O boné do Ralado, virado para trás.
+	var bone := Malha.new()
+	bone.bola(Vector3(0, 0.62, -0.02), Vector3(0.7, 0.56, 0.76), 10, 6, Color("8e5bd6"))
+	bone.caixa(Vector3(0, 0.55, -0.86), Vector3(0.7, 0.07, 0.5), Tela.OURO)
+	vizinhos[Quem.RALADO].na_cabeca(bone.pronta())
 	for i in vizinhos.size():
 		vizinhos[i].position = LUGARES[i]
 		add_child(vizinhos[i])
@@ -46,6 +106,8 @@ func _ready() -> void:
 	barracas.material_override = Malha.material()
 	barracas.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(barracas)
+	add_child(rolagem)
+	add_child(_nuvens)
 	_montar_tela()
 	hide()
 	_camada.hide()
@@ -101,12 +163,46 @@ func _montar_tela() -> void:
 	var vao := Tela._solta(Control.new())
 	vao.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	topo.add_child(vao)
+	topo.add_child(Tela.botao_de_som(jogo.abrir_menu_som))
 	var voltar := Loja._botao("Voltar para a loja", entrar_na_loja)
 	voltar.custom_minimum_size = Vector2(190, 48)
 	topo.add_child(voltar)
 	var meio := Tela._solta(Control.new())
 	meio.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	coluna.add_child(meio)
+	_mini.passeio = self
+	_mini.custom_minimum_size = Vector2.ONE * Mapinha.LADO
+	_mini.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_mini.gui_input.connect(func(evento: InputEvent) -> void:
+		if evento is InputEventMouseButton and evento.pressed and evento.button_index == MOUSE_BUTTON_LEFT:
+			abrir_mapa(true))
+	coluna.add_child(_mini)
+	coluna.move_child(_mini, 1)
+	_camada.add_child(_esquiva)
+	_botao_skate.icone = preload("res://icones/skate.svg")
+	_botao_skate.legenda = "[Q]"
+	_camada.add_child(_botao_skate)
+	_botao_guardar.icone = preload("res://icones/estilingue.svg")
+	_botao_guardar.legenda = "[R]"
+	_camada.add_child(_botao_guardar)
+	_montar_mapa()
+	pescaria = Pescaria.new(self)
+	_camada.add_child(pescaria)
+	cesta = Cesta.new(self)
+	_camada.add_child(cesta)
+	_montar_colecao()
+	Tela._solta(_aviso)
+	_aviso.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_aviso.add_theme_stylebox_override("panel", Tela.caixa(Color(Color("4a3a16"), 0.95), Tela.OURO, 3, 18, 10))
+	_aviso.hide()
+	var recado := Tela._solta(HBoxContainer.new())
+	recado.add_theme_constant_override("separation", 10)
+	_icone_aviso = Tela._imagem(preload("res://icones/sementes.svg"), 44)
+	recado.add_child(_icone_aviso)
+	Tela._texto(_texto_aviso, 20)
+	recado.add_child(_texto_aviso)
+	_aviso.add_child(recado)
+	coluna.add_child(_aviso)
 	_painel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_painel.add_theme_stylebox_override("panel", Tela.caixa(Color(Tela.FUNDO, 0.97), Tela.OURO, 3, 20, 16))
 	_conversa.add_theme_constant_override("separation", 12)
@@ -119,15 +215,260 @@ func _montar_tela() -> void:
 	coluna.add_child(_acao)
 
 
+func _montar_mapa() -> void:
+	_mapa.theme = jogo.tela._tema
+	_mapa.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_mapa.hide()
+	_camada.add_child(_mapa)
+	var quadro := PanelContainer.new()
+	quadro.add_theme_stylebox_override("panel", Tela.caixa(Color(Tela.FUNDO, 0.97), Tela.OURO, 3, 20, 12))
+	_mapa.add_child(quadro)
+	var coluna := VBoxContainer.new()
+	coluna.add_theme_constant_override("separation", 10)
+	quadro.add_child(coluna)
+	var topo := HBoxContainer.new()
+	coluna.add_child(topo)
+	var titulo := Loja._rotulo("Mapa do bairro", 27, Tela.OURO)
+	titulo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	topo.add_child(titulo)
+	var fechar := Loja._botao("Fechar" if OS.has_feature("mobile") else "Fechar  [M]", abrir_mapa.bind(false))
+	fechar.custom_minimum_size = Vector2(150, 52)
+	topo.add_child(fechar)
+	_grande.passeio = self
+	_grande.inteiro = true
+	_grande.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	coluna.add_child(_grande)
+
+
+func _montar_colecao() -> void:
+	_colecao.theme = jogo.tela._tema
+	_colecao.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_colecao.hide()
+	_camada.add_child(_colecao)
+	var quadro := PanelContainer.new()
+	quadro.add_theme_stylebox_override("panel", Tela.caixa(Color(Tela.FUNDO, 0.98), Tela.OURO, 3, 20, 12))
+	_colecao.add_child(quadro)
+	var coluna := VBoxContainer.new()
+	coluna.add_theme_constant_override("separation", 10)
+	quadro.add_child(coluna)
+	var topo := HBoxContainer.new()
+	coluna.add_child(topo)
+	var titulo := Loja._rotulo("Peixário", 27, Tela.OURO)
+	titulo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	topo.add_child(titulo)
+	var fechar := Loja._botao("Fechar", abrir_colecao.bind(false))
+	fechar.custom_minimum_size = Vector2(150, 52)
+	topo.add_child(fechar)
+	var rolo := ScrollContainer.new()
+	rolo.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	rolo.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	rolo.add_child(_peixario)
+	coluna.add_child(rolo)
+
+
+func lendo_colecao() -> bool:
+	return _colecao.visible
+
+
+func abrir_colecao(abrir: bool) -> void:
+	if abrir:
+		_peixario.montar(jogo.progresso)
+		var lados := int(maxf(12.0, (get_viewport().get_visible_rect().size.x - 720.0) * 0.5))
+		for lado: String in ["left", "right"]:
+			_colecao.add_theme_constant_override("margin_" + lado, lados)
+		_colecao.add_theme_constant_override("margin_bottom", 12)
+		_colecao.add_theme_constant_override("margin_top", _margem.get_theme_constant("margin_top"))
+	_colecao.visible = abrir
+	jogo.sons.tocar("toque")
+
+
+func abrir_mapa(abrir: bool) -> void:
+	if abrir and (falando >= 0 or pescaria.visible or cesta.visible):
+		return
+	_mapa.visible = abrir
+	jogo.controle.soltar()
+	jogo.sons.tocar("toque")
+
+
+## Conversando, pescando ou lendo o mapa, o Bud fica parado.
+func ocupado() -> bool:
+	return falando >= 0 or _mapa.visible or pescaria.visible or cesta.visible or jogo.menu_som.visible
+
+
+## O botão de voltar do celular fecha o que estiver aberto.
+func largar() -> void:
+	if _colecao.visible:
+		abrir_colecao(false)
+	elif pescaria.visible:
+		pescaria.terminar()
+	elif cesta.visible:
+		cesta.terminar()
+	elif _mapa.visible:
+		abrir_mapa(false)
+	else:
+		calar()
+
+
+func avisar(texto: String, icone: Texture2D, segundos := 5.0) -> void:
+	# Em pé, o recado no meio ficaria embaixo do botão de esquiva.
+	_aviso.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN if get_viewport().get_visible_rect().size.x < 760.0 else Control.SIZE_SHRINK_CENTER
+	_texto_aviso.text = texto
+	_icone_aviso.texture = icone
+	_aviso_falta = segundos
+
+
+func trocar_skate() -> void:
+	var j := jogo.jogador
+	if ocupado() or j.pulando:
+		return
+	j.montar_no_skate(not j.skate.visible)
+	jogo.sons.tocar("pouso" if j.skate.visible else "toque", 0.9)
+
+
+func guardar_estilingue() -> void:
+	var j := jogo.jogador
+	if ocupado() or j._corpo.guardando():
+		return
+	j.guardar(not j.guardou())
+	jogo.progresso.cidade.sem_estilingue = j.guardou()
+	jogo.progresso.gravar()
+	jogo.sons.tocar("estilingue", 0.75 if j.guardou() else 1.15)
+	# O estalo de prender nas costas, ou de fechar a mão no cabo.
+	var espera := Boneco.GUARDAR * (Boneco.PRENDE_EM if j.guardou() else 1.0 - 0.1)
+	create_tween().tween_callback(func() -> void:
+		if visible:
+			jogo.sons.tocar("pouso", 1.5)
+			jogo.fagulhas.estourar(j.position + Vector3.UP * 1.3, 6, Fagulhas.POEIRA, 1.8, 0.09, 0.35)).set_delay(espera)
+
+
+func _montar_skate() -> void:
+	jogo.jogador.skate.montar(jogo.progresso.cidade.skate, jogo.progresso.cidade.pintura)
+
+
+func _virar_tempo() -> void:
+	match jogo.clima.tipo:
+		Clima.Tipo.CHUVA:
+			avisar("Começou a chover!\nO dourado e os raros sobem no lago.", jogo.clima.icone())
+		Clima.Tipo.VENTANIA:
+			avisar("Bateu um vento!\nBom para traíra e piau.", jogo.clima.icone())
+		Clima.Tipo.SOL:
+			avisar("Abriu um solzão!\nBom para tilápia e tucunaré.", jogo.clima.icone())
+
+
 static func _verde(b: Button) -> void:
 	b.add_theme_font_size_override("font_size", 24)
 	b.add_theme_stylebox_override("normal", Tela.caixa(Color("3f9e3b"), Tela.VERDE, 3, 18))
 	b.add_theme_stylebox_override("hover", Tela.caixa(Color("4fb84a"), Tela.VERDE, 3, 18))
 
 
+func _montar_bairro() -> void:
+	bairro = Bairro.new()
+	add_child(bairro)
+	_medir_alturas()
+	bola = Bola.new()
+	bola.jogo = jogo
+	add_child(bola)
+	bola.gol.connect(_fazer_gol)
+	quicada = Bola.new(true)
+	quicada.jogo = jogo
+	add_child(quicada)
+	_chamar_a_turma()
+	_foto = Mapinha.fotografar(self)
+	_mini.foto = _foto.get_texture()
+	_grande.foto = _mini.foto
+	viatura = Viatura.new()
+	viatura.parou.connect(_blitz)
+	figurantes.assign([Cachorro.new(), Ciclista.new(), Sorveteiro.new(), viatura])
+	var cachorro := figurantes[0] as Cachorro
+	cachorro.bola = bola
+	cachorro.achou.connect(_achar_semente)
+	for f in figurantes:
+		f.jogo = jogo
+		add_child(f)
+
+
+## Três amigos na toalha do piquenique, de olho vermelho.
+func _chamar_a_turma() -> void:
+	var meio := Bairro.meio_da_quadra(18)
+	piquenique = Piquenique.new(self)
+	turma.assign([
+		Fumante.new(preload("res://modelos/personagem/ciclista.gltf"), { "Skin": "7a4e34", "Shirt": "f7f3ee", "Pants": "3f7d4a", "Belt": "2b1d1a", "Face": Vizinho.OLHOS, "Hair": "2b1d1a" }, 0.0),
+		Fumante.new(preload("res://modelos/personagem/freguesa.gltf"), { "Skin": "e0a27a", "Shirt": "ffd23f", "Pants": "e8505b", "Detail": "ff7a2f", "Belt": "5b3a29", "Face": Vizinho.OLHOS, "Hair": "b0432e" }, 2.1),
+		Fumante.new(preload("res://modelos/personagem/casual.gltf"), { "Skin": "c98660", "Shirt": "8e5bd6", "Pants": "3d5f9a", "Belt": "2b1d1a", "Face": Vizinho.OLHOS, "Hair": "e4c46a" }, 4.0),
+	])
+	for i in turma.size():
+		var f := turma[i] as Fumante
+		f.jogo = jogo
+		f.nuvens = _nuvens
+		f.position = meio + Piquenique.LUGARES[i]
+		f.rotation.y = [0.0, -0.8, 0.8][i]
+		add_child(f)
+		f.sentar()
+	piquenique.gente = turma
+	add_child(piquenique)
+
+
+func _fazer_gol() -> void:
+	gols += 1
+	bairro.placar.text = "GOLS %d" % gols
+	jogo.sons.tocar("gol")
+	jogo.fagulhas.estourar(bola.position + Vector3.UP * 0.8, 26, Fagulhas.FESTA, 4.5, 0.15, 0.9, 7.0, 0.6)
+	avisar("GOOOL!", preload("res://icones/estrela.svg"), 1.8)
+
+
+func _blitz() -> void:
+	var taxa := jogo.progresso.pagar_blitz()
+	mostrar_ouro()
+	jogo.controle.soltar()
+	avisar("Blitz! Alvará conferido.\n" + ("Taxa do carimbo: %d de ouro." % taxa if taxa > 0 else "Sem ouro? Fica para a próxima."), preload("res://icones/viatura.svg"), 6.0)
+
+
+func mostrar_ouro() -> void:
+	_ouro.text = str(jogo.progresso.ouro)
+
+
+func ouvindo_violao() -> bool:
+	return visible and piquenique != null and piquenique.ouvindo()
+
+
+func na_cesta() -> bool:
+	return cesta.andando()
+
+
+func _achar_semente() -> void:
+	if jogo.progresso.achar_semente():
+		jogo.sons.tocar("achou")
+		avisar("O cachorro achou uma semente rara!\nPlante na estufa.", preload("res://icones/sementes.svg"), 6.0)
+		_aviso.show()
+
+
 func comecar() -> void:
 	jogo.progresso.visitar()
-	jogo.horda.definir_obstaculos(jogo.mapa.obstaculos + _obstaculos)
+	if bairro == null:
+		_montar_bairro()
+	jogo.mapa.partida.hide()
+	_foto.render_target_update_mode = SubViewport.UPDATE_ONCE
+	bola.voltar()
+	quicada.voltar()
+	jogo.jogador.pista = Pista.new(jogo)
+	jogo.jogador.chao = 0.03
+	cesta.terminar()
+	_nuvens.limpar()
+	gols = 0
+	bairro.placar.text = "GOLS 0"
+	desvio = Vector3.ZERO
+	_aviso.hide()
+	_aviso_falta = 0.0
+	_montar_skate()
+	jogo.jogador.montar_no_skate(false)
+	jogo.jogador.guardar(jogo.progresso.cidade.sem_estilingue, true)
+	pescaria.terminar()
+	zoom = 1.0
+	piquenique.comecar()
+	viatura.vir(jogo.progresso.cidade.ronda, jogo.progresso.cidade.blitz)
+	(figurantes[0] as Cachorro).vir(not jogo.progresso.cidade.cavou)
+	jogo.horda.definir_obstaculos(_paredes())
+	jogo.jogador.limite_sul = Bairro.FIM
 	jogo.jogador.position = CHEGADA
 	jogo.jogador.rotation.y = 0.0
 	jogo.jogador.pressa = PASSADA
@@ -135,7 +476,11 @@ func comecar() -> void:
 		v.acordar()
 	for lado: String in ["left", "right", "bottom"]:
 		_margem.add_theme_constant_override("margin_" + lado, 12)
-	_margem.add_theme_constant_override("margin_top", jogo.tela._margem.get_theme_constant("margin_top"))
+		_mapa.add_theme_constant_override("margin_" + lado, 12)
+	for m: MarginContainer in [_margem, _mapa]:
+		m.add_theme_constant_override("margin_top", jogo.tela._margem.get_theme_constant("margin_top"))
+	_mapa.hide()
+	_mini.show()
 	_ouro.text = str(jogo.progresso.ouro)
 	calar()
 	show()
@@ -144,39 +489,254 @@ func comecar() -> void:
 
 func terminar() -> void:
 	calar()
+	pescaria.terminar()
+	cesta.terminar()
+	if piquenique != null:
+		piquenique.terminar()
+	jogo.jogador.montar_no_skate(false)
+	jogo.jogador.pista = null
+	_colecao.hide()
+	jogo.jogador.na_pista = false
+	jogo.jogador.chao = 0.0
+	jogo.controle.area_skate = Rect2()
+	jogo.controle.area_guardar = Rect2()
+	jogo.jogador.guardar(false, true)
+	jogo.clima.limpar()
 	for v in vizinhos:
 		v.dormir()
+	jogo.jogador.pulando = false
+	jogo.controle.area_esquiva = Rect2()
+	jogo.mapa.partida.show()
 	jogo.horda.definir_obstaculos(jogo.mapa.obstaculos)
+	jogo.jogador.limite_sul = Mapa.MEIA_ARENA
 	hide()
 	_camada.hide()
 
 
 func avancar(dt: float) -> void:
+	bairro.avancar(dt)
+	_aviso_falta -= dt
+	_aviso.visible = _aviso_falta > 0.0 and not ocupado()
+	var era_noite := jogo.clima.noite
+	var virou := jogo.clima.passear(dt)
+	bairro.acender(jogo.clima.escuro)
+	if jogo.clima.noite != era_noite:
+		avisar("Anoiteceu!\nA carpa colorida aparece no lago." if jogo.clima.noite else "Amanheceu!", preload("res://icones/lua.svg") if jogo.clima.noite else preload("res://icones/sol.svg"))
+	elif virou:
+		_virar_tempo()
+	if jogo.controle.trocar_skate:
+		jogo.controle.trocar_skate = false
+		trocar_skate()
+	if jogo.controle.guardar:
+		jogo.controle.guardar = false
+		guardar_estilingue()
+	var no_skate := jogo.jogador.skate
+	if no_skate.visible:
+		no_skate.rolar(dt, jogo.jogador.embalo.length())
+	_soar_o_chao()
+	pescaria.avancar(dt)
+	cesta.avancar(dt)
+	_nuvens.avancar(dt)
+	var olha := (Cesta.ARO * Vector3(1, 0, 1) - jogo.jogador.position) * 0.5 if cesta.visible else Vector3.ZERO
+	desvio = desvio.lerp(olha, 1.0 - exp(-5.0 * dt))
+	zoom = lerpf(zoom, ZOOM_DA_PESCA if pescaria.visible else 1.0, 1.0 - exp(-5.0 * dt))
+	viatura.pode_parar = not ocupado() and not jogo.jogador.pulando
+	_mover_figurantes(dt)
+	piquenique.avancar(dt)
+	if not jogo.jogador.pulando:
+		bola.esbarrar(jogo.jogador, Jogador.RAIO, dt)
+		quicada.esbarrar(jogo.jogador, Jogador.RAIO, dt)
+	bola.esbarrar(figurantes[0], 0.35, dt)
+	bola.avancar(dt, jogo.jogador.position)
+	quicada.avancar(dt, jogo.jogador.position)
 	var onde := jogo.jogador.position
 	_perto = -1
 	for i in vizinhos.size():
 		vizinhos[i].avancar(dt, onde, tem_novidade(i))
 		if onde.distance_to(vizinhos[i].position) < Vizinho.ALCANCE:
 			_perto = i
+	if _perto < 0 and piquenique.perto_de() >= 0:
+		_perto = TURMA + piquenique.perto_de()
+	_lanche = ""
+	for par: Array in [["pastel", BALCAO_DO_PASTEL, 2.2], ["picole", figurantes[2].position, 2.7]]:
+		if onde.distance_to(par[1]) < par[2] and jogo.progresso.cidade[par[0]] == 0:
+			_lanche = par[0]
 	var na_porta := onde.distance_to(PORTA) < 2.2
-	_acao.visible = falando < 0 and (_perto >= 0 or na_porta)
+	_no_lago = onde.distance_to(LAGO) < MARGEM and not jogo.jogador.pulando
+	_na_quadra = onde.distance_to(Cesta.QUADRA) < 4.6 and not jogo.jogador.pulando
+	_acao.visible = not ocupado() and (_perto >= 0 or _lanche != "" or na_porta or _no_lago or _na_quadra)
 	if _acao.visible:
-		var texto := "Falar com %s" % vizinhos[_perto].nome if _perto >= 0 else "Entrar no dispensário"
+		var texto := "Falar com %s" % _nome_de(_perto) if _perto >= 0 else "Comprar %s por %d" % [Piquenique.LANCHES[_lanche].um, Progresso.PRECO_LANCHE] if _lanche != "" else "Pescar" if _no_lago else "Arremessar" if _na_quadra else "Entrar no dispensário"
 		_acao.text = texto if OS.has_feature("mobile") else texto + "  [E]"
+	_mini.visible = not ocupado()
+	_setas.visible = not _mapa.visible and not pescaria.visible and not cesta.visible
 	_setas.queue_redraw()
+	(_grande if _mapa.visible else _mini).queue_redraw()
+	_esquiva.visible = not ocupado()
+	_esquiva.position = get_viewport().get_visible_rect().size - Vector2(12 + BotaoEsquiva.LADO, 100 + BotaoEsquiva.LADO)
+	_esquiva.parte = 1.0 - jogo.jogador.recarga / jogo.jogador.recarga_total
+	_botao_skate.visible = _esquiva.visible
+	_botao_skate.position = _esquiva.position - Vector2(0, BotaoEsquiva.LADO + 12)
+	_botao_skate.parte = 1.0 if jogo.jogador.skate.visible else 0.0
+	jogo.controle.area_skate = _botao_skate.get_global_rect() if _botao_skate.visible else Rect2()
+	_botao_guardar.visible = _esquiva.visible
+	_botao_guardar.position = _botao_skate.position - Vector2(0, BotaoEsquiva.LADO + 12)
+	_botao_guardar.parte = 0.0 if jogo.jogador.guardou() else 1.0
+	jogo.controle.area_guardar = _botao_guardar.get_global_rect() if _botao_guardar.visible else Rect2()
+	jogo.controle.area_esquiva = _esquiva.get_global_rect() if _esquiva.visible else Rect2()
+
+
+## No skate, o som do chão debaixo das rodas; a pé, um passo para cada piso.
+## Na areia, os dois levantam poeira.
+func _soar_o_chao() -> void:
+	var j := jogo.jogador
+	var andou := j.position.distance_to(_onde_estava)
+	_onde_estava = j.position
+	if j.pulando or (j.na_pista and j.pista.no_ar):
+		return
+	var chao := j.pista.chao() if j.na_pista else ""
+	if chao == "":
+		chao = Bairro.chao_em(j.position)
+	if j.skate.visible:
+		rolagem.rolar(chao, j.embalo.length())
+	elif andou < 2.0 and j.pisou():
+		jogo.sons.tocar("pisada_" + Bairro.passo_em(j.position))
+	if chao != "areia" or andou > 2.0:
+		return
+	_pisou += andou
+	if (j.skate.visible and _pisou > 0.45) or (not j.skate.visible and j.pisou()):
+		_pisou = 0.0
+		var tras := Vector3(sin(j.rotation.y), 0, cos(j.rotation.y)) * -0.25
+		jogo.fagulhas.estourar(j.position + tras + Vector3.UP * 0.08, 6, Fagulhas.AREIA, 1.7, 0.13, 0.5, 7.0)
+
+
+func _paredes() -> Array[Rect2]:
+	return bairro.obstaculos + _obstaculos
+
+
+## Altura do cenário em cada quadradinho do mapa, tirada das próprias malhas.
+## São muitos vértices: a conta corre em outra linha de execução.
+func _medir_alturas() -> void:
+	for no: MeshInstance3D in bairro.find_children("*", "MeshInstance3D", true, false) + find_children("*", "MeshInstance3D", false, false):
+		if no.mesh != null and no.mesh.get_surface_count() > 0:
+			_malhas_medidas.append([no.global_transform, no.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]])
+	_medindo = WorkerThreadPool.add_task(func() -> void:
+		for par: Array in _malhas_medidas:
+			var onde: Transform3D = par[0]
+			for v: Vector3 in par[1]:
+				var p := onde * v
+				if p.y > 0.3:
+					var casa := Vector2i(floori(p.x / CASA), floori(p.z / CASA))
+					_alturas[casa] = maxf(_alturas.get(casa, 0.0), p.y))
+
+
+func _esperar_medida() -> void:
+	if _medindo >= 0:
+		WorkerThreadPool.wait_for_task_completion(_medindo)
+		_medindo = -1
+		_malhas_medidas.clear()
+
+
+func _exit_tree() -> void:
+	_esperar_medida()
+
+
+func _altura_de(r: Rect2) -> float:
+	# Poste e mastro são finos: não vale voar até a ponta.
+	if maxf(r.size.x, r.size.y) < 0.4:
+		return PULO_BAIXO
+	_esperar_medida()
+	var alto := 0.0
+	for x in range(floori(r.position.x / CASA), floori(r.end.x / CASA) + 1):
+		for z in range(floori(r.position.y / CASA), floori(r.end.y / CASA) + 1):
+			alto = maxf(alto, _alturas.get(Vector2i(x, z), 0.0))
+	return clampf(alto + 0.2, PULO_BAIXO, PULO_ALTO)
+
+
+## O dash que daria em alguma coisa vira pulo por cima dela, até o primeiro
+## lugar do outro lado em que o Bud cabe. Sem lugar antes do fim do mapa, é um
+## dash comum. Caminho livre também.
+func saltar() -> void:
+	var de := jogo.jogador.plano()
+	var rumo := jogo.jogador._rumo_esquiva
+	var folga := Jogador.RAIO - 0.02
+	var paredes := _paredes()
+	for f: Figurante in figurantes + turma:
+		if f.raio > 0.0:
+			paredes.append(Rect2(f.centro().x, f.centro().z, 0, 0).grow(f.raio))
+	var altura := 0.0
+	var d := 0.1
+	while d < PULO_MAXIMO:
+		var p := de + rumo * d
+		if absf(p.x) > Mapa.MEIA_ARENA or p.y < -Mapa.MEIA_ARENA or p.y > Bairro.FIM:
+			return
+		var livre := true
+		for r in paredes:
+			if r.grow(folga).has_point(p):
+				livre = false
+				altura = maxf(altura, _altura_de(r))
+		if livre and d >= ALCANCE:
+			if altura > 0.0:
+				jogo.jogador.pular(d, altura)
+			return
+		d += 0.1
+
+
+## Quem está no caminho deles é empurrado de leve, sem entrar em parede.
+func _mover_figurantes(dt: float) -> void:
+	for f: Figurante in figurantes + turma:
+		f.avancar(dt, jogo.jogador.position)
+		var entre := jogo.jogador.position - f.centro()
+		var falta := f.raio + Jogador.RAIO - entre.length()
+		if not jogo.jogador.pulando and not jogo.jogador.na_pista and falta > 0.0 and entre.length() > 0.01:
+			var onde := jogo.jogador.position + entre.normalized() * falta
+			var livre := jogo.horda.afastar(Vector2(onde.x, onde.z), Jogador.RAIO)
+			jogo.jogador.position = Vector3(clampf(livre.x, -Mapa.MEIA_ARENA, Mapa.MEIA_ARENA), 0, clampf(livre.y, -Mapa.MEIA_ARENA, Bairro.FIM))
 
 
 func _unhandled_key_input(evento: InputEvent) -> void:
 	if visible and evento.pressed and not evento.echo:
 		if evento.physical_keycode == KEY_E and _acao.visible:
 			agir()
-		elif evento.physical_keycode == KEY_ESCAPE and falando >= 0:
-			calar()
+		elif evento.physical_keycode == KEY_M:
+			abrir_mapa(not _mapa.visible)
+		elif evento.physical_keycode == KEY_Q:
+			trocar_skate()
+		elif evento.physical_keycode == KEY_R:
+			guardar_estilingue()
+		elif evento.physical_keycode == KEY_ESCAPE and ocupado():
+			largar()
+
+
+func _nome_de(quem: int) -> String:
+	return vizinhos[quem].nome if quem < TURMA else Piquenique.NOMES[quem - TURMA]
+
+
+func _comprar_lanche() -> void:
+	if jogo.progresso.comprar_lanche(_lanche):
+		jogo.sons.tocar("caixa")
+		mostrar_ouro()
+		avisar("Você comprou %s!\nTem gente com fome no piquenique." % Piquenique.LANCHES[_lanche].um, Piquenique.LANCHES[_lanche].icone, 4.0)
+	else:
+		jogo.sons.tocar("desistiu")
+		avisar("Falta ouro para o lanche.", preload("res://icones/ouro.svg"), 3.0)
 
 
 func agir() -> void:
 	if _perto >= 0:
 		falar(_perto)
+	elif _lanche != "":
+		_comprar_lanche()
+	elif _no_lago:
+		jogo.controle.soltar()
+		jogo.jogador.montar_no_skate(false)
+		jogo.sons.tocar("toque")
+		pescaria.comecar()
+	elif _na_quadra:
+		jogo.controle.soltar()
+		jogo.jogador.montar_no_skate(false)
+		jogo.sons.tocar("toque")
+		cesta.comecar()
 	else:
 		entrar_na_loja()
 
@@ -205,12 +765,16 @@ func tem_novidade(quem: int) -> bool:
 		Quem.CIDA:
 			return p.pode_atender()
 		Quem.ZE:
-			return p.pode_trocar()
+			return p.pode_trocar() or p.pode_trocar_peixe()
+		Quem.RALADO:
+			return Skate.PECAS.any(p.pode_comprar_peca)
 	return p.cidade.duelo in ["", "ganhou"]
 
 
 ## Cada conversa: fala, o que se dá e o que se recebe, e o botão do negócio.
 func _assunto(quem: int) -> Dictionary:
+	if quem >= TURMA:
+		return piquenique.assunto(quem - TURMA)
 	var p := jogo.progresso
 	match quem:
 		Quem.CIDA:
@@ -224,13 +788,21 @@ func _assunto(quem: int) -> Dictionary:
 		Quem.ZE:
 			var troca: Dictionary = p.cidade.troca
 			if troca.feita:
-				return { "fala": "Negócio fechado, parceiro!\nDepois da próxima partida eu trago coisa nova." }
+				return { "fala": "Negócio fechado, parceiro!\nDepois da próxima partida eu trago mais flor.", "itens": _itens_do_ze() }
 			var ola := "Opa! Zé Bota. Meu bigode não mente: planta boa se troca." if p.cidade.trocas == 0 else "Ô, parceiro! Separei as mais bonitas para você."
 			if p.cidade.trocas >= Progresso.TROCAS_DE_PARCEIRO:
 				ola = "Para parceiro velho eu boto uma flor a mais."
-			return { "fala": ola + "\nAs minhas são todas de 2 estrelas.",
+			return { "fala": ola + "\nAs minhas são todas de 2 estrelas.", "itens": _itens_do_ze(),
 				"da": [Loja.FLORES[troca.quer], Progresso.FLORES_DA_TROCA], "ganha": [Loja.FLORES[troca.da], p.flores_do_ze()],
 				"tem": p.estoque[troca.quer], "botao": "Trocar", "pode": p.pode_trocar(), "acao": p.trocar, "som": "entregue" }
+		Quem.RALADO:
+			var pecas := p.parceria()
+			var fala := "E aí... esse skate aí tá vivo ainda? Hehe.\nDá uma olhada nas peças, sem pressa."
+			if pecas >= Skate.PARCERIA[3]:
+				fala = "Meu parceiro! Abri a gaveta das boas para você.\nSó não conta para a minha mãe."
+			elif pecas >= Skate.PARCERIA[1]:
+				fala = "Opa, olha quem veio! Já tá andando bonito.\nChegou peça nova, eu acho. Tá por aí."
+			return { "fala": fala, "itens": _itens_do_ralado() }
 	var minutos := Tela._tempo(p.alvo_do_duelo())
 	match p.cidade.duelo:
 		"valendo":
@@ -247,13 +819,67 @@ func _assunto(quem: int) -> Dictionary:
 		"ganha": [preload("res://icones/ouro.svg"), p.premio_do_duelo()], "botao": "Aceitar", "pode": true, "acao": p.aceitar_duelo, "som": "pedido" }
 
 
+func _itens_do_ralado() -> Array:
+	var p := jogo.progresso
+	var itens := []
+	for peca in Skate.PECAS:
+		var n: int = p.cidade.skate[peca]
+		var falta := p.falta_parceria(peca)
+		var texto: String = Skate.EFEITOS[peca] if falta == 0 else "Ele libera com mais %d peça%s" % [falta, "" if falta == 1 else "s"]
+		itens.append({ "icone": [preload("res://icones/shape.svg"), preload("res://icones/eixos.svg"), preload("res://icones/rodas.svg")][Skate.PECAS.find(peca)],
+			"titulo": Skate.NOMES[peca][mini(n + 1, Skate.MAXIMO)], "texto": texto, "preco": Skate.PRECOS[n] if n < Skate.MAXIMO else 0,
+			"botao": "No máximo" if n >= Skate.MAXIMO else "Fechado" if falta > 0 else "", "pode": p.pode_comprar_peca(peca), "acao": p.comprar_peca.bind(peca) })
+	var todas: bool = p.cidade.pinturas >= Skate.PINTURAS.size()
+	itens.append({ "icone": preload("res://icones/pintura.svg"), "titulo": "Outra pintura" if todas else "Pintura nova", "texto": "Só muda a cor do shape",
+		"preco": Skate.PRECO_PINTURA, "botao": "Trocar" if todas else "", "pode": p.cidade.skate.shape > 0 and (todas or p.ouro >= Skate.PRECO_PINTURA), "acao": p.pintar_skate })
+	if p.cidade.skate.shape == 0:
+		itens[-1].texto = "Essa tábua rachada não segura tinta"
+	return itens
+
+
+func _itens_do_ze() -> Array:
+	var p := jogo.progresso
+	var vara: int = p.cidade.vara
+	var ultima := vara >= Pescaria.PRECO_VARA.size()
+	var itens := [{ "icone": preload("res://icones/vara.svg"), "titulo": Pescaria.VARAS[mini(vara + 1, 4)], "texto": "Aguenta peixe mais forte",
+		"preco": 0 if ultima else Pescaria.PRECO_VARA[vara], "botao": "No máximo" if ultima else "", "pode": not ultima and p.ouro >= Pescaria.PRECO_VARA[mini(vara, 3)], "acao": p.comprar_vara }]
+	for i in [1, 2]:
+		itens.append({ "icone": Pescaria.ICONES_ISCA[i], "titulo": "%s x%d" % [Pescaria.ISCAS[i], Pescaria.ISCAS_POR_COMPRA], "texto": "%s (tem %d)" % [["", "Traz peixe maior", "Chama os raros"][i], p.cidade.iscas[i]],
+			"preco": Pescaria.PRECO_ISCA[i], "botao": "", "pode": p.ouro >= Pescaria.PRECO_ISCA[i], "acao": p.comprar_iscas.bind(i) })
+	var peca := p.peca_do_ze()
+	var da: String = "%d de ouro" % Progresso.OURO_DO_RARO if peca == "" else Skate.NOMES[peca][p.cidade.skate[peca] + 1]
+	itens.append({ "icone": preload("res://icones/peixe_raro.svg"), "titulo": da, "texto": "Por 1 peixe raro (tem %d)" % p.cidade.raros if peca == "" or not p.cidade.peca_trocada else "Outra só depois de uma partida",
+		"preco": 0, "botao": "Dar peixe", "pode": p.pode_trocar_peixe(), "acao": p.trocar_peixe, "som": "entregue" })
+	return itens
+
+
+func _mostrar_itens(itens: Array) -> void:
+	var grade := GridContainer.new()
+	grade.columns = 2 if get_viewport().get_visible_rect().size.x > 1000.0 else 1
+	grade.add_theme_constant_override("h_separation", 8)
+	grade.add_theme_constant_override("v_separation", 6)
+	_conversa.add_child(grade)
+	for i: Dictionary in itens:
+		var b := Loja._botao(i.botao if i.botao != "" else str(i.preco), _fechar_negocio.bind({ "acao": i.acao, "som": i.get("som", "caixa") }))
+		if i.botao == "":
+			Loja._por_moeda(b)
+		b.disabled = not i.pode
+		if i.pode:
+			for estado: String in ["normal", "hover"]:
+				b.add_theme_stylebox_override(estado, Tela.caixa(Color("3f9e3b") if estado == "normal" else Color("4fb84a"), Tela.VERDE, 2, 12))
+		var linha := jogo.tela.loja._linha(i.icone, i.titulo, i.texto, [b])
+		linha.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size.x = 118
+		grade.add_child(linha)
+
+
 func _mostrar() -> void:
 	var a := _assunto(falando)
-	_painel.custom_minimum_size.x = minf(560.0, get_viewport().get_visible_rect().size.x - 24.0)
+	_painel.custom_minimum_size.x = minf(1040.0 if a.has("itens") else 560.0, get_viewport().get_visible_rect().size.x - 24.0)
 	Tela._esvaziar(_conversa)
 	var alto := HBoxContainer.new()
-	alto.add_child(Tela._imagem(vizinhos[falando].icone, 40))
-	alto.add_child(Loja._rotulo(vizinhos[falando].nome, 27, Tela.OURO))
+	alto.add_child(Tela._imagem(vizinhos[falando].icone if falando < TURMA else preload("res://icones/baseado.svg"), 40))
+	alto.add_child(Loja._rotulo(_nome_de(falando), 27, Tela.OURO))
 	_conversa.add_child(alto)
 	var fala := Loja._rotulo(a.fala, 21, Color.WHITE)
 	fala.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -270,13 +896,15 @@ func _mostrar() -> void:
 		conta.add_child(Tela._imagem(a.ganha[0], 44))
 		conta.add_child(Loja._rotulo(str(a.ganha[1]), 24, Tela.OURO))
 		_conversa.add_child(conta)
+	if a.has("itens"):
+		_mostrar_itens(a.itens)
 	var botoes := HBoxContainer.new()
 	botoes.add_theme_constant_override("separation", 10)
 	_conversa.add_child(botoes)
 	var tchau := Loja._botao("Até mais", calar)
 	botoes.add_child(tchau)
 	if a.has("acao"):
-		var b := Loja._botao(a.botao if a.pode else "Falta flor", _fechar_negocio.bind(a))
+		var b := Loja._botao(a.botao if a.pode else a.get("falta", "Falta flor"), _fechar_negocio.bind(a))
 		b.disabled = not a.pode
 		_verde(b)
 		botoes.add_child(b)
@@ -291,7 +919,9 @@ func _fechar_negocio(a: Dictionary) -> void:
 		return
 	jogo.sons.tocar(a.som)
 	_ouro.text = str(jogo.progresso.ouro)
-	vizinhos[falando].comemorar()
+	_montar_skate()
+	if falando < TURMA:
+		vizinhos[falando].comemorar()
 	jogo.festejar(18)
 	_mostrar()
 
@@ -335,7 +965,10 @@ class Setas:
 		var beira := Vector2.DOWN if minf(absf(p.x - livre.position.x), absf(p.x - livre.end.x)) < 1.0 else Vector2.RIGHT
 		if (livre.get_center() - p).dot(beira) < 0.0:
 			beira = -beira
-		while _postas.any(func(q: Vector2) -> bool: return q.distance_to(p) < ENTRE - 1.0):
+		# Nem em cima de outra seta, do minimapa ou dos botões.
+		var mini := passeio._mini.get_global_rect().grow(40)
+		var botoes := passeio._esquiva.get_global_rect().merge(passeio._botao_guardar.get_global_rect()).grow(32)
+		while mini.has_point(p) or botoes.has_point(p) or _postas.any(func(q: Vector2) -> bool: return q.distance_to(p) < ENTRE - 1.0):
 			p += beira * 8.0
 		_postas.append(p)
 		var lado := sentido.orthogonal()

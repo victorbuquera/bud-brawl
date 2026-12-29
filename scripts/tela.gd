@@ -310,6 +310,18 @@ func avisar(texto: String, icone: Texture2D = null, cor := Color("7a5cb5")) -> v
 	_faixa.add_theme_stylebox_override("panel", caixa(Color(FUNDO, 0.94), cor, 3, 18, 12))
 
 
+## O alto-falante que abre o menu de som, nas três telas.
+static func botao_de_som(ao_clicar: Callable) -> Button:
+	var b := Button.new()
+	_botao(b, "")
+	b.icon = preload("res://icones/som.svg")
+	b.custom_minimum_size = Vector2(52, 48)
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.add_theme_constant_override("icon_max_width", 28)
+	b.pressed.connect(ao_clicar)
+	return b
+
+
 func mostrar_som(ligado: bool) -> void:
 	_botao_som.icon = preload("res://icones/som.svg") if ligado else preload("res://icones/mudo.svg")
 
@@ -525,6 +537,14 @@ func _montar_pausa() -> void:
 	_botao_da_loja.add_theme_font_size_override("font_size", 24)
 	_botao_da_loja.pressed.connect(func() -> void: loja_na_pausa_pedida.emit())
 	coluna.add_child(_botao_da_loja)
+	var som := Button.new()
+	_botao(som, "Som")
+	som.icon = preload("res://icones/som.svg")
+	som.add_theme_constant_override("icon_max_width", 32)
+	som.custom_minimum_size.y = 64
+	som.add_theme_font_size_override("font_size", 24)
+	som.pressed.connect(func() -> void: som_pedido.emit())
+	coluna.add_child(som)
 	_botao(_botao_encerrar, "")
 	_botao_encerrar.custom_minimum_size.y = 64
 	_botao_encerrar.add_theme_font_size_override("font_size", 22)

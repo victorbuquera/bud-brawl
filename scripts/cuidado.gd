@@ -11,7 +11,11 @@ enum Fase { REGAR, PODAR, PRAGAS, FIM }
 
 const NOMES: Array[String] = ["Regar", "Podar", "Pragas"]
 const ORDENS: Array[String] = ["Toque quando a gota\npassar no verde!", "Corte só as folhas\namareladas!", "Toque nos bichinhos antes\nque comam a planta!"]
-const LEITURA := 1.5
+const LEITURA := 0.8
+## Do botão, ou do espaço, até a gota andar.
+const LARGADA := 0.1
+## As estrelas entram uma a uma.
+const CONTAGEM := 1.5
 const REGADAS: Array[float] = [0.26, 0.2, 0.15]
 const TEMPO_REGADA := 4.5
 const TEMPO_PODA := 7.0
@@ -81,6 +85,7 @@ var _ordem := Label.new()
 var _quadro := PanelContainer.new()
 var _botao: Button
 var _comecar: Button
+var _mouse := Vector2.ZERO
 
 
 func _init() -> void:
@@ -104,7 +109,7 @@ func _init() -> void:
 		coluna.add_child(par[0])
 	_botao = Loja._botao("Parar", desistir)
 	add_child(_botao)
-	_comecar = Loja._botao("Começar!", iniciar)
+	_comecar = Loja._botao("Começar!" if OS.has_feature("mobile") else "Começar!  [Espaço]", iniciar)
 	_comecar.add_theme_font_size_override("font_size", 28)
 	for estado: String in ["normal", "hover"]:
 		_comecar.add_theme_stylebox_override(estado, Tela.caixa(Color("3f9e3b") if estado == "normal" else Color("4fb84a"), Tela.VERDE, 3, 18))
@@ -134,7 +139,7 @@ func comecar(vitrine: Vitrine, flor: int) -> void:
 ## A primeira etapa só anda depois do toque no botão.
 func iniciar() -> void:
 	_esperando = false
-	_leitura = 0.4
+	_leitura = LARGADA
 	_botao.text = "Parar"
 	som.emit("escolher")
 	_arrumar()
@@ -190,7 +195,7 @@ func avancar(dt: float) -> void:
 
 func _ir(nova: Fase) -> void:
 	fase = nova
-	_leitura = LEITURA
+	_leitura = CONTAGEM if nova == Fase.FIM else LEITURA
 	_regador.visible = nova == Fase.REGAR
 	if nova == Fase.FIM:
 		for p in _pragas:
@@ -214,6 +219,22 @@ func _ir(nova: Fase) -> void:
 			_por_vir = PRAGAS
 			_proxima = 0.0
 	_arrumar()
+
+
+## No PC, o espaço vale como o clique: começa e, depois, toca onde o mouse está.
+## Vem antes dos botões, para não apertar de novo o último em que se clicou.
+func _input(evento: InputEvent) -> void:
+	if evento is InputEventMouse:
+		_mouse = (make_input_local(evento) as InputEventMouse).position
+	if not visible or not evento is InputEventKey or evento.physical_keycode != KEY_SPACE:
+		return
+	get_viewport().set_input_as_handled()
+	if not evento.pressed or evento.echo:
+		return
+	if _esperando:
+		iniciar()
+	else:
+		tocar(_mouse)
 
 
 func _gui_input(evento: InputEvent) -> void:
@@ -377,9 +398,8 @@ func _meio(f: Ramo) -> Vector3:
 func _plantar(flor: int) -> void:
 	_vaso = _peca(Vitrine._vaso(-1, 0.0, false), Vector3.ZERO)
 	var m := Malha.new()
-	m.vara(Vector3(0, 0.6, 0), Vector3(0, 3.6, 0), 0.09, 0.05, 6, Planta.ESCURO)
-	m.transformacao = Transform3D(Basis.IDENTITY, Vector3(0, 3.4, 0))
-	Planta.flor(m, 0.3, 0.75, Vitrine.CORES[flor])
+	m.vara(Vector3(0, 0.6, 0), Vector3(0, 3.6, 0), Planta.JEITOS[flor].grosso * 1.25, 0.05, 6, Planta.JEITOS[flor].escuro)
+	Planta.florada(m, flor, Vector3(0, 3.5, 0), 1.45)
 	_peca(m.pronta(), Vector3.ZERO)
 	var secas := range(ANDARES * 2)
 	secas.shuffle()
@@ -390,7 +410,7 @@ func _plantar(flor: int) -> void:
 		var lado := 1.0 if i % 2 else -1.0
 		f.amarela = i in secas
 		f.tamanho = 1.15 - 0.12 * andar
-		f.no.mesh = _folha(f.tamanho, -lado * (1.4 - 0.13 * andar), f.amarela)
+		f.no.mesh = _folha(f.tamanho, -lado * (1.4 - 0.13 * andar), f.amarela, flor)
 		f.rumo = Vector3.UP.rotated(Vector3.BACK, -lado * (1.4 - 0.13 * andar))
 		f.no.material_override = _material
 		f.no.position = Vector3(0, 0.85 + ENTRE_ANDARES * andar + 0.3 * (i % 2), 0.12)
@@ -419,15 +439,15 @@ func _peca(malha: Mesh, onde: Vector3) -> MeshInstance3D:
 
 
 ## De frente para a câmera, com o meio da folha gravado na malha já girada.
-static func _folha(tamanho: float, giro: float, amarela: bool) -> ArrayMesh:
+static func _folha(tamanho: float, giro: float, amarela: bool, flor: int) -> ArrayMesh:
 	var m := Malha.new()
 	var ponta := Vector3.UP.rotated(Vector3.BACK, giro) * CABO
-	m.vara(Vector3.ZERO, ponta, 0.04, 0.03, 5, Color("b98a2e") if amarela else Planta.ESCURO)
+	m.vara(Vector3.ZERO, ponta, 0.04, 0.03, 5, Color("b98a2e") if amarela else Planta.JEITOS[flor].escuro)
 	m.transformacao = Transform3D(Basis(Vector3.BACK, giro) * Basis(Vector3.RIGHT, -PI / 2 + 0.3), ponta)
 	if amarela:
-		Planta.folha(m, tamanho, Color("ffd84a"), Color("d9962e"))
+		Planta.folha(m, tamanho, Color("ffd84a"), Color("d9962e"), Planta.JEITOS[flor].largo, Planta.JEITOS[flor].dedos)
 	else:
-		Planta.folha(m, tamanho)
+		Planta.folha_de(m, tamanho, flor)
 	return m.pronta()
 
 
@@ -480,7 +500,7 @@ func _draw() -> void:
 		Fase.FIM:
 			for i in 3:
 				var ganhou := i < estrelas
-				var pulo := clampf((LEITURA - _leitura - i * 0.25) / 0.3, 0.0, 1.0) if ganhou else 1.0
+				var pulo := clampf((CONTAGEM - _leitura - i * 0.25) / 0.3, 0.0, 1.0) if ganhou else 1.0
 				var lado := 104.0 * (pulo + 0.35 * sin(pulo * PI))
 				var centro := Vector2(size.x * 0.5 + (i - 1) * 112.0, size.y - 170.0 - (18.0 if i == 1 else 0.0))
 				draw_texture_rect(preload("res://icones/estrela.svg"), Rect2(centro - Vector2.ONE * lado * 0.5, Vector2.ONE * lado), false, Color.WHITE if ganhou else Color(0.25, 0.2, 0.35, 0.9))

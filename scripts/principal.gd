@@ -37,6 +37,8 @@ const ENTRE_PODERES := 35.0
 const DURA_INDICA := 12.0
 const DURA_SATIVA := 10.0
 const DURA_BASEADO := 6.0
+## No meio da horda o passo fica mais baixo que na cidade.
+const PASSO_NA_PARTIDA := -5.0
 ## Com a indica só entra esta parte da mordida.
 const COURO_GROSSO := 0.4
 const PRESSA := 1.3
@@ -74,6 +76,9 @@ var fagulhas := Fagulhas.new()
 var sons := Sons.new()
 var musica := Musica.new()
 var controle := Controle.new()
+var menu_som: MenuSom
+## A partida só estava rodando antes de abrir o menu se foi ele que pausou.
+var _pausou_pelo_som := false
 ## No celular uma mão só basta: o dedo anda e o estilingue mira sozinho.
 var tiro_automatico := OS.has_feature("mobile")
 var tela := Tela.new()
@@ -143,6 +148,9 @@ func _ready() -> void:
 	_coroa.visible = false
 	add_child(_coroa)
 	add_child(tela)
+	menu_som = MenuSom.new(sons, tela._tema)
+	add_child(menu_som)
+	menu_som.fechou.connect(_fechou_o_som)
 	passeio.jogo = self
 	add_child(passeio)
 	camera.fov = 50
@@ -162,10 +170,8 @@ func _ready() -> void:
 	tela.pausa_pedida.connect(pausar)
 	tela.volta_pedida.connect(continuar)
 	tela.encerrar_pedido.connect(encerrar)
-	tela.som_pedido.connect(func() -> void:
-		sons.alternar()
-		tela.mostrar_som(sons.ligado)
-		sons.tocar("toque"))
+	tela.som_pedido.connect(abrir_menu_som)
+	tela.loja.som_pedido.connect(abrir_menu_som)
 	tela.mostrar_som(sons.ligado)
 	tela.loja_na_pausa_pedida.connect(_abrir_loja_na_pausa)
 	tela.loja_pedida.connect(func() -> void: tela.loja.abrir(progresso))
@@ -251,17 +257,22 @@ func _parar_de_passear() -> void:
 
 
 func _passear(dt: float) -> void:
-	if passeio.falando >= 0:
+	if passeio.ocupado() and not passeio.na_cesta():
 		controle.soltar()
 		jogador.direcao = Vector2.ZERO
 		jogador.avancar(dt)
+	elif passeio.na_cesta():
+		controle.esquivar = false
+		_andar(dt)
+		passeio.cesta.cercar()
 	else:
 		_andar(dt)
 	horda.avancar(dt, jogador.plano(), Vector2.ZERO, 0.0)
 	fagulhas.avancar(dt)
 	passeio.avancar(dt)
-	camera.position = jogador.position + CAMERA_BASE
-	camera.look_at(jogador.position)
+	var foco := jogador.position + passeio.desvio
+	camera.position = foco + CAMERA_BASE * passeio.zoom
+	camera.look_at(foco)
 
 
 func reiniciar() -> void:
@@ -337,13 +348,14 @@ func proteger(segundos: float) -> void:
 
 
 func vida_maxima() -> float:
-	return VIDA_MAXIMA + 10.0 * progresso.nivel("vida") + 15.0 * bonus.get("couro", 0)
+	return VIDA_MAXIMA + 10.0 * progresso.nivel("vida") + progresso.do_aquario("vida") + 15.0 * bonus.get("couro", 0) + (Progresso.VIDA_DO_ASTRAL if progresso.cidade.astral else 0.0)
 
 
 func _aplicar_melhorias() -> void:
 	jogador.tenis = progresso.nivel("passo")
-	jogador.recarga_total = Jogador.RECARGA_ESQUIVA * (1.0 - 0.08 * progresso.nivel("esquiva")) * (1.0 - 0.1 * bonus.get("molas", 0))
-	horda.definir_fator_dano(1.0 + 0.05 * progresso.nivel("dano") + 0.08 * bonus.get("adubo", 0))
+	jogador.nado = progresso.do_aquario("passo")
+	jogador.recarga_total = Jogador.RECARGA_ESQUIVA * (1.0 - 0.08 * progresso.nivel("esquiva")) * (1.0 - progresso.do_aquario("esquiva")) * (1.0 - 0.1 * bonus.get("molas", 0))
+	horda.definir_fator_dano(1.0 + 0.05 * progresso.nivel("dano") + progresso.do_aquario("dano") + 0.08 * bonus.get("adubo", 0))
 
 
 func ganhar_bonus(chave: String) -> void:
@@ -652,6 +664,23 @@ func pausar() -> void:
 	tela.mostrar_pausa(true, not modo_teste)
 
 
+func abrir_menu_som() -> void:
+	if medindo or menu_som.visible:
+		return
+	if not pausado:
+		pausar()
+		_pausou_pelo_som = pausado
+	controle.soltar()
+	menu_som.abrir()
+
+
+func _fechou_o_som() -> void:
+	tela.mostrar_som(sons.ligado)
+	if _pausou_pelo_som:
+		_pausou_pelo_som = false
+		continuar()
+
+
 func continuar() -> void:
 	if not pausado:
 		return
@@ -668,14 +697,14 @@ func _abrir_loja_na_pausa() -> void:
 		return
 	progresso.guardar(horda.ouro() - _ouro_guardado)
 	_ouro_guardado = horda.ouro()
-	_antes_da_loja = [progresso.nivel("vida"), progresso.nivel("chance")]
+	_antes_da_loja = [vida_maxima(), progresso.nivel("chance")]
 	tela.loja.abrir(progresso, true)
 
 
 ## O que foi comprado passa a valer nesta mesma partida.
 func _voltar_da_loja() -> void:
 	_aplicar_melhorias()
-	vida = minf(vida_maxima(), vida + 10.0 * (progresso.nivel("vida") - _antes_da_loja[0]))
+	vida = minf(vida_maxima(), vida + vida_maxima() - _antes_da_loja[0])
 	_segundas_chances += progresso.nivel("chance") - _antes_da_loja[1]
 	if _equipar_da_loja():
 		_atualizar_textos()
@@ -692,10 +721,12 @@ func _notification(aviso: int) -> void:
 	if not is_node_ready():
 		return
 	if aviso == NOTIFICATION_WM_GO_BACK_REQUEST:
-		if tela.loja.visible and (pausado or tela.loja.cuidando()):
+		if menu_som.visible:
+			menu_som.fechar()
+		elif tela.loja.visible and (pausado or tela.loja.cuidando()):
 			tela.loja._sair()
-		elif passeando and passeio.falando >= 0:
-			passeio.calar()
+		elif passeando and passeio.ocupado():
+			passeio.largar()
 		elif passeando:
 			passeio.entrar_na_loja()
 		elif pausado:
@@ -908,7 +939,7 @@ func _process(dt: float) -> void:
 	var quadro_ms := (agora - _ultimo_quadro) / 1000.0
 	var primeiro := _ultimo_quadro == 0
 	_ultimo_quadro = agora
-	musica.baixinho = pausado or acabou or not opcoes.is_empty() or tela.loja.visible
+	musica.baixinho = not menu_som.visible and (pausado or acabou or not opcoes.is_empty() or tela.loja.visible or passeio.ouvindo_violao())
 	if tela.loja.visible or pausado:
 		controle.soltar()
 		return
@@ -927,6 +958,8 @@ func _process(dt: float) -> void:
 
 	fagulhas.avancar(dt)
 	_andar(dt)
+	if jogador.pisou() and not jogador.pulando:
+		sons.tocar("pisada_" + Mapa.passo_em(jogador.position), 1.0, PASSO_NA_PARTIDA)
 	tela.esquiva.parte = 1.0 - jogador.recarga / jogador.recarga_total
 	controle.area_esquiva = tela.esquiva.get_global_rect()
 	for item in itens.duplicate():
@@ -977,10 +1010,17 @@ func _andar(dt: float) -> void:
 		controle.esquivar = false
 		if jogador.esquivar():
 			sons.tocar("esquiva")
+			if passeando and not jogador.pista.ollie():
+				passeio.saltar()
 			fagulhas.estourar(jogador.position + Vector3.UP * 0.3, 10, Fagulhas.POEIRA, 3.0, 0.2, 0.45)
+	var antes := jogador.plano()
 	jogador.avancar(dt)
+	if jogador.pulando or jogador.na_pista:
+		return
 	var livre := horda.afastar(jogador.plano(), Jogador.RAIO)
 	jogador.position = Vector3(livre.x, 0, livre.y)
+	if dt > 0.0:
+		jogador.raspar((livre - antes) / dt)
 
 
 func _atualizar_textos() -> void:

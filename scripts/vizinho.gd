@@ -4,6 +4,7 @@ extends Node3D
 
 const ESCALA := 0.72
 const ALCANCE := 2.7
+const OLHOS := "2b1d1a"
 
 var nome := ""
 var icone: Texture2D
@@ -22,15 +23,10 @@ func _init(como_se_chama: String, imagem: Texture2D, modelo: PackedScene, cores:
 	no.mesh = sombra.pronta()
 	no.material_override = Malha.material()
 	add_child(no)
-	var cena: Node3D = modelo.instantiate()
-	cena.scale = Vector3.ONE * ESCALA
+	var cena := vestir(modelo, cores)
 	add_child(cena)
 	_tocador = cena.find_children("*", "AnimationPlayer", true, false)[0]
 	_tocador.get_animation("Idle").loop_mode = Animation.LOOP_LINEAR
-	var corpo: MeshInstance3D = cena.find_children("*", "MeshInstance3D", true, false)[0]
-	corpo.mesh = _pintar(corpo.mesh, cores)
-	corpo.material_override = Malha.material()
-	corpo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_placa.font_size = 72
 	_placa.outline_size = 24
 	_placa.pixel_size = 0.0075
@@ -39,6 +35,28 @@ func _init(como_se_chama: String, imagem: Texture2D, modelo: PackedScene, cores:
 	_placa.no_depth_test = true
 	_placa.position.y = 2.75
 	add_child(_placa)
+
+
+## Modelo do pacote no tamanho do jogo e com as cores trocadas.
+static func vestir(modelo: PackedScene, cores: Dictionary) -> Node3D:
+	var cena: Node3D = modelo.instantiate()
+	cena.scale = Vector3.ONE * ESCALA
+	var corpo: MeshInstance3D = cena.find_children("*", "MeshInstance3D", true, false)[0]
+	corpo.mesh = _pintar(corpo.mesh, cores)
+	corpo.material_override = Malha.material()
+	corpo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return cena
+
+
+func na_cabeca(malha: Mesh) -> void:
+	var osso := BoneAttachment3D.new()
+	find_children("*", "Skeleton3D", true, false)[0].add_child(osso)
+	osso.bone_name = "Head"
+	var no := MeshInstance3D.new()
+	no.mesh = malha
+	no.material_override = Malha.material()
+	no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	osso.add_child(no)
 
 
 func acordar() -> void:

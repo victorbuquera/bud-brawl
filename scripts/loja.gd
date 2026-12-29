@@ -4,6 +4,7 @@ extends ColorRect
 
 signal porta_aberta
 signal passeio_pedido
+signal som_pedido
 signal mexeu(som: String)
 
 const ESPERA := 400
@@ -21,6 +22,8 @@ const FLORES: Array[Texture2D] = [preload("res://icones/flor.svg"), preload("res
 
 var progresso: Progresso
 var na_estufa := false
+var no_aquario := false
+var _aquario := Aquario.new()
 ## Última semente cruzada, anunciada no alto da estufa até sair da aba.
 var _nasceu := -1
 var _ouro := Label.new()
@@ -63,8 +66,10 @@ func _init(tema: Theme) -> void:
 	Tela._texto(_ouro, 25)
 	_ouro.add_theme_color_override("font_color", Tela.OURO)
 	moedas.add_child(_ouro)
+	topo.add_child(Tela.botao_de_som(func() -> void: som_pedido.emit()))
 	_vitrine.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	frente.add_child(_vitrine)
+	frente.add_child(_aquario)
 	_vitrine.add_child(Toldo.new())
 	var lado := VBoxContainer.new()
 	lado.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -73,10 +78,10 @@ func _init(tema: Theme) -> void:
 	_corpo.add_child(lado)
 	var abas := HBoxContainer.new()
 	lado.add_child(abas)
-	for i in 2:
-		var b := _botao(["Loja", "Estufa"][i], func() -> void: _trocar(i == 1))
+	for i in 3:
+		var b := _botao(["Loja", "Estufa", "Aquário"][i], func() -> void: _trocar(i == 1, i == 2))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.icon = [preload("res://icones/ouro.svg"), preload("res://icones/flor.svg")][i]
+		b.icon = [preload("res://icones/ouro.svg"), preload("res://icones/flor.svg"), preload("res://icones/peixe.svg")][i]
 		b.add_theme_constant_override("icon_max_width", 28)
 		b.add_theme_font_size_override("font_size", 22)
 		abas.add_child(b)
@@ -135,6 +140,7 @@ func _arrumar() -> void:
 	var em_pe := size.y > size.x
 	_corpo.vertical = em_pe
 	_vitrine.custom_minimum_size.y = clampf(size.y - 790.0, 230.0, 360.0) if em_pe else 0.0
+	_aquario.custom_minimum_size.y = _vitrine.custom_minimum_size.y
 	var lados := int(maxf(14.0, (size.x - (560.0 if em_pe else 1300.0)) * 0.5))
 	_margem.add_theme_constant_override("margin_left", lados)
 	_margem.add_theme_constant_override("margin_right", lados)
@@ -146,14 +152,18 @@ func folga_do_topo(quanto: int) -> void:
 	_cuidado.folga = quanto
 
 
-func _trocar(estufa: bool) -> void:
+func _trocar(estufa: bool, aquario := false) -> void:
+	no_aquario = aquario and progresso.estufa_aberta()
 	na_estufa = estufa and progresso.estufa_aberta()
 	estufa = na_estufa
 	_nasceu = -1
-	_abas[1].disabled = not progresso.estufa_aberta()
+	for i in [1, 2]:
+		_abas[i].disabled = not progresso.estufa_aberta()
+	_vitrine.visible = not no_aquario
+	_aquario.visible = no_aquario
 	_vitrine.mostrar_estufa(estufa)
-	for i in 2:
-		var acesa := (i == 1) == estufa
+	for i in 3:
+		var acesa: bool = i == (2 if no_aquario else int(estufa))
 		for estado: String in ["normal", "hover"]:
 			_abas[i].add_theme_stylebox_override(estado, Tela.caixa(Color("3f7d55") if acesa else Color("1f4038"), Tela.OURO if acesa else Color("3a6b5a"), 3 if acesa else 2, 14))
 	_refazer()
@@ -180,9 +190,18 @@ func _sair() -> void:
 func _refazer() -> void:
 	_ouro.text = str(progresso.ouro)
 	_abas[1].text = "Estufa" if progresso.marcos.has("plantou") else "Estufa nova!" if progresso.estufa_aberta() else "Jogue para abrir"
+	_abas[2].text = "Aquário!" if range(Pescaria.PEIXES.size()).any(progresso.pode_morar) else "Aquário"
 	_vitrine.atualizar(progresso)
+	_aquario.atualizar(progresso)
 	Tela._esvaziar(_lista)
-	if na_estufa:
+	if no_aquario:
+		var peixario := Peixario.new()
+		peixario.montar(progresso, func(qual: int) -> void:
+			if progresso.colocar_no_aquario(qual):
+				mexeu.emit("agua")
+				_refazer.call_deferred())
+		_lista.add_child(peixario)
+	elif na_estufa:
 		var novidade := _novidade()
 		if novidade != "":
 			_lista.add_child(_faixa(novidade))
@@ -213,6 +232,8 @@ func _novidade() -> String:
 		return "A estufa abriu! Plante uma flor:\nela cresce enquanto você joga."
 	if not progresso.marcos.has("cuidou") and range(progresso.vasos.size()).any(progresso.pode_cuidar):
 		return "Toque em Cuidar: capricho vira estrela,\ne estrela vira ouro na entrega."
+	if progresso.cidade.raras > 0:
+		return "O cachorro achou uma semente rara!\nPlante em Rara: é uma híbrida de 2 estrelas."
 	if progresso.sabe_cruzar() and progresso.hibridas.is_empty():
 		return "Agora você sabe cruzar!\nJunte duas flores e libere outra semente."
 	return ""
@@ -300,6 +321,13 @@ func _vaso(i: int) -> Control:
 			b.add_theme_constant_override("icon_max_width", 34)
 			b.disabled = progresso.ouro < custo
 			opcoes.append(b)
+		if progresso.cidade.raras > 0:
+			var rara := _botao("Rara x%d" % progresso.cidade.raras, func() -> void: _tentar(progresso.plantar_rara(i), "plantar", "", i))
+			rara.icon = preload("res://icones/sementes.svg")
+			rara.add_theme_constant_override("icon_max_width", 34)
+			for estado: String in ["normal", "hover"]:
+				rara.add_theme_stylebox_override(estado, Tela.caixa(Color("4a3a16"), Tela.OURO, 2, 12))
+			opcoes.append(rara)
 		return _linha(preload("res://icones/vaso.svg"), "Vaso vazio", "", opcoes)
 	var dados := Progresso.FLORES[v.flor]
 	if progresso.pronta(i):
@@ -320,7 +348,7 @@ func _estoque() -> Control:
 	linha.add_theme_constant_override("h_separation", 26)
 	caixa.add_child(linha)
 	for flor in FLORES.size():
-		if not progresso.liberada(flor):
+		if not progresso.liberada(flor) and progresso.estoque[flor] == 0:
 			continue
 		var coluna := VBoxContainer.new()
 		linha.add_child(coluna)
