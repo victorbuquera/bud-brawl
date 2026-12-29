@@ -6,7 +6,7 @@ extends TextureRect
 const PECAS := "res://modelos/loja/%s"
 const ESTUFA := 18.0
 const TERRA := Color("5a3a28")
-const CORES: Array[Color] = [Color("7cc95a"), Color("8f66dc"), Color("c8f04a")]
+const CORES: Array[Color] = [Color("7cc95a"), Color("8f66dc"), Color("c8f04a"), Color("ffd84a"), Color("ff8fc0"), Color("4fd0c0")]
 const MOLHADA := Color("3a241a")
 const PLACAS := 5
 const ALTURA_DA_LUZ := 3.62
@@ -367,7 +367,7 @@ static func _vaso(flor: int, crescida: float, regado: bool) -> ArrayMesh:
 	m.disco(0.48, 0.63, 10, MOLHADA if regado else TERRA)
 	if flor < 0:
 		return m.pronta()
-	var porte: Vector3 = [Vector3(1.0, 1.0, 1.0), Vector3(1.15, 0.85, 1.15), Vector3(0.85, 1.25, 0.85)][flor]
+	var porte: Vector3 = [Vector3(1.0, 1.0, 1.0), Vector3(1.15, 0.85, 1.15), Vector3(0.85, 1.25, 0.85), Vector3(1.05, 1.1, 1.05), Vector3(1.15, 0.95, 1.15), Vector3(0.95, 1.15, 0.95)][flor]
 	m.transformacao = Transform3D(Basis.from_scale(porte * lerpf(0.35, 1.08, crescida)), Vector3(0, 0.62, 0))
 	m.vara(Vector3.ZERO, Vector3(0, 0.95, 0), 0.07, 0.04, 5, Planta.ESCURO)
 	Planta.saia(m, 0.2, 0.62, 5, 0.0)

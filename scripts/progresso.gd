@@ -2,7 +2,7 @@ class_name Progresso
 extends RefCounted
 ## O que fica de uma partida para a outra: ouro, melhorias, estufa e estoque.
 
-enum Flor { CASA, INDICA, SATIVA }
+enum Flor { CASA, INDICA, SATIVA, MEIO_A_MEIO, COLO_DE_VO, PUXA_PAPO }
 
 const ARQUIVO := "user://progresso.cfg"
 const COLHEITA := 3
@@ -17,7 +17,16 @@ const FLORES: Array[Dictionary] = [
 	{ "nome": "Flor da casa", "custo": 0, "tempo": 60.0, "preco": 1.5 },
 	{ "nome": "Indica", "custo": 40, "tempo": 120.0, "preco": 2.0 },
 	{ "nome": "Sativa", "custo": 40, "tempo": 120.0, "preco": 2.0 },
+	{ "nome": "Meio a Meio", "custo": 70, "tempo": 150.0, "preco": 2.5 },
+	{ "nome": "Colo de Vó", "custo": 60, "tempo": 150.0, "preco": 2.25 },
+	{ "nome": "Puxa-Papo", "custo": 60, "tempo": 150.0, "preco": 2.25 },
 ]
+## Cruzar gasta uma flor de cada e libera a semente para sempre.
+const RECEITAS := {
+	Flor.MEIO_A_MEIO: { "pais": [Flor.INDICA, Flor.SATIVA], "efeito": "Na entrega: resistência e velocidade" },
+	Flor.COLO_DE_VO: { "pais": [Flor.CASA, Flor.INDICA], "efeito": "Na entrega: cura e resistência" },
+	Flor.PUXA_PAPO: { "pais": [Flor.CASA, Flor.SATIVA], "efeito": "Na entrega: velocidade e ímã" },
+}
 const MELHORIAS: Array[Dictionary] = [
 	{ "chave": "vida", "nome": "Café da manhã", "texto": "+10 de vida máxima", "custo": 60, "maximo": 5 },
 	{ "chave": "dano", "nome": "Muque", "texto": "+5% de dano em tudo", "custo": 80, "maximo": 5 },
@@ -32,8 +41,12 @@ const MELHORIAS: Array[Dictionary] = [
 var ouro := 0
 var niveis := {}
 ## Quantas flores de cada tipo e, em `_finas`, quantas de cada estrela.
-var estoque: Array[int] = [0, 0, 0]
-var _finas: Array[Array] = [[0, 0], [0, 0], [0, 0]]
+var estoque: Array[int] = [0, 0, 0, 0, 0, 0]
+var _finas: Array[Array] = [[0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]
+var hibridas: Array[int] = []
+## O que já se fez pela primeira vez: partida, plantou, cuidou, exposicao.
+## É o que vai abrindo a estufa aos poucos.
+var marcos := {}
 ## Cada vaso: { flor, falta, regado, estrelas }; flor -1 é vaso vazio.
 var vasos: Array[Dictionary] = []
 ## Vazio não grava nada: os testes não podem mexer no progresso de verdade.
@@ -64,9 +77,10 @@ func comprar(melhoria: Dictionary) -> bool:
 
 
 func plantar(i: int, flor: Flor) -> bool:
-	if vasos[i].flor >= 0 or not _pagar(FLORES[flor].custo):
+	if vasos[i].flor >= 0 or not liberada(flor) or not _pagar(FLORES[flor].custo):
 		return false
 	vasos[i] = { "flor": flor, "falta": FLORES[flor].tempo, "regado": false, "estrelas": 1 }
+	marcos.plantou = true
 	gravar()
 	return true
 
@@ -80,6 +94,7 @@ func cuidar(i: int, estrelas: int) -> bool:
 	if not pode_cuidar(i):
 		return false
 	vasos[i].regado = true
+	marcos.cuidou = true
 	vasos[i].estrelas = maxi(vasos[i].estrelas, estrelas)
 	gravar()
 	return true
@@ -97,6 +112,8 @@ func colher(i: int) -> bool:
 	if not pronta(i):
 		return false
 	guardar_flores(vasos[i].flor, vasos[i].estrelas, COLHEITA)
+	if vasos[i].estrelas == ESTRELAS:
+		marcos.exposicao = true
 	vasos[i] = _vazio()
 	gravar()
 	return true
@@ -104,6 +121,7 @@ func colher(i: int) -> bool:
 
 ## As plantas crescem com o tempo jogado, não com o relógio do aparelho.
 func fechar_partida(ganho: int, segundos: float) -> void:
+	marcos.partida = true
 	ouro += ganho
 	for v in vasos:
 		if v.flor >= 0:
@@ -137,6 +155,36 @@ func quantas(flor: Flor, estrelas: int) -> int:
 	return _finas[flor][estrelas - 2] if estrelas > 1 else estoque[flor] - _finas[flor][0] - _finas[flor][1]
 
 
+func estufa_aberta() -> bool:
+	return marcos.has("partida")
+
+
+func sabe_cruzar() -> bool:
+	return marcos.has("exposicao")
+
+
+func liberada(flor: int) -> bool:
+	return not RECEITAS.has(flor) or flor in hibridas
+
+
+func pode_cruzar(flor: int) -> bool:
+	return sabe_cruzar() and not liberada(flor) and RECEITAS[flor].pais.all(func(pai: int) -> bool: return estoque[pai] > 0)
+
+
+## Usa as flores com menos estrelas: as boas ficam para as entregas.
+func cruzar(flor: int) -> bool:
+	if not pode_cruzar(flor):
+		return false
+	for pai: int in RECEITAS[flor].pais:
+		for estrelas in range(1, ESTRELAS + 1):
+			if quantas(pai, estrelas) > 0:
+				guardar_flores(pai, estrelas, -1)
+				break
+	hibridas.append(flor)
+	gravar()
+	return true
+
+
 func melhor(flor: Flor) -> int:
 	for estrelas in range(ESTRELAS, 1, -1):
 		if quantas(flor, estrelas) > 0:
@@ -163,6 +211,8 @@ func gravar() -> void:
 	c.set_value("estufa", "estoque", estoque)
 	c.set_value("estufa", "finas", _finas)
 	c.set_value("estufa", "vasos", vasos)
+	c.set_value("estufa", "hibridas", hibridas)
+	c.set_value("estufa", "marcos", marcos)
 	var erro := c.save(_arquivo)
 	if erro != OK:
 		push_error("Não deu para gravar o progresso: %s" % error_string(erro))
@@ -189,6 +239,17 @@ func _ler() -> void:
 	for v: Dictionary in c.get_value("estufa", "vasos", []):
 		var flor := int(v.get("flor", -1))
 		vasos.append({ "flor": flor, "falta": float(v.get("falta", 0.0)), "regado": bool(v.get("regado", false)), "estrelas": clampi(int(v.get("estrelas", 1)), 1, ESTRELAS) } if flor in Flor.values() else _vazio())
+	for flor in c.get_value("estufa", "hibridas", []):
+		if RECEITAS.has(int(flor)) and int(flor) not in hibridas:
+			hibridas.append(int(flor))
+	if c.has_section_key("estufa", "marcos"):
+		marcos = c.get_value("estufa", "marcos")
+	else:
+		# Progresso de antes dos marcos: quem já jogava não perde a estufa.
+		if comecou():
+			marcos.partida = true
+		if range(estoque.size()).any(func(flor: int) -> bool: return quantas(flor, ESTRELAS) > 0):
+			marcos.exposicao = true
 
 
 func _pagar(quanto: int) -> bool:

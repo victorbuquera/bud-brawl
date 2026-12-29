@@ -843,8 +843,8 @@ func _testar_loja() -> void:
 	verificar("a flor de três estrelas sai primeiro", p.melhor(Progresso.Flor.INDICA) == 3 and p.melhor(Progresso.Flor.CASA) == 1)
 	p.entregar_flor(Progresso.Flor.INDICA, 3)
 	verificar("entregar tira só a flor daquela estrela", p.estoque[1] == 2 and p.quantas(1, 3) == 2 and p.quantas(1, 1) == 0)
-	p._finas.assign([[0, 0], [0, 0], [0, 0]])
-	p.estoque.assign([0, 1, 0])
+	p._finas.assign([[0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]])
+	p.estoque.assign([0, 1, 0, 0, 0, 0])
 	jogo.entregas.avancar(Entregas.PRIMEIRA + 1.0)
 	jogo.jogador.position = jogo.entregas._ponto.position
 	jogo.entregas.avancar(0.01)
@@ -1211,6 +1211,93 @@ func _testar_novos_inimigos() -> void:
 	jogo.reiniciar()
 
 
+func _testar_cruzamento() -> void:
+	const ARQUIVO := "user://teste_progresso.cfg"
+	DirAccess.remove_absolute(ARQUIVO)
+	var p := Progresso.new(ARQUIVO)
+	var loja := jogo.tela.loja
+	jogo.reiniciar()
+	jogo.set_process(false)
+	p.ouro = 500
+	loja.abrir(p)
+	loja._trocar(true)
+	verificar("antes da primeira partida a estufa está fechada", not loja.na_estufa and loja._abas[1].disabled)
+	p.fechar_partida(0, 10.0)
+	loja._trocar(true)
+	verificar("depois da primeira partida a estufa abre e avisa", loja.na_estufa and loja._novidade().begins_with("A estufa abriu"))
+	for q in 40:
+		await process_frame
+	await foto("estufa_nova")
+	verificar("híbrida não cruzada não se planta", not p.plantar(0, Progresso.Flor.MEIO_A_MEIO) and not p.cruzar(Progresso.Flor.MEIO_A_MEIO))
+	p.plantar(0, Progresso.Flor.INDICA)
+	verificar("com a primeira planta vem a dica do cuidado", loja._novidade().begins_with("Toque em Cuidar"))
+	p.cuidar(0, 2)
+	p.vasos[0].falta = 0.0
+	p.colher(0)
+	verificar("duas estrelas ainda não ensinam a cruzar", not p.sabe_cruzar())
+	p.plantar(0, Progresso.Flor.SATIVA)
+	p.cuidar(0, 3)
+	p.vasos[0].falta = 0.0
+	p.colher(0)
+	p.guardar_flores(Progresso.Flor.INDICA, 1, 1)
+	loja._refazer()
+	verificar("a colheita de três estrelas ensina a cruzar", p.sabe_cruzar() and p.pode_cruzar(Progresso.Flor.MEIO_A_MEIO) and not p.pode_cruzar(Progresso.Flor.PUXA_PAPO))
+	for q in 5:
+		await process_frame
+	await foto("cruzar_antes")
+	var botoes := loja._lista.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == "Cruzar")
+	botoes[0].pressed.emit()
+	verificar("cruzar gasta uma flor de cada, a mais simples primeiro", p.liberada(Progresso.Flor.MEIO_A_MEIO) and p.quantas(1, 1) == 0 and p.quantas(1, 2) == 3 and p.estoque[2] == 2)
+	verificar("não se cruza a mesma duas vezes", not p.cruzar(Progresso.Flor.MEIO_A_MEIO))
+	for q in 40:
+		await process_frame
+	await foto("cruzar_depois")
+	p.guardar_flores(Progresso.Flor.CASA, 1, 2)
+	p.cruzar(Progresso.Flor.COLO_DE_VO)
+	p.cruzar(Progresso.Flor.PUXA_PAPO)
+	p.ouro = 999
+	verificar("a semente liberada se planta", p.plantar(0, Progresso.Flor.MEIO_A_MEIO) and p.ouro == 929)
+	p.vasos[0].falta = 0.0
+	p.plantar(1, Progresso.Flor.COLO_DE_VO)
+	p.vasos[1].falta = 10.0
+	for m in 3:
+		p.comprar(Progresso.MELHORIAS[5])
+	p.niveis["vaso"] = 3
+	p._completar_vasos()
+	p.vasos[2] = { "flor": Progresso.Flor.PUXA_PAPO, "falta": 5.0, "regado": false, "estrelas": 1 }
+	for flor in [3, 4, 5]:
+		p.guardar_flores(flor, 3, 2)
+	p.gravar()
+	var lido := Progresso.new(ARQUIVO)
+	verificar("sementes e marcos voltam do arquivo", lido.hibridas == p.hibridas and lido.marcos == p.marcos and lido.estoque == p.estoque and lido.vasos == p.vasos)
+	loja._refazer()
+	for q in 5:
+		await process_frame
+	verificar("a lista com tudo aberto não passa da largura", loja._lista.size.x <= loja.size.x and loja._lista.get_children().all(func(c: Control) -> bool: return c.get_global_rect().end.x <= loja.size.x))
+	await foto("estufa_tudo")
+	loja.hide()
+	jogo.progresso = p
+	for caso: Array in [[3, true, true], [4, true, false], [5, false, true]]:
+		jogo.resistente = 0.0
+		jogo.ligeiro = 0.0
+		jogo.vida = 40.0
+		jogo.entregas.flor = caso[0]
+		jogo.entregas.estrelas = 3
+		jogo.entregas._entregar()
+		verificar("%s dá os poderes certos" % Progresso.FLORES[caso[0]].nome, (jogo.resistente > 0.0) == caso[1] and (jogo.ligeiro > 0.0) == caso[2] and (jogo.vida > 40.0) == (caso[0] == 4) and p.quantas(caso[0], 3) == 1)
+	await foto("entrega_hibrida")
+	var velho := ConfigFile.new()
+	velho.set_value("loja", "ouro", 10)
+	velho.set_value("estufa", "estoque", [2, 1, 0])
+	velho.save(ARQUIVO)
+	lido = Progresso.new(ARQUIVO)
+	verificar("progresso antigo mantém a estufa aberta e as flores", lido.estufa_aberta() and lido.estoque == [2, 1, 0, 0, 0, 0] and not lido.sabe_cruzar())
+	DirAccess.remove_absolute(ARQUIVO)
+	jogo.progresso = Progresso.new()
+	jogo.set_process(true)
+	jogo.reiniciar()
+
+
 func _testar_ouro_visivel() -> void:
 	jogo.reiniciar()
 	for i in 6:
@@ -1570,6 +1657,7 @@ func _rodar() -> void:
 	await _testar_pausa()
 	await _testar_novas_armas()
 	await _testar_novos_inimigos()
+	await _testar_cruzamento()
 	await _testar_ouro_visivel()
 	await _testar_loja_na_pausa()
 	await _testar_melhorias()

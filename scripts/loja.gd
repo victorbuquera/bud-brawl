@@ -16,10 +16,12 @@ const ICONES := {
 	"chance": preload("res://icones/larica.svg"),
 	"quantum": preload("res://icones/quantum.svg"),
 }
-const FLORES: Array[Texture2D] = [preload("res://icones/flor.svg"), preload("res://icones/indica.svg"), preload("res://icones/sativa.svg")]
+const FLORES: Array[Texture2D] = [preload("res://icones/flor.svg"), preload("res://icones/indica.svg"), preload("res://icones/sativa.svg"), preload("res://icones/meio_a_meio.svg"), preload("res://icones/colo_de_vo.svg"), preload("res://icones/puxa_papo.svg")]
 
 var progresso: Progresso
 var na_estufa := false
+## Última semente cruzada, anunciada no alto da estufa até sair da aba.
+var _nasceu := -1
 var _ouro := Label.new()
 var _abas: Array[Button] = []
 var _lista := VBoxContainer.new()
@@ -132,7 +134,10 @@ func folga_do_topo(quanto: int) -> void:
 
 
 func _trocar(estufa: bool) -> void:
-	na_estufa = estufa
+	na_estufa = estufa and progresso.estufa_aberta()
+	estufa = na_estufa
+	_nasceu = -1
+	_abas[1].disabled = not progresso.estufa_aberta()
 	_vitrine.mostrar_estufa(estufa)
 	for i in 2:
 		var acesa := (i == 1) == estufa
@@ -161,12 +166,21 @@ func _sair() -> void:
 
 func _refazer() -> void:
 	_ouro.text = str(progresso.ouro)
+	_abas[1].text = "Estufa" if progresso.marcos.has("plantou") else "Estufa nova!" if progresso.estufa_aberta() else "Jogue para abrir"
 	_vitrine.atualizar(progresso)
 	Tela._esvaziar(_lista)
 	if na_estufa:
+		var novidade := _novidade()
+		if novidade != "":
+			_lista.add_child(_faixa(novidade))
 		for i in progresso.vasos.size():
 			_lista.add_child(_vaso(i))
 		_lista.add_child(_estoque())
+		if progresso.sabe_cruzar():
+			for flor: int in Progresso.RECEITAS:
+				_lista.add_child(_receita(flor))
+		elif progresso.marcos.has("cuidou"):
+			_lista.add_child(_faixa("Colha uma planta de 3 estrelas\npara aprender a cruzar variedades.", false))
 	else:
 		_grade = GridContainer.new()
 		_grade.columns = 2
@@ -176,6 +190,48 @@ func _refazer() -> void:
 		_lista.add_child(_grade)
 		for m in Progresso.MELHORIAS:
 			_grade.add_child(_melhoria(m))
+
+
+## Uma dica por vez, só enquanto a pessoa ainda não fez aquilo.
+func _novidade() -> String:
+	if _nasceu >= 0:
+		return "Nasceu a %s!\nA semente é sua para sempre." % Progresso.FLORES[_nasceu].nome
+	if not progresso.marcos.has("plantou"):
+		return "A estufa abriu! Plante uma flor:\nela cresce enquanto você joga."
+	if not progresso.marcos.has("cuidou") and range(progresso.vasos.size()).any(progresso.pode_cuidar):
+		return "Toque em Cuidar: capricho vira estrela,\ne estrela vira ouro na entrega."
+	if progresso.sabe_cruzar() and progresso.hibridas.is_empty():
+		return "Agora você sabe cruzar!\nJunte duas flores e libere outra semente."
+	return ""
+
+
+static func _faixa(texto: String, destaque := true) -> Control:
+	var quadro := PanelContainer.new()
+	quadro.mouse_filter = Control.MOUSE_FILTER_PASS
+	quadro.add_theme_stylebox_override("panel", Tela.caixa(Color("4a3a16") if destaque else Color("1f4038"), Tela.OURO if destaque else Color("3a6b5a"), 2, 16, 8))
+	var l := _rotulo(texto, 18, Tela.OURO if destaque else Color("c9e8d4"))
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	quadro.add_child(l)
+	return quadro
+
+
+func _receita(flor: int) -> Control:
+	var dados: Dictionary = Progresso.RECEITAS[flor]
+	var minha := progresso.liberada(flor)
+	var pode := progresso.pode_cruzar(flor)
+	var b := _botao("Liberada" if minha else "Cruzar" if pode else "Falta flor", func() -> void:
+		if progresso.cruzar(flor):
+			_nasceu = flor
+			_tentar(true, "conquista"))
+	b.disabled = not pode
+	if pode:
+		b.add_theme_stylebox_override("normal", Tela.caixa(Color("3f9e3b"), Tela.VERDE, 2, 12))
+		b.add_theme_stylebox_override("hover", Tela.caixa(Color("4fb84a"), Tela.VERDE, 2, 12))
+	var pais: Array = dados.pais.map(func(pai: int) -> String: return Progresso.FLORES[pai].nome)
+	var linha := _linha(FLORES[flor], Progresso.FLORES[flor].nome if minha else " + ".join(pais), dados.efeito, [b])
+	if not minha:
+		linha.get_child(0).get_child(0).modulate = Color(0.12, 0.1, 0.2)
+	return linha
 
 
 func _melhoria(m: Dictionary) -> Control:
@@ -223,6 +279,8 @@ func _vaso(i: int) -> Control:
 	if v.flor < 0:
 		var opcoes: Array[Button] = []
 		for flor in Progresso.FLORES.size():
+			if not progresso.liberada(flor):
+				continue
 			var custo: int = Progresso.FLORES[flor].custo
 			var b := _botao("Grátis" if custo == 0 else str(custo), func() -> void: _tentar(progresso.plantar(i, flor), "plantar", "", i))
 			b.icon = FLORES[flor]
@@ -243,11 +301,14 @@ func _estoque() -> Control:
 	var texto := _rotulo("Estoque para entregar. Quanto mais estrelas, mais\nouro na entrega e mais tempo de poder.", 15, Color("d9cdf2"))
 	texto.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	caixa.add_child(texto)
-	var linha := HBoxContainer.new()
-	linha.alignment = BoxContainer.ALIGNMENT_CENTER
-	linha.add_theme_constant_override("separation", 26)
+	var linha := GridContainer.new()
+	linha.columns = 3
+	linha.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	linha.add_theme_constant_override("h_separation", 26)
 	caixa.add_child(linha)
 	for flor in FLORES.size():
+		if not progresso.liberada(flor):
+			continue
 		var coluna := VBoxContainer.new()
 		linha.add_child(coluna)
 		var total := HBoxContainer.new()
@@ -334,11 +395,16 @@ func _linha(icone: Texture2D, titulo: String, texto: String, botoes: Array, cres
 		barra.add_theme_stylebox_override("background", Tela.caixa(Color("0e1f1b"), Color("35604f"), 1, 7))
 		barra.add_theme_stylebox_override("fill", Tela.caixa(Tela.VERDE, Tela.VERDE, 0, 7))
 		meio.add_child(barra)
+	var onde: Container = linha
+	if botoes.size() > 3:
+		onde = GridContainer.new()
+		onde.columns = 3
+		linha.add_child(onde)
 	for b: Button in botoes:
 		b.custom_minimum_size = Vector2(96, 50)
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		b.mouse_filter = Control.MOUSE_FILTER_PASS
-		linha.add_child(b)
+		onde.add_child(b)
 	return quadro
 
 

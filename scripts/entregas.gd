@@ -10,6 +10,12 @@ const PRAZO := 40.0
 const RAIO := 1.5
 const MOEDAS := 10
 const MARGEM := 3.0
+const CURA := 30.0
+const RESUMOS := {
+	Progresso.Flor.MEIO_A_MEIO: "Couro grosso e pé ligeiro.",
+	Progresso.Flor.COLO_DE_VO: "Vida de volta e couro grosso.",
+	Progresso.Flor.PUXA_PAPO: "Pé ligeiro, e vem tudo junto.",
+}
 const PEDIDOS: Array[String] = ["potinho de flor", "beque pré-enrolado", "óleo pro joelho da vó", "seda e piteira, de novo", "dichavador novo", "cinzeiro em forma de pé"]
 
 var jogo: Principal
@@ -120,13 +126,24 @@ func _entregar() -> void:
 	jogo.avisar("Entregue! +%d de ouro" % valor, 2.5, preload("res://icones/ouro.svg"))
 	if flor >= 0:
 		jogo.progresso.entregar_flor(flor, estrelas)
-		if flor == Progresso.Flor.INDICA:
-			jogo.usar_item(ItemChao.Tipo.INDICA)
-			jogo.resistente *= Progresso.DURA[estrelas - 1]
-		elif flor == Progresso.Flor.SATIVA:
-			jogo.usar_item(ItemChao.Tipo.SATIVA)
-			jogo.ligeiro *= Progresso.DURA[estrelas - 1]
+		_dar_poder(valor)
 	_descansar(INTERVALO)
+
+
+func _dar_poder(valor: int) -> void:
+	var dura := Progresso.DURA[estrelas - 1]
+	if flor in [Progresso.Flor.INDICA, Progresso.Flor.MEIO_A_MEIO, Progresso.Flor.COLO_DE_VO]:
+		jogo.usar_item(ItemChao.Tipo.INDICA)
+		jogo.resistente *= dura
+	if flor in [Progresso.Flor.SATIVA, Progresso.Flor.MEIO_A_MEIO, Progresso.Flor.PUXA_PAPO]:
+		jogo.usar_item(ItemChao.Tipo.SATIVA)
+		jogo.ligeiro *= dura
+	if flor == Progresso.Flor.COLO_DE_VO:
+		jogo.vida = minf(jogo.vida_maxima(), jogo.vida + CURA * dura)
+	if flor == Progresso.Flor.PUXA_PAPO:
+		jogo.usar_item(ItemChao.Tipo.IMA)
+	if Progresso.RECEITAS.has(flor):
+		jogo.avisar("%s: +%d de ouro!\n%s" % [Progresso.FLORES[flor].nome, valor, RESUMOS[flor]], 3.0, Loja.FLORES[flor], Tela.OURO)
 
 
 func _descansar(quanto: float) -> void:
