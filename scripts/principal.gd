@@ -17,6 +17,7 @@ const BONUS: Array[Dictionary] = [
 ]
 const BONUS_MAXIMO := 5
 const CURA_COMIDA := 30.0
+const CURA_AGUA := 8.0
 const INTERVALO_MORDIDA := 0.6
 const MAXIMO_ITENS_CHAO := 12
 const CAMERA_BASE := Vector3(0, 17.3, 10)
@@ -264,9 +265,27 @@ func reiniciar() -> void:
 	horda.definir_anel(14.0, 18.0)
 	_recolher_armas()
 	equipar(Estilingue.new())
+	_equipar_da_loja()
 	colocar_item(Folha.new(), LUGAR_DA_FOLHA)
-	por_achar.assign([Isqueiro, Cachimbo, Vaso, Ventilador, Bastao, Dichavador, Gambiarra, Regador, Tesoura, Vaporizador, Trepadeira, Sementes])
+	por_achar.assign([Isqueiro, Cachimbo, Vaso, Ventilador, Bastao, Dichavador, Gambiarra, Regador, Tesoura, Vaporizador, Trepadeira, Sementes, Bandeja, Polen])
 	medidor.zerar()
+
+
+## A Quantum Board é da loja: comprada uma vez, vai junto em toda partida.
+func _equipar_da_loja() -> bool:
+	if progresso.nivel("quantum") <= 0 or tem(QuantumBoard):
+		return false
+	equipar(QuantumBoard.new())
+	return true
+
+
+## Ouro da partida que ainda não foi depositado na loja.
+func ouro_na_mao() -> int:
+	return maxi(0, horda.ouro() - _ouro_guardado)
+
+
+func proteger(segundos: float) -> void:
+	_protegido = maxf(_protegido, segundos)
 
 
 func vida_maxima() -> float:
@@ -366,6 +385,12 @@ func usar_item(tipo: ItemChao.Tipo) -> void:
 			socorro.chamar_aviao()
 		ItemChao.Tipo.FUMACA:
 			socorro.soltar_fumaca()
+		ItemChao.Tipo.AGUA:
+			especiais.beber()
+			vida = minf(vida_maxima(), vida + CURA_AGUA)
+			fagulhas.estourar(jogador.position + Vector3.UP, 14, Fagulhas.BRILHO, 3.5, 0.15, 0.7, 5.0)
+			sons.tocar("agua")
+			avisar("Água! A língua voltou.", 1.8, preload("res://icones/agua.svg"), Tela.AZUL)
 		ItemChao.Tipo.INDICA:
 			resistente = DURA_INDICA
 			_ganhar_poder("Indica! Couro grosso:\nmordida dói bem menos.", preload("res://icones/indica.svg"), Fagulhas.INDICA)
@@ -600,6 +625,8 @@ func _voltar_da_loja() -> void:
 	_aplicar_melhorias()
 	vida = minf(vida_maxima(), vida + 10.0 * (progresso.nivel("vida") - _antes_da_loja[0]))
 	_segundas_chances += progresso.nivel("chance") - _antes_da_loja[1]
+	if _equipar_da_loja():
+		_atualizar_textos()
 
 
 ## Fecha a partida pela pausa: o ouro juntado fica, como na derrota.
@@ -768,6 +795,8 @@ func _pegar_tudo() -> void:
 		pegar_item(item)
 	for tipo in por_achar.duplicate():
 		ganhar_arma(tipo)
+	if not tem(QuantumBoard):
+		equipar(QuantumBoard.new())
 
 
 func _ensinar() -> void:
@@ -864,7 +893,7 @@ func _process(dt: float) -> void:
 		especiais.avancar(dt)
 	_cuidar_dos_poderes(dt)
 	for a in armas:
-		a.avancar(dt * jogador.pressa * clima.ajuda(a) * (1.0 + 0.06 * bonus.get("cafe", 0)))
+		a.avancar(dt * jogador.pressa * clima.ajuda(a) * especiais.rega(a) * (1.0 + 0.06 * bonus.get("cafe", 0)))
 	if not modo_teste:
 		horda.definir_alvo(mini(HORDA_MAXIMA, HORDA_INICIAL + int(_tempo * 0.8 + _tempo * _tempo * 0.009)))
 	var folha := _folha()
@@ -900,7 +929,7 @@ func _atualizar_textos() -> void:
 	_proximo_texto = Time.get_ticks_msec() / 1000.0 + 0.2
 	tela.placar(nivel, abates(), horda.ouro(), int(_tempo))
 	tela.mostrar_armas(armas, armas.filter(func(a: Arma) -> bool: return clima.ajuda(a) > 1.0))
-	var poderes := { preload("res://icones/indica.svg"): resistente, preload("res://icones/sativa.svg"): ligeiro, preload("res://icones/baseado.svg"): invencivel, preload("res://icones/bau.svg"): desafio.resta, }
+	var poderes := { preload("res://icones/indica.svg"): resistente, preload("res://icones/sativa.svg"): ligeiro, preload("res://icones/baseado.svg"): invencivel, preload("res://icones/bau.svg"): desafio.resta, preload("res://icones/boca_seca.svg"): especiais.sede }
 	if clima.tipo != Clima.Tipo.NADA:
 		poderes[clima.icone()] = clima.resta
 	tela.mostrar_poderes(poderes)

@@ -31,6 +31,14 @@ constexpr float DANO_COM_ESCUDO = 0.2f;
 constexpr float DISTANCIA_COZINHEIRO = 6.0f;
 constexpr float ENTRE_FRITURAS = 4.5f;
 constexpr int POR_FRITURA = 5;
+constexpr float PRAZO_BOLETO = 14.0f;
+constexpr float ENTRE_JUROS = 8.0f;
+constexpr float PRESSA_JUROS = 0.7f;
+constexpr float VELOCIDADE_VENCIDO = 3.6f;
+// Molhada, a Boca Seca amolece.
+constexpr float DANO_BOCA_MOLHADA = 2.0f;
+constexpr float VOLTA_TONTO = 5.0f;
+constexpr float LERDEZA_TONTO = 0.6f;
 constexpr float DURACAO_MOLHADO = 4.0f;
 constexpr float SALTO_RAIO = 3.4f;
 constexpr float CHANCE_OURO = 0.2f;
@@ -53,7 +61,7 @@ void HordaNucleo::configurar(int nova_capacidade, float nova_meia_arena) {
 	inicio.assign((size_t)lado * lado + 1, 0);
 	obstaculos.clear();
 	obstaculos_da_celula.assign((size_t)lado * lado, {});
-	for (auto *v : { &x, &z, &dir_x, &dir_z, &recuo_x, &recuo_z, &vida, &brilho, &espera, &fase, &velocidade, &fogo, &brasa, &nascendo, &lento, &molhado, &escudo, &papel, &relogio, &preso })
+	for (auto *v : { &x, &z, &dir_x, &dir_z, &recuo_x, &recuo_z, &vida, &brilho, &espera, &fase, &velocidade, &fogo, &brasa, &nascendo, &lento, &molhado, &escudo, &papel, &relogio, &preso, &tonto })
 		v->reserve(capacidade);
 	tipo.reserve(capacidade);
 	limpar();
@@ -73,7 +81,7 @@ void HordaNucleo::definir_alvo(int novo) {
 }
 
 void HordaNucleo::limpar() {
-	for (auto *v : { &x, &z, &dir_x, &dir_z, &recuo_x, &recuo_z, &vida, &brilho, &espera, &fase, &velocidade, &fogo, &brasa, &nascendo, &lento, &molhado, &escudo, &papel, &relogio, &preso })
+	for (auto *v : { &x, &z, &dir_x, &dir_z, &recuo_x, &recuo_z, &vida, &brilho, &espera, &fase, &velocidade, &fogo, &brasa, &nascendo, &lento, &molhado, &escudo, &papel, &relogio, &preso, &tonto })
 		v->clear();
 	tipo.clear();
 	projeteis.clear();
@@ -83,6 +91,7 @@ void HordaNucleo::limpar() {
 	golpes.clear();
 	frituras.clear();
 	quedas_especiais.clear();
+	vencidos.clear();
 	chuva = false;
 	total_experiencia = 0;
 	total_ouro = 0;
@@ -112,6 +121,8 @@ void HordaNucleo::ferir(int i, float dano, bool com_fogo) {
 	dano *= fator_dano;
 	if (escudo[i] > 0)
 		dano *= DANO_COM_ESCUDO;
+	if (papel[i] == BOCA_SECA && molhado[i] > 0)
+		dano *= DANO_BOCA_MOLHADA;
 	vida[i] -= dano;
 	brilho[i] = 1;
 	if (golpes.size() < (size_t)MAX_GOLPES * FLOATS_POR_GOLPE)
@@ -121,8 +132,8 @@ void HordaNucleo::ferir(int i, float dano, bool com_fogo) {
 void HordaNucleo::adicionar(float px, float pz, int tipo_pedido) {
 	if (total() >= capacidade)
 		return;
-	const bool cabe = tipo_pedido >= 0 && tipo_pedido < TIPOS && por_tipo[tipo_pedido] < capacidade_por_tipo();
-	const int t = cabe ? tipo_pedido : (int)(std::min_element(por_tipo, por_tipo + TIPOS) - por_tipo);
+	const bool cabe = tipo_pedido >= 0 && tipo_pedido < TIPOS && por_tipo[tipo_pedido] < capacidade_por_tipo(tipo_pedido);
+	const int t = cabe ? tipo_pedido : (int)(std::min_element(por_tipo, por_tipo + TIPOS_COMUNS) - por_tipo);
 	por_tipo[t]++;
 	tipo.push_back((uint8_t)t);
 	x.push_back(px);
@@ -141,6 +152,7 @@ void HordaNucleo::adicionar(float px, float pz, int tipo_pedido) {
 	papel.push_back(COMUM);
 	relogio.push_back(0);
 	preso.push_back(0);
+	tonto.push_back(0);
 	brilho.push_back(0);
 	espera.push_back(0);
 	fase.push_back(sortear());
@@ -158,7 +170,7 @@ void HordaNucleo::nascer(float jogador_x, float jogador_z) {
 }
 
 int HordaNucleo::cercar(float px, float pz, float raio, int quantos) {
-	const int t = (int)(sortear() * TIPOS) % TIPOS;
+	const int t = (int)(sortear() * TIPOS_COMUNS) % TIPOS_COMUNS;
 	const int antes = total();
 	for (int k = 0; k < quantos; k++) {
 		const float a = 6.2831853f * k / quantos;
@@ -183,14 +195,15 @@ void HordaNucleo::soltar_chefe(float px, float pz, float vida_total) {
 }
 
 void HordaNucleo::soltar_especial(float px, float pz, int papel_novo, float vida_total) {
-	if (total() >= capacidade)
+	const bool proprio = papel_novo >= TIPOS_COMUNS;
+	if (total() >= capacidade || papel_novo >= TIPOS || (proprio && por_tipo[papel_novo] >= MAX_PROPRIOS))
 		return;
 	afastar(px, pz, RAIO_INIMIGO * PORTE_ESPECIAL);
-	adicionar(px, pz);
+	adicionar(px, pz, proprio ? papel_novo : -1);
 	vida.back() = vida_total;
 	papel.back() = (float)papel_novo;
 	velocidade.back() = VELOCIDADE_ESPECIAL;
-	relogio.back() = ENTRE_FRITURAS * 0.5f;
+	relogio.back() = papel_novo == BOLETO ? PRAZO_BOLETO : ENTRE_FRITURAS * 0.5f;
 }
 
 // O Escudeiro não se protege: ele é a brecha.
@@ -219,6 +232,18 @@ void HordaNucleo::cozinhar(int i, float dt) {
 	frituras.push_back(z[i]);
 }
 
+// Vence uma vez e depois cobra juros de tempos em tempos, cada vez mais apressado.
+void HordaNucleo::vencer(int i, float dt) {
+	const float antes = relogio[i];
+	relogio[i] -= dt;
+	const bool agora = antes > 0 ? relogio[i] <= 0 : (int)(-antes / ENTRE_JUROS) != (int)(-relogio[i] / ENTRE_JUROS);
+	if (!agora || vida[i] <= 0)
+		return;
+	velocidade[i] = std::min(VELOCIDADE_VENCIDO, velocidade[i] + PRESSA_JUROS);
+	vencidos.push_back(x[i]);
+	vencidos.push_back(z[i]);
+}
+
 // Um golpe fraco não pode cancelar um empurrão forte que ainda está em curso.
 void HordaNucleo::recuar(int i, float rx, float rz) {
 	if (i == indice_chefe) {
@@ -236,7 +261,7 @@ void HordaNucleo::recuar(int i, float rx, float rz) {
 
 void HordaNucleo::remover(int i) {
 	por_tipo[tipo[i]]--;
-	for (auto *v : { &x, &z, &dir_x, &dir_z, &recuo_x, &recuo_z, &vida, &brilho, &espera, &fase, &velocidade, &fogo, &brasa, &nascendo, &lento, &molhado, &escudo, &papel, &relogio, &preso }) {
+	for (auto *v : { &x, &z, &dir_x, &dir_z, &recuo_x, &recuo_z, &vida, &brilho, &espera, &fase, &velocidade, &fogo, &brasa, &nascendo, &lento, &molhado, &escudo, &papel, &relogio, &preso, &tonto }) {
 		(*v)[i] = v->back();
 		v->pop_back();
 	}
@@ -418,6 +443,11 @@ int HordaNucleo::avancar(float dt, float jogador_x, float jogador_z) {
 			dir_x[i] = dx / d;
 			dir_z[i] = dz / d;
 		}
+		if (tonto[i] > 0) {
+			const float a = tonto[i] * VOLTA_TONTO + fase[i] * 6.2831853f;
+			dir_x[i] = std::cos(a);
+			dir_z[i] = std::sin(a);
+		}
 
 		float ex = 0, ez = 0, bloqueio = 0;
 		int vistos = 0;
@@ -461,10 +491,12 @@ int HordaNucleo::avancar(float dt, float jogador_x, float jogador_z) {
 		}
 
 		// Sem isto a pressão das fileiras de trás se acumula e esmaga as da frente.
-		const float lerdeza = lento[i] <= 0 ? 1.0f : i == indice_chefe ? 0.75f : 0.4f;
+		const float lerdeza = (lento[i] <= 0 ? 1.0f : i == indice_chefe ? 0.75f : 0.4f) * (tonto[i] > 0 ? LERDEZA_TONTO : 1.0f);
 		const bool parado = papel[i] == COZINHEIRO && d < DISTANCIA_COZINHEIRO;
 		if (papel[i] == COZINHEIRO)
 			cozinhar(i, dt);
+		else if (papel[i] == BOLETO)
+			vencer(i, dt);
 		const float avanco = parado || (preso[i] > 0 && i != indice_chefe) ? 0.0f : velocidade[i] * lerdeza * std::max(0.0f, 1.0f - 4.0f * bloqueio);
 		float nx = xi + (dir_x[i] * avanco + ex + recuo_x[i]) * dt;
 		float nz = zi + (dir_z[i] * avanco + ez + recuo_z[i]) * dt;
@@ -487,7 +519,7 @@ int HordaNucleo::avancar(float dt, float jogador_x, float jogador_z) {
 		dz = nz - jogador_z;
 		const float d2 = dx * dx + dz * dz;
 		if (d2 < limite * limite) {
-			contatos += i == indice_chefe ? 4 : 1;
+			contatos += tonto[i] > 0 ? 0 : i == indice_chefe ? 4 : 1;
 			const float dj = std::sqrt(d2);
 			if (dj > 1e-4f) {
 				nx = jogador_x + dx / dj * limite;
@@ -507,6 +539,7 @@ int HordaNucleo::avancar(float dt, float jogador_x, float jogador_z) {
 		nascendo[i] = std::max(0.0f, nascendo[i] - dt / DURACAO_NASCER);
 		molhado[i] = std::max(0.0f, molhado[i] - dt);
 		preso[i] = std::max(0.0f, preso[i] - dt);
+		tonto[i] = std::max(0.0f, tonto[i] - dt);
 		escudo[i] = std::max(0.0f, escudo[i] - dt);
 		if (chuva)
 			fogo[i] = 0;
@@ -558,6 +591,7 @@ int HordaNucleo::avancar(float dt, float jogador_x, float jogador_z) {
 				if (papel[i] > 0) {
 					quedas_especiais.push_back(x[i]);
 					quedas_especiais.push_back(z[i]);
+					quedas_especiais.push_back(papel[i]);
 					for (int k = 0; k < 5; k++)
 						soltar_gema(x[i] + std::cos(k * 1.2566f), z[i] + std::sin(k * 1.2566f), 1, OURO);
 				}
@@ -699,6 +733,26 @@ int HordaNucleo::enredar(float px, float pz, float raio, float dano, float segun
 		atingidos++;
 	}
 	return atingidos;
+}
+
+int HordaNucleo::entontecer(float px, float pz, float raio, float dano, float segundos) {
+	int atingidos = 0;
+	for (int i = 0; i < total(); i++) {
+		const float limite = raio + raio_de(i);
+		const float dx = x[i] - px, dz = z[i] - pz;
+		if (dx * dx + dz * dz > limite * limite || vida[i] <= 0)
+			continue;
+		ferir(i, dano, false);
+		// O chefe só perde o passo: rodando, deixaria de ser ameaça.
+		std::vector<float> &efeito = i == indice_chefe ? lento : tonto;
+		efeito[i] = std::max(efeito[i], segundos);
+		atingidos++;
+	}
+	return atingidos;
+}
+
+int HordaNucleo::tontos() const {
+	return (int)std::count_if(tonto.begin(), tonto.end(), [](float s) { return s > 0; });
 }
 
 int HordaNucleo::presos() const {
@@ -918,10 +972,10 @@ int HordaNucleo::escrever(int t, float *b) const {
 		if (tipo[i] != t)
 			continue;
 		const float porte = porte_de(i);
-		const bool coberto = escudo[i] > 0, fumaca = lento[i] > 0, agua = molhado[i] > 0;
-		const float vermelho = coberto ? 0.55f : fumaca ? 0.68f : agua ? 0.6f : 1.0f;
+		const bool coberto = escudo[i] > 0, fumaca = lento[i] > 0, agua = molhado[i] > 0, zonzo = tonto[i] > 0;
+		const float vermelho = coberto ? 0.55f : zonzo ? 1.2f : fumaca ? 0.68f : agua ? 0.6f : 1.0f;
 		const float verde = coberto || !agua || fumaca ? 1.0f : 0.8f;
-		const float azul = coberto ? 1.5f : fumaca ? 0.72f : agua ? 1.25f : 1.0f;
+		const float azul = coberto ? 1.5f : zonzo ? 0.45f : fumaca ? 0.72f : agua ? 1.25f : 1.0f;
 		const float sn = dir_x[i] * porte, cs = dir_z[i] * porte;
 		const float instancia[FLOATS_POR_INSTANCIA] = {
 			cs, 0, sn, x[i],
@@ -935,7 +989,7 @@ int HordaNucleo::escrever(int t, float *b) const {
 		escritos++;
 	}
 	for (const Tombado &q : tombados) {
-		if (q.tipo != t || escritos >= capacidade_por_tipo())
+		if (q.tipo != t || escritos >= capacidade_por_tipo(t))
 			continue;
 		const float sn = q.dir_x * q.porte, cs = q.dir_z * q.porte;
 		const float instancia[FLOATS_POR_INSTANCIA] = {

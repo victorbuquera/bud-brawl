@@ -14,6 +14,8 @@ var direcao := Vector2.ZERO
 var limite := 35.0
 var chinelo := 0
 var pressa := 1.0
+## A sede pesa nas pernas, mas não nas armas.
+var folego := 1.0
 ## Níveis comprados na loja.
 var tenis := 0
 var recarga_total := RECARGA_ESQUIVA
@@ -41,7 +43,7 @@ func _ready() -> void:
 
 
 func avancar(dt: float) -> void:
-	var velocidade := VELOCIDADE * (1.0 + PASSO_CHINELO * chinelo + PASSO_TENIS * tenis) * pressa
+	var velocidade := VELOCIDADE * (1.0 + PASSO_CHINELO * chinelo + PASSO_TENIS * tenis) * pressa * folego
 	position.x = clampf(position.x + direcao.x * velocidade * dt, -limite, limite)
 	position.z = clampf(position.z + direcao.y * velocidade * dt, -limite, limite)
 	recarga = maxf(0.0, recarga - dt * pressa)

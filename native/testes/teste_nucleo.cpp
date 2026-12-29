@@ -316,7 +316,52 @@ int main() {
 		h.explodir(10, 0, 0.1f, 50, false);
 		for (int i = 0; i < 40; i++)
 			h.avancar(0.016f, 0, 0);
-		VERIFICAR(h.protegidos() == 0 && h.quedas_especiais.size() == 2);
+		VERIFICAR(h.protegidos() == 0 && h.quedas_especiais.size() == 3 && h.quedas_especiais[2] == bud::ESCUDEIRO);
+	}
+	{
+		// O Boleto vence uma vez, depois cobra juros, e só ele usa o desenho dele.
+		bud::HordaNucleo h;
+		h.configurar(100, 35);
+		h.soltar_especial(30, 30, bud::BOLETO, 20);
+		for (int i = 0; i < 40; i++)
+			h.adicionar(-20, -20 + i * 0.5f);
+		std::vector<float> b(h.capacidade_por_tipo(0) * bud::FLOATS_POR_INSTANCIA);
+		VERIFICAR(h.escrever(bud::BOLETO, b.data()) == 1 && h.escrever(bud::BOCA_SECA, b.data()) == 0);
+		for (int i = 0; i < 60 * 13; i++)
+			h.avancar(1.0f / 60, 0, 0);
+		VERIFICAR(h.vencidos.empty() && h.relogio_de(0) > 0);
+		for (int i = 0; i < 60 * 2; i++)
+			h.avancar(1.0f / 60, 0, 0);
+		VERIFICAR(h.vencidos.size() == 2 && h.relogio_de(0) < 0);
+		for (int i = 0; i < 60 * 8; i++)
+			h.avancar(1.0f / 60, 0, 0);
+		VERIFICAR(h.vencidos.size() == 4);
+	}
+	{
+		// Molhada, a Boca Seca leva o dobro; tonto não morde e a tontura passa.
+		bud::HordaNucleo h;
+		h.configurar(100, 35);
+		h.soltar_especial(5, 0, bud::BOCA_SECA, 20);
+		h.explodir(5, 0, 1, 2, false);
+		VERIFICAR(h.vida_de(0) == 18);
+		h.molhar(0, 0, 1, 0, 8, 1, 0, 0);
+		h.explodir(5, 0, 1, 2, false);
+		VERIFICAR(h.vida_de(0) == 14);
+		h.limpar();
+		h.definir_vida(10);
+		h.adicionar(0.7f, 0);
+		VERIFICAR(h.avancar(1.0f / 60, 0, 0) == 1);
+		h.entontecer(0, 0, 2, 0.1f, 1);
+		VERIFICAR(h.tontos() == 1 && h.avancar(1.0f / 60, 0, 0) == 0);
+		for (int i = 0; i < 90; i++)
+			h.avancar(1.0f / 60, 0, 0);
+		VERIFICAR(h.tontos() == 0);
+		h.soltar_gema(0, 0, 10, bud::OURO);
+		h.avancar(1.0f / 60, 0, 0);
+		h.gastar_ouro(4);
+		VERIFICAR(h.ouro() == 6);
+		h.gastar_ouro(50);
+		VERIFICAR(h.ouro() == 0);
 	}
 	{
 		// O Cozinheiro para longe do jogador e põe mais gente em campo.

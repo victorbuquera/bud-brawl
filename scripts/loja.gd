@@ -14,6 +14,7 @@ const ICONES := {
 	"entrega": preload("res://icones/pacote.svg"),
 	"vaso": preload("res://icones/vaso.svg"),
 	"chance": preload("res://icones/larica.svg"),
+	"quantum": preload("res://icones/quantum.svg"),
 }
 const FLORES: Array[Texture2D] = [preload("res://icones/flor.svg"), preload("res://icones/indica.svg"), preload("res://icones/sativa.svg")]
 

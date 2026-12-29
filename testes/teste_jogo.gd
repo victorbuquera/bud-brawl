@@ -559,7 +559,7 @@ func _testar_eventos_novos() -> void:
 				break
 		verificar("o clima %d começa e termina" % tipo, jogo.clima.tipo == Clima.Tipo.NADA)
 	var nunca := []
-	for a: Script in [Estilingue, Folha, Isqueiro, Cachimbo, Ventilador, Vaso, Bastao, Dichavador, Gambiarra, Regador, Tesoura, Vaporizador, Trepadeira, Sementes, FolhaEmChamas, Trituradora]:
+	for a: Script in [Estilingue, Folha, Isqueiro, Cachimbo, Ventilador, Vaso, Bastao, Dichavador, Gambiarra, Regador, Tesoura, Vaporizador, Trepadeira, Sementes, FolhaEmChamas, Trituradora, QuantumBoard, Bandeja, Polen]:
 		if not jogo.clima._ajuda.values().any(func(d: Dictionary) -> bool: return a in d):
 			nunca.append(a.get_global_name())
 	verificar("toda arma tem um clima que ajuda %s" % [nunca], nunca.is_empty())
@@ -669,7 +669,7 @@ func _testar_socorro() -> void:
 
 
 func _testar_melhorias() -> void:
-	var todas: Array[Script] = [Estilingue, Folha, Isqueiro, Cachimbo, Ventilador, Vaso, Bastao, Dichavador, Gambiarra, Regador, Tesoura, Vaporizador, Trepadeira, Sementes]
+	var todas: Array[Script] = [Estilingue, Folha, Isqueiro, Cachimbo, Ventilador, Vaso, Bastao, Dichavador, Gambiarra, Regador, Tesoura, Vaporizador, Trepadeira, Sementes, QuantumBoard, Bandeja, Polen]
 	var piores := []
 	for tipo in todas:
 		var a: Arma = tipo.new()
@@ -939,6 +939,119 @@ func _testar_pausa() -> void:
 	jogo.reiniciar()
 
 
+func _preparar_arma(tipo: Script, vida: float) -> Arma:
+	jogo.reiniciar()
+	jogo.set_process(false)
+	jogo.horda.limpar()
+	jogo.horda.definir_vida(vida)
+	jogo.ganhar_arma(tipo)
+	return jogo.arma(tipo)
+
+
+func _passar(a: Arma, quadros: int) -> void:
+	for i in quadros:
+		a.avancar(1.0 / 60)
+		jogo.fagulhas.avancar(1.0 / 60)
+		_quadro()
+
+
+func _testar_novas_armas() -> void:
+	var luz := _preparar_arma(QuantumBoard, 40.0) as QuantumBoard
+	luz.nivel = 3
+	jogo.horda.cercar(Vector2(3, 1), 1.5, 12)
+	var antes: int = jogo.horda.tirar_golpes().size()
+	_passar(luz, 75)
+	verificar("a Quantum Board acende em cima da horda", luz._luz.visible and jogo.horda.tirar_golpes().size() > antes)
+	await foto("quantum")
+	jogo.ganhar_arma(Regador)
+	jogo.vida = 50.0
+	luz._resta = 1.0
+	luz._lugar = Vector2.ZERO
+	luz._iluminar(QuantumBoard.NIVEIS[4], 0.5)
+	verificar("com o regador a luz cura", jogo.vida > 50.5)
+	jogo.progresso.niveis["quantum"] = 5
+	verificar("a loja deixa a luz mais forte", is_equal_approx(luz.dano_da_loja(), 1.6))
+	jogo.reiniciar()
+	verificar("comprada na loja, a placa já vem na partida", jogo.tem(QuantumBoard))
+	var p := Progresso.new()
+	p.plantar(0, Progresso.Flor.CASA)
+	p.niveis["quantum"] = 2
+	p.fechar_partida(0, 30.0)
+	verificar("a placa adianta a estufa", is_equal_approx(p.vasos[0].falta, 60.0 - 39.0))
+	jogo.progresso.niveis.clear()
+
+	var bandeja := _preparar_arma(Bandeja, 200.0) as Bandeja
+	jogo.horda.cercar(Vector2.ZERO, 1.2, 10)
+	_passar(bandeja, 4)
+	verificar("a bandeja barra a mordida", bandeja.defesas == 1 and jogo._protegido > 0.5)
+	jogo.vida = 80.0
+	jogo.morder(3)
+	verificar("protegido, não perde vida", jogo.vida == 80.0)
+	_passar(bandeja, 5)
+	await foto("bandeja")
+
+	var polen := _preparar_arma(Polen, 200.0) as Polen
+	polen.nivel = 2
+	jogo.horda.cercar(Vector2(0, 2), 3.0, 20)
+	_passar(polen, 110)
+	verificar("o pólen deixa a horda tonta (%d)" % jogo.horda.tontos(), jogo.horda.tontos() > 2)
+	await foto("polen")
+	jogo.ganhar_arma(QuantumBoard)
+	_passar(polen, 200)
+	verificar("com a Quantum Board o pólen acende", polen.aceso())
+	await foto("polen_aceso")
+	jogo.set_process(true)
+	jogo.reiniciar()
+
+
+func _testar_novos_inimigos() -> void:
+	jogo.reiniciar()
+	jogo.set_process(false)
+	jogo.horda.limpar()
+	jogo.horda.soltar_ouro(Vector2.ZERO, 100)
+	_quadro()
+	var tinha: int = jogo.horda.ouro()
+	jogo.especiais.chamar(Especiais.BOLETO)
+	jogo.horda.cercar(Vector2.ZERO, 7.0, 12)
+	var foi := false
+	var menor := tinha
+	for i in 60 * 17:
+		jogo.horda.avancar(1.0 / 60, Vector2.ZERO, Vector2.ZERO, 0.0)
+		jogo.especiais.mostrar(1.0 / 60)
+		menor = mini(menor, jogo.horda.ouro())
+		if i == 60 * 5:
+			jogo.tela.marcas.atualizar(0.1, jogo.camera, Vector3.ZERO, 1.0, null, 0.0)
+			await foto("boleto")
+		foi = foi or jogo.especiais._prazos[0].text == "VENCIDO!"
+	verificar("boleto vencido leva parte do ouro (%d de %d)" % [tinha - menor, tinha], foi and menor == tinha - 20)
+	for e in jogo.horda.especiais():
+		jogo.horda.explodir(Vector2(e.x, e.y), 1.0, 9999.0, false)
+	_quadro()
+	jogo.especiais.mostrar(0.01)
+	jogo.horda.atrair_gemas()
+	for i in 120:
+		jogo.horda.avancar(1.0 / 60, Vector2.ZERO, Vector2.ZERO, 0.0)
+	verificar("rasgar o boleto devolve com prêmio", jogo.horda.ouro() >= tinha + Especiais.PREMIO_BOLETO and jogo.especiais._cobrado == 0)
+
+	jogo.reiniciar()
+	jogo.itens_chao.clear()
+	jogo.ganhar_arma(Vaso)
+	jogo.horda.soltar_especial(Vector2(2.5, 1.5), Especiais.BOCA_SECA, 50.0)
+	for i in 90:
+		jogo.horda.avancar(1.0 / 60, Vector2.ZERO, Vector2.ZERO, 0.0)
+		jogo.especiais.avancar(1.0 / 60)
+		jogo.especiais.mostrar(1.0 / 60)
+	verificar("perto da Boca Seca dá sede e as plantas murcham", jogo.especiais.sede > 0.0 and jogo.jogador.folego < 1.0 and jogo.especiais.rega(jogo.arma(Vaso)) < 1.0)
+	verificar("aparece água para beber", jogo.itens_chao.any(func(i: ItemChao) -> bool: return i.tipo == ItemChao.Tipo.AGUA))
+	jogo._proximo_texto = 0.0
+	jogo._atualizar_textos()
+	await foto("boca_seca")
+	jogo.usar_item(ItemChao.Tipo.AGUA)
+	verificar("beber mata a sede", jogo.especiais.sede == 0.0 and jogo.jogador.folego == 1.0)
+	jogo.set_process(true)
+	jogo.reiniciar()
+
+
 func _testar_ouro_visivel() -> void:
 	jogo.reiniciar()
 	for i in 6:
@@ -1055,7 +1168,7 @@ func _testar_armas_e_itens() -> void:
 	jogo.ganhar_arma(Dichavador)
 	for tipo in jogo.por_achar.duplicate():
 		jogo.ganhar_arma(tipo)
-	verificar("as quatorze armas ficam ativas juntas", jogo.armas.size() == 14 and jogo.por_achar.is_empty())
+	verificar("as dezesseis armas da rua ficam ativas juntas", jogo.armas.size() == 16 and jogo.por_achar.is_empty())
 
 	var centro := jogo.jogador.plano()
 	var antes := centro.distance_to(jogo.horda.mais_proximo(centro, 20.0))
@@ -1296,6 +1409,8 @@ func _rodar() -> void:
 	await _testar_jardinagem()
 	await _testar_loja()
 	await _testar_pausa()
+	await _testar_novas_armas()
+	await _testar_novos_inimigos()
 	await _testar_ouro_visivel()
 	await _testar_loja_na_pausa()
 	await _testar_melhorias()

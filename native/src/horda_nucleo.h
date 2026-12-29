@@ -4,7 +4,10 @@
 
 namespace bud {
 
-constexpr int TIPOS = 3;
+// Os três primeiros são a horda; os outros, desenhos só dos especiais.
+constexpr int TIPOS_COMUNS = 3;
+constexpr int TIPOS = 5;
+constexpr int MAX_PROPRIOS = 8;
 constexpr int MAX_PONTAS = 8;
 constexpr int MAX_TIROS = 256;
 constexpr int TIPOS_TIRO = 3;
@@ -54,7 +57,8 @@ struct Gema {
 	int tipo;
 };
 
-enum Papel { COMUM = 0, COZINHEIRO = 1, ESCUDEIRO = 2 };
+// O Boleto e a Boca Seca têm desenho próprio: o papel é também o tipo.
+enum Papel { COMUM = 0, COZINHEIRO = 1, ESCUDEIRO = 2, BOLETO = 3, BOCA_SECA = 4 };
 
 class HordaNucleo {
 public:
@@ -77,6 +81,10 @@ public:
 	// Machuca e segura no lugar quem está no emaranhado.
 	int enredar(float px, float pz, float raio, float dano, float segundos);
 	int presos() const;
+	// Machuca de leve e deixa rodando sem rumo; tonto não morde.
+	int entontecer(float px, float pz, float raio, float dano, float segundos);
+	int tontos() const;
+	void gastar_ouro(int quanto) { total_ouro = quanto < total_ouro ? total_ouro - quanto : 0; }
 	// Como golpear_cone, mas apaga o fogo e deixa molhado.
 	int molhar(float px, float pz, float dx, float dz, float alcance, float meia_abertura, float dano, float recuo);
 	int molhados() const;
@@ -87,8 +95,12 @@ public:
 	void soltar_especial(float px, float pz, int papel_novo, float vida_total);
 	int papel_de(int i) const { return (int)papel[i]; }
 	int protegidos() const;
-	// Onde um Cozinheiro acabou de fritar gente e onde um especial caiu: x, z.
-	std::vector<float> frituras, quedas_especiais;
+	// Segundos até o boleto vencer; negativo depois de vencido.
+	float relogio_de(int i) const { return relogio[i]; }
+	// Onde um Cozinheiro fritou gente e onde um boleto venceu: x, z.
+	std::vector<float> frituras, vencidos;
+	// Onde um especial caiu: x, z e o papel dele.
+	std::vector<float> quedas_especiais;
 	void empurrar(float px, float pz, float dx, float dz, float alcance, float meia_abertura, float forca);
 	int golpear_cone(float px, float pz, float dx, float dz, float alcance, float meia_abertura, float dano, bool com_fogo = true, float recuo = 3);
 	// Fecha um anel de inimigos do mesmo tipo em volta do ponto; devolve quantos couberam.
@@ -117,7 +129,8 @@ public:
 	int caindo() const { return (int)tombados.size(); }
 	int total() const { return (int)x.size(); }
 	int abates() const { return total_abates; }
-	int capacidade_por_tipo() const { return (capacidade + TIPOS - 1) / TIPOS; }
+	// Os desenhos próprios guardam lugar também para os que estão tombando.
+	int capacidade_por_tipo(int t = 0) const { return t < TIPOS_COMUNS ? (capacidade + TIPOS_COMUNS - 1) / TIPOS_COMUNS : MAX_PROPRIOS * 2; }
 	float pos_x(int i) const { return x[i]; }
 	float pos_z(int i) const { return z[i]; }
 	void adicionar(float px, float pz, int tipo_pedido = -1);
@@ -131,6 +144,7 @@ private:
 	float raio_de(int i) const;
 	void proteger();
 	void cozinhar(int i, float dt);
+	void vencer(int i, float dt);
 	void ferir(int i, float dano, bool com_fogo);
 	void recuar(int i, float rx, float rz);
 	void remover(int i);
@@ -143,7 +157,7 @@ private:
 	void avancar_gemas(float dt, float jogador_x, float jogador_z);
 	bool folha_acerta(float px, float pz, float raio) const;
 
-	std::vector<float> x, z, dir_x, dir_z, recuo_x, recuo_z, vida, brilho, espera, fase, velocidade, fogo, brasa, nascendo, lento, molhado, escudo, papel, relogio, preso;
+	std::vector<float> x, z, dir_x, dir_z, recuo_x, recuo_z, vida, brilho, espera, fase, velocidade, fogo, brasa, nascendo, lento, molhado, escudo, papel, relogio, preso, tonto;
 	std::vector<Tombado> tombados;
 	std::vector<Projetil> projeteis;
 	std::vector<Gema> chao;

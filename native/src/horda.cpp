@@ -27,9 +27,9 @@ void Horda::configurar(const TypedArray<MultiMesh> &novas, const TypedArray<Mult
 	for (int t = 0; t < bud::TIPOS; t++) {
 		malhas[t] = novas[t];
 		ERR_FAIL_COND(malhas[t].is_null());
-		malhas[t]->set_instance_count(nucleo.capacidade_por_tipo());
+		malhas[t]->set_instance_count(nucleo.capacidade_por_tipo(t));
 		malhas[t]->set_visible_instance_count(0);
-		buffers[t].resize((int64_t)nucleo.capacidade_por_tipo() * bud::FLOATS_POR_INSTANCIA);
+		buffers[t].resize((int64_t)nucleo.capacidade_por_tipo(t) * bud::FLOATS_POR_INSTANCIA);
 		buffers[t].fill(0);
 	}
 }
@@ -61,7 +61,8 @@ int Horda::avancar(float dt, Vector2 jogador, Vector2 folha, float angulo) {
 		if (malhas[t].is_null())
 			continue;
 		const int visiveis = nucleo.escrever(t, buffers[t].ptrw());
-		malhas[t]->set_buffer(buffers[t]);
+		if (visiveis > 0)
+			malhas[t]->set_buffer(buffers[t]);
 		malhas[t]->set_visible_instance_count(visiveis);
 	}
 	for (int t = 0; t < bud::TIPOS_TIRO; t++) {
@@ -130,6 +131,22 @@ PackedVector3Array Horda::especiais() const {
 	return r;
 }
 
+PackedVector3Array Horda::tirar_quedas_especiais() {
+	PackedVector3Array r;
+	for (size_t i = 0; i + 2 < nucleo.quedas_especiais.size(); i += 3)
+		r.push_back(Vector3(nucleo.quedas_especiais[i], nucleo.quedas_especiais[i + 1], nucleo.quedas_especiais[i + 2]));
+	nucleo.quedas_especiais.clear();
+	return r;
+}
+
+PackedFloat32Array Horda::relogios_especiais() const {
+	PackedFloat32Array r;
+	for (int i = 0; i < nucleo.total(); i++)
+		if (nucleo.papel_de(i) != bud::COMUM)
+			r.push_back(nucleo.relogio_de(i));
+	return r;
+}
+
 Variant Horda::chefe() const {
 	const int i = nucleo.chefe();
 	return i < 0 ? Variant() : Variant(Vector3(nucleo.pos_x(i), nucleo.pos_z(i), nucleo.vida_de(i) / nucleo.vida_total_do_chefe()));
@@ -181,6 +198,11 @@ void Horda::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("tirar_quedas_especiais"), &Horda::tirar_quedas_especiais);
 	ClassDB::bind_method(D_METHOD("enredar", "centro", "raio", "dano", "segundos"), &Horda::enredar);
 	ClassDB::bind_method(D_METHOD("presos"), &Horda::presos);
+	ClassDB::bind_method(D_METHOD("entontecer", "centro", "raio", "dano", "segundos"), &Horda::entontecer);
+	ClassDB::bind_method(D_METHOD("tontos"), &Horda::tontos);
+	ClassDB::bind_method(D_METHOD("tirar_vencidos"), &Horda::tirar_vencidos);
+	ClassDB::bind_method(D_METHOD("relogios_especiais"), &Horda::relogios_especiais);
+	ClassDB::bind_method(D_METHOD("gastar_ouro", "quanto"), &Horda::gastar_ouro);
 	ClassDB::bind_method(D_METHOD("lentos"), &Horda::lentos);
 	ClassDB::bind_method(D_METHOD("empurrar", "centro", "direcao", "alcance", "meia_abertura", "forca"), &Horda::empurrar);
 	ClassDB::bind_method(D_METHOD("golpear_cone", "centro", "direcao", "alcance", "meia_abertura", "dano", "fogo", "recuo"), &Horda::golpear_cone);

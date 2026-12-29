@@ -31,7 +31,14 @@ public:
 	// x, z e o papel de cada um.
 	godot::PackedVector3Array especiais() const;
 	godot::PackedVector2Array tirar_frituras() { return tirar(nucleo.frituras); }
-	godot::PackedVector2Array tirar_quedas_especiais() { return tirar(nucleo.quedas_especiais); }
+	godot::PackedVector2Array tirar_vencidos() { return tirar(nucleo.vencidos); }
+	// x, z e o papel de quem caiu.
+	godot::PackedVector3Array tirar_quedas_especiais();
+	// Na mesma ordem de especiais().
+	godot::PackedFloat32Array relogios_especiais() const;
+	void gastar_ouro(int quanto) { nucleo.gastar_ouro(quanto); }
+	int entontecer(godot::Vector2 centro, float raio, float dano, float segundos) { return nucleo.entontecer(centro.x, centro.y, raio, dano, segundos); }
+	int tontos() const { return nucleo.tontos(); }
 	int enredar(godot::Vector2 centro, float raio, float dano, float segundos) { return nucleo.enredar(centro.x, centro.y, raio, dano, segundos); }
 	int presos() const { return nucleo.presos(); }
 	int lentos() const { return nucleo.lentos(); }

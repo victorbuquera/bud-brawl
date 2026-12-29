@@ -28,9 +28,9 @@ var _clarao := ColorRect.new()
 ## Quanto mais rápido cada arma trabalha em cada tempo.
 var _ajuda := {
 	Tipo.CHUVA: { Sementes: 1.3, Vaso: 1.3, Trepadeira: 1.4, Regador: 1.5, Gambiarra: 1.15 },
-	Tipo.VENTANIA: { Ventilador: 1.6, Folha: 1.35, FolhaEmChamas: 1.25, Cachimbo: 1.35, Tesoura: 1.3 },
-	Tipo.MOEDAS: { Estilingue: 1.4, Bastao: 1.4, Dichavador: 1.4, Trituradora: 1.25 },
-	Tipo.SOL: { Isqueiro: 1.5, Vaporizador: 1.4, FolhaEmChamas: 1.25 },
+	Tipo.VENTANIA: { Ventilador: 1.6, Folha: 1.35, FolhaEmChamas: 1.25, Cachimbo: 1.35, Tesoura: 1.3, Polen: 1.4 },
+	Tipo.MOEDAS: { Estilingue: 1.4, Bastao: 1.4, Dichavador: 1.4, Trituradora: 1.25, Bandeja: 1.4 },
+	Tipo.SOL: { Isqueiro: 1.5, Vaporizador: 1.4, FolhaEmChamas: 1.25, QuantumBoard: 1.4 },
 }
 
 
@@ -85,13 +85,13 @@ func comecar(novo: Tipo) -> void:
 			jogo.avisar("Chuva! Plantas e choque em alta,\nmas o fogo não pega.", 3.5, preload("res://icones/chuva.svg"))
 		Tipo.VENTANIA:
 			_vento = Vector2.from_angle(randf() * TAU)
-			jogo.avisar("Ventania! Folha, fumaça,\ntesoura e vento em alta.", 3.0, preload("res://icones/ventilador.svg"))
+			jogo.avisar("Ventania! Folha, fumaça, pólen,\ntesoura e vento em alta.", 3.0, preload("res://icones/ventilador.svg"))
 		Tipo.MOEDAS:
 			jogo.sons.tocar("achou")
-			jogo.avisar("Chuva de moedas! Estilingue,\nbastão e dichavador em alta.", 3.0, preload("res://icones/ouro.svg"), Tela.OURO)
+			jogo.avisar("Chuva de moedas! Estilingue, bastão,\nbandeja e dichavador em alta.", 3.0, preload("res://icones/ouro.svg"), Tela.OURO)
 		Tipo.SOL:
 			jogo.sons.tocar("fogo", 0.7)
-			jogo.avisar("Solzão! Fogo e vapor em alta.", 3.0, preload("res://icones/sol.svg"), Tela.OURO)
+			jogo.avisar("Solzão! Fogo, vapor\ne luz em alta.", 3.0, preload("res://icones/sol.svg"), Tela.OURO)
 
 
 func avancar(dt: float) -> void:

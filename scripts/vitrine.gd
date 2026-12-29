@@ -23,6 +23,7 @@ var _tela := SubViewport.new()
 var _camera := Camera3D.new()
 var _bud := Boneco.new()
 var _objetos := {}
+var _placas: MeshInstance3D
 var _vasos: Array[MeshInstance3D] = []
 var _estado: Array[String] = []
 var _prontas: Array[bool] = []
@@ -89,6 +90,7 @@ func _enquadrar(x: float) -> void:
 
 
 func atualizar(progresso: Progresso) -> void:
+	_placas.visible = progresso.nivel("quantum") > 0
 	for chave: String in _objetos:
 		_objetos[chave].visible = progresso.nivel(chave) > 0
 	while _vasos.size() < progresso.vasos.size():
@@ -184,6 +186,12 @@ func _montar_estufa() -> void:
 			_pendurada(m, Vector3(ESTUFA + lado * (4.9 if y < 5.0 else 2.2), y, -2.3))
 	m.transformacao = Transform3D.IDENTITY
 	_figura(m.pronta(), _pintado)
+	var placas := Malha.new()
+	for lado: float in [-1.0, 1.0]:
+		placas.transformacao = Transform3D(Basis(Vector3.RIGHT, -0.5).scaled(Vector3(2.5, 1.5, 1.5)), Vector3(ESTUFA + lado * 2.4, 3.5, -0.6))
+		QuantumBoard.desenhar(placas)
+	_placas = _figura(placas.pronta(), _pintado)
+	_placas.hide()
 
 
 ## Tábuas mais claras perto do meio, como se a luz do teto caísse ali.

@@ -1,6 +1,7 @@
 class_name Salgadinhos
 extends RefCounted
-## Os inimigos: bichinhos de salgadinho com cara, braços e pernas. O shader
+## Os inimigos: bichinhos com cara, braços e pernas. Os três primeiros são a
+## larica; os outros, o Boleto e a Boca Seca, na ordem dos papéis do C++. O shader
 ## anima tudo pela UV: y = 1 pula junto; x diz que parte do corpo é.
 
 const SOMBRA := Color(0.2, 0.15, 0.32)
@@ -14,7 +15,7 @@ const BRACOS: Array[Vector2] = [Vector2(-3, 1), Vector2(-4, 1)]
 
 
 static func malhas() -> Array[ArrayMesh]:
-	return [_nacho(), _batata(), _palito()]
+	return [_nacho(), _batata(), _palito(), _boleto(), _boca_seca()]
 
 
 ## Só o chefe usa.
@@ -91,6 +92,55 @@ static func _palito() -> ArrayMesh:
 		m.triangulo(no, no + Vector3(lado * 0.1 + 0.08, 0.08, -0.2), no + Vector3(lado * 0.1 + 0.08, -0.08, -0.22), Vector3.UP, faixa, BRACOS[0])
 	_olhos(m, 0.25, 0.68, 0.105, Vector2(0.095, 0.1), 0.17)
 	_boca(m, 0.25, 0.43, 0.27, 0.13, 3)
+	return m.pronta()
+
+
+## Conta com cara de poucos amigos, faixa azul em cima e código de barras.
+static func _boleto() -> ArrayMesh:
+	var m := _base(Color("e6d8bb"), Color("3a3148"), 0.36, 0.44)
+	m.almofada(PackedVector2Array([Vector2(-0.38, 0.16), Vector2(0.38, 0.16), Vector2(0.4, 1.12), Vector2(-0.4, 1.12)]), 0.06, 0.06, Color("fffaf0"), Color("d8cbb0"), CORPO)
+	for i in 5:
+		var x := -0.32 + 0.16 * i
+		m.triangulo(Vector3(x - 0.08, 0.18, 0.03), Vector3(x + 0.08, 0.18, 0.03), Vector3(x, 0.08, 0.03), Vector3.BACK, Color("e6dcc6"), CORPO)
+	var frente := 0.066
+	for faixa: Array in [[0.0, 1.03, 0.36, 0.055, Color("3d8fd8")], [-0.2, 1.03, 0.1, 0.03, Color.WHITE]]:
+		m.quadro(Vector3(faixa[0] - faixa[2], faixa[1] - faixa[3], frente), Vector3(faixa[0] + faixa[2], faixa[1] - faixa[3], frente), Vector3(faixa[0] + faixa[2], faixa[1] + faixa[3], frente), Vector3(faixa[0] - faixa[2], faixa[1] + faixa[3], frente), Vector3.BACK, faixa[4], CORPO)
+		frente += 0.006
+	var barra := -0.3
+	for larga: float in [0.03, 0.05, 0.02, 0.06, 0.03, 0.02, 0.05, 0.03]:
+		m.quadro(Vector3(barra, 0.2, 0.068), Vector3(barra + larga, 0.2, 0.068), Vector3(barra + larga, 0.31, 0.068), Vector3(barra, 0.31, 0.068), Vector3.BACK, TRACO, CORPO)
+		barra += larga + 0.042
+	# Carimbo vermelho de cobrança.
+	m.ficha(Vector3(0.27, 0.42, 0.07), Vector2(0.12, 0.12), 9, Color("e8303f"), CORPO)
+	m.ficha(Vector3(0.27, 0.42, 0.076), Vector2(0.075, 0.075), 9, Color("fffaf0"), CORPO)
+	m.caixa(Vector3(0.27, 0.42, 0.08), Vector3(0.03, 0.1, 0.01), Color("e8303f"), CORPO)
+	_olhos(m, 0.07, 0.78, 0.15, Vector2(0.12, 0.12), 0.12)
+	_boca(m, 0.07, 0.5, 0.34, 0.15, 4)
+	return m.pronta()
+
+
+## Uma bocona rachada de sede, com a língua de fora arrastando.
+static func _boca_seca() -> ArrayMesh:
+	var m := _base(Color("b87a48"), Color("8a5230"), 0.5, 0.42)
+	var contorno := PackedVector2Array()
+	for i in 12:
+		var a := TAU * (i + 0.5) / 12
+		contorno.append(Vector2(cos(a) * 0.6, 0.62 + sin(a) * 0.4))
+	m.almofada(contorno, 0.13, 0.2, Color("dda56c"), Color("a86c3c"), CORPO)
+	var labio := Color("c9606a")
+	m.ficha(Vector3(0, 0.52, 0.136), Vector2(0.5, 0.27), 12, labio, CORPO)
+	m.ficha(Vector3(0, 0.52, 0.142), Vector2(0.41, 0.19), 12, BOCA, CORPO)
+	for i in 4:
+		var x := -0.24 + 0.16 * i
+		m.quadro(Vector3(x - 0.06, 0.685, 0.148), Vector3(x + 0.06, 0.685, 0.148), Vector3(x + 0.05, 0.6, 0.148), Vector3(x - 0.05, 0.6, 0.148), Vector3.BACK, DENTE, CORPO)
+	m.almofada(PackedVector2Array([Vector2(-0.16, 0.5), Vector2(-0.17, 0.14), Vector2(-0.08, 0.04), Vector2(0.08, 0.04), Vector2(0.17, 0.14), Vector2(0.16, 0.5)]), 0.2, 0.2, Color("eab0a8"), Color("c98880"), MANDIBULA)
+	# Rachaduras no beiço, na testa e na língua.
+	for r: Array in [[Vector2(-0.36, 0.7), Vector2(-0.3, 0.62), 0.15], [Vector2(0.38, 0.4), Vector2(0.3, 0.46), 0.15], [Vector2(0.02, 1.0), Vector2(-0.05, 0.86), 0.14], [Vector2(-0.05, 0.86), Vector2(0.03, 0.8), 0.14], [Vector2(0.0, 0.42), Vector2(0.02, 0.14), 0.207]]:
+		var de: Vector2 = r[0]
+		var ate: Vector2 = r[1]
+		var lado := (ate - de).orthogonal().normalized() * 0.016
+		m.quadro(_p(de - lado, r[2]), _p(de + lado, r[2]), _p(ate + lado, r[2]), _p(ate - lado, r[2]), Vector3.BACK, Color("6b3a24"), CORPO)
+	_olhos(m, 0.13, 0.88, 0.17, Vector2(0.1, 0.1), -0.07)
 	return m.pronta()
 
 

@@ -1,10 +1,10 @@
 class_name ItemChao
 extends Node3D
 
-enum Tipo { COMIDA, IMA, BAU, INDICA, SATIVA, BASEADO, AVIAO, FUMACA }
+enum Tipo { COMIDA, IMA, BAU, INDICA, SATIVA, BASEADO, AVIAO, FUMACA, AGUA }
 
 const RAIO := 1.1
-const DESTAQUES: Array[Color] = [Color("7ee06a"), Color("ff6b6b"), Color("ffd23f"), Color("a26bff"), Color("c8f04a"), Color("fdf6e6"), Color("ff7a1f"), Color("8fe3b0")]
+const DESTAQUES: Array[Color] = [Color("7ee06a"), Color("ff6b6b"), Color("ffd23f"), Color("a26bff"), Color("c8f04a"), Color("fdf6e6"), Color("ff7a1f"), Color("8fe3b0"), Color("4fc3f7")]
 const CHAO := Color("5c6468")
 const SOMBRA := Color("2a2142")
 
@@ -72,7 +72,7 @@ static func moeda() -> ArrayMesh:
 
 static func _preparar() -> void:
 	_material = Malha.material()
-	_figuras.assign([_prato_feito(), _ima(), _bau(), _flor(false), _flor(true), _baseado(), _aviao(), _lata()])
+	_figuras.assign([_prato_feito(), _ima(), _bau(), _flor(false), _flor(true), _baseado(), _aviao(), _lata(), _garrafa()])
 	for cor in DESTAQUES:
 		var m := Malha.new()
 		m.disco(0.78, 0.03, 14, cor)
@@ -131,6 +131,15 @@ static func _lata() -> ArrayMesh:
 	m.vara(Vector3(0, 0.55, 0), Vector3(0, 0.68, 0), 0.16, 0.12, 8, Color("b9c4c4"))
 	for p: Vector3 in [Vector3(0, 0.85, 0), Vector3(0.18, 1.0, 0.05), Vector3(-0.12, 1.08, -0.05)]:
 		m.bola(p, Vector3(0.18, 0.15, 0.18), 6, 4, Color("eef2ea"))
+	return m.pronta()
+
+
+static func _garrafa() -> ArrayMesh:
+	var m := Malha.new()
+	m.vara(Vector3(0, -0.2, 0), Vector3(0, 0.42, 0), 0.27, 0.27, 10, Color("3fa9e8"))
+	m.vara(Vector3(0, 0.42, 0), Vector3(0, 0.6, 0), 0.27, 0.12, 10, Color("bfeaff"))
+	m.vara(Vector3(0, 0.05, 0), Vector3(0, 0.26, 0), 0.285, 0.285, 10, Color("e8faff"))
+	m.vara(Vector3(0, 0.6, 0), Vector3(0, 0.76, 0), 0.14, 0.14, 8, Color("ffd23f"))
 	return m.pronta()
 
 

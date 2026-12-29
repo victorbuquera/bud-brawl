@@ -8,6 +8,7 @@ const ARQUIVO := "user://progresso.cfg"
 const COLHEITA := 3
 const VASOS_INICIAIS := 2
 const ADIANTO_DA_REGA := 1.6
+const ADIANTO_DA_LUZ := 0.15
 const FLORES: Array[Dictionary] = [
 	{ "nome": "Flor da casa", "custo": 0, "tempo": 60.0, "preco": 1.5 },
 	{ "nome": "Indica", "custo": 40, "tempo": 120.0, "preco": 2.0 },
@@ -21,6 +22,7 @@ const MELHORIAS: Array[Dictionary] = [
 	{ "chave": "entrega", "nome": "Freguesia fiel", "texto": "+15% de ouro por entrega", "custo": 80, "maximo": 5 },
 	{ "chave": "vaso", "nome": "Mais um vaso", "texto": "Outra planta na estufa", "custo": 120, "maximo": 3 },
 	{ "chave": "chance", "nome": "Segunda chance", "texto": "Levanta uma vez por partida", "custo": 500, "maximo": 1 },
+	{ "chave": "quantum", "nome": "Quantum Board", "texto": "Estufa 15% mais rápida e arma na rua", "custo": 150, "maximo": 5 },
 ]
 
 var ouro := 0
@@ -93,7 +95,7 @@ func fechar_partida(ganho: int, segundos: float) -> void:
 	ouro += ganho
 	for v in vasos:
 		if v.flor >= 0:
-			v.falta = maxf(0.0, v.falta - segundos * (ADIANTO_DA_REGA if v.regado else 1.0))
+			v.falta = maxf(0.0, v.falta - segundos * (ADIANTO_DA_REGA if v.regado else 1.0) * (1.0 + ADIANTO_DA_LUZ * nivel("quantum")))
 			v.regado = false
 	gravar()
 

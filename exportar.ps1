@@ -19,8 +19,8 @@ try {
         & $scons platform=android arch=arm64 target=$alvo ndk_version=29.0.14206865 -j10
         if ($LASTEXITCODE) { throw "C++ do Android falhou ($alvo)" }
     }
-    New-Item -ItemType Directory -Force exportado\windows, exportado\android | Out-Null
-    & $godot --headless --path . --export-release Windows exportado/windows/BudBrawl.exe
+    New-Item -ItemType Directory -Force exportado\pc, exportado\android | Out-Null
+    & $godot --headless --path . --export-release Windows exportado/pc/BudBrawl.exe
     if ($LASTEXITCODE) { throw 'exportação do Windows falhou' }
     if (-not $Android) { return }
     & $godot --headless --path . --export-release Android exportado/android/BudBrawl.apk

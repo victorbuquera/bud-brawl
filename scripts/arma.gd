@@ -10,7 +10,7 @@ const CONTAGENS := {
 }
 const MEDIDAS := {
 	"dano": "Dano", "alcance": "Alcance", "raio": "Tamanho", "tamanho": "Tamanho", "orbita": "Órbita", "meia_abertura": "Largura",
-	"forca": "Empurrão", "recuo": "Empurrão", "rapidez": "Velocidade", "tempo": "Duração",
+	"forca": "Empurrão", "recuo": "Empurrão", "rapidez": "Velocidade", "tempo": "Duração", "tontura": "Tontura",
 }
 ## Segundos de espera: quanto menor, mais rápido.
 const ESPERAS := { "intervalo": "Ritmo", "recarga": "Ritmo", "cadencia": "Tiro das mudas" }
