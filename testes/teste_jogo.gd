@@ -41,6 +41,9 @@ func foto(nome: String) -> void:
 
 
 func _rodar() -> void:
+	# O mouse de quem usa o PC não pode interferir nos toques simulados.
+	root.mouse_passthrough = true
+	root.unfocusable = true
 	var jogo: Node3D = load("res://cenas/principal.tscn").instantiate()
 	root.add_child(jogo)
 	await esperar(0.5)
