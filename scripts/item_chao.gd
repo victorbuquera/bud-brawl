@@ -4,15 +4,137 @@ extends Node3D
 enum Tipo { COMIDA, IMA, BAU }
 
 const RAIO := 1.1
+const DESTAQUES: Array[Color] = [Color("7ee06a"), Color("ff6b6b"), Color("ffd23f")]
+const CHAO := Color("55467d")
+const SOMBRA := Color("2a2142")
+
+static var _figuras: Array[Mesh] = []
+static var _bases: Array[Mesh] = []
+static var _material: ShaderMaterial
 
 var tipo: Tipo
+var _figura := MeshInstance3D.new()
+var _base := MeshInstance3D.new()
+var _idade := 0.0
 
 
 func _init(novo: Tipo) -> void:
 	tipo = novo
+	if _figuras.is_empty():
+		_preparar()
+	_figura.mesh = _figuras[tipo]
+	_base.mesh = _bases[tipo]
+	for no: MeshInstance3D in [_figura, _base]:
+		no.material_override = _material
+		no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(no)
+	_animar()
+
+
+func _process(dt: float) -> void:
+	_idade += dt
+	_animar()
+
+
+func _animar() -> void:
+	_figura.rotation.y = _idade * 1.1
+	_figura.position.y = 0.45 + sin(_idade * 2.6) * 0.1
+	var pulso := 1.0 + sin(_idade * 5.0) * 0.07
+	_base.scale = Vector3(pulso, 1, pulso)
 
 
 static func gema() -> ArrayMesh:
 	var m := Malha.new()
-	m.caixa(Vector3.ZERO, Vector3(0.2, 0.2, 0.2), Color("5fd0ff"))
+	var uv := Vector2(0, 0.6)
+	for i in 4:
+		var a := TAU * i / 4
+		var b := TAU * (i + 1) / 4
+		var p := Vector3(cos(a), 0, sin(a)) * 0.15
+		var q := Vector3(cos(b), 0, sin(b)) * 0.15
+		var clara := i % 2 == 0
+		m.triangulo(Vector3(0, 0.24, 0), p, q, p + q + Vector3.UP * 0.1, Color("a8efff") if clara else Color("5fd0ff"), uv)
+		m.triangulo(Vector3(0, -0.2, 0), p, q, p + q + Vector3.DOWN * 0.1, Color("3fa9e8") if clara else Color("2f8fd6"), uv)
 	return m.pronta()
+
+
+static func _preparar() -> void:
+	_material = Malha.material()
+	_figuras.assign([_prato_feito(), _ima(), _bau()])
+	for cor in DESTAQUES:
+		var m := Malha.new()
+		m.disco(0.78, 0.03, 14, cor)
+		m.disco(0.62, 0.05, 14, CHAO)
+		m.disco(0.36, 0.07, 10, SOMBRA)
+		_bases.append(m.pronta())
+
+
+static func _prato_feito() -> ArrayMesh:
+	var m := Malha.new()
+	var louca := Color("f4f1ea")
+	_tronco(m, 0.3, 0.0, 0.52, 0.12, 10, louca)
+	m.disco(0.52, 0.12, 10, louca)
+	m.disco(0.42, 0.13, 10, Color("cfd6e6"))
+	_monte(m, Vector3(-0.18, 0.13, -0.12), 0.23, 0.2, Color("fffdf2"))
+	_monte(m, Vector3(0.18, 0.13, -0.14), 0.22, 0.15, Color("7a3b22"))
+	_monte(m, Vector3(-0.22, 0.13, 0.18), 0.17, 0.14, Color("58b847"))
+	m.transformacao = Transform3D(Basis.IDENTITY, Vector3(0.12, 0, 0.18))
+	m.disco(0.21, 0.17, 7, Color.WHITE)
+	_monte(m, Vector3(0.12, 0.17, 0.18), 0.1, 0.08, Color("ffb81f"))
+	return m.pronta()
+
+
+static func _ima() -> ArrayMesh:
+	var m := Malha.new()
+	# Deitado para trás, o U continua legível para a câmera que olha de cima.
+	m.transformacao = Transform3D(Basis(Vector3.RIGHT, -0.5), Vector3(0, 0.3, 0))
+	var vermelho := Color("ec3b46")
+	var escuro := Color("b3202f")
+	const FORA := 0.36
+	const DENTRO := 0.17
+	const PASSOS := 6
+	for i in PASSOS:
+		var a := Vector2.from_angle(PI + PI * i / PASSOS)
+		var b := Vector2.from_angle(PI + PI * (i + 1) / PASSOS)
+		m.prisma(PackedVector2Array([a * DENTRO, a * FORA, b * FORA, b * DENTRO]), -0.1, 0.1, vermelho, escuro)
+	var meio := (FORA + DENTRO) * 0.5
+	for lado: float in [-1.0, 1.0]:
+		m.caixa(Vector3(lado * meio, 0.09, 0), Vector3(FORA - DENTRO, 0.18, 0.2), vermelho)
+		m.caixa(Vector3(lado * meio, 0.27, 0), Vector3(FORA - DENTRO, 0.18, 0.2), Color("e6ebf5"))
+	return m.pronta()
+
+
+static func _bau() -> ArrayMesh:
+	var m := Malha.new()
+	var madeira := Color("a9642f")
+	var ouro := Color("ffd23f")
+	m.caixa(Vector3(0, 0.17, 0), Vector3(0.8, 0.34, 0.52), madeira)
+	m.caixa(Vector3(0, 0.36, 0), Vector3(0.84, 0.06, 0.56), ouro)
+	m.caixa(Vector3(0, 0.34, 0.29), Vector3(0.16, 0.2, 0.06), Color("fff0a8"))
+	# O prisma cresce em Z; girado, vira a tampa ao longo do baú.
+	m.transformacao = Transform3D(Basis(Vector3.UP, PI / 2), Vector3(0, 0.39, 0))
+	_tampa(m, 1.0, 0.4, Color("c47a3c"), madeira)
+	for x: float in [-0.27, 0.27]:
+		m.transformacao.origin.x = x
+		_tampa(m, 1.08, 0.05, ouro, ouro)
+	return m.pronta()
+
+
+static func _tampa(m: Malha, escala: float, meia: float, frente: Color, lado: Color) -> void:
+	var contorno := PackedVector2Array()
+	for p: Vector2 in [Vector2(-0.26, 0), Vector2(0.26, 0), Vector2(0.2, 0.16), Vector2(0.08, 0.23), Vector2(-0.08, 0.23), Vector2(-0.2, 0.16)]:
+		contorno.append(p * escala)
+	m.prisma(contorno, -meia, meia, lado, frente)
+
+
+static func _tronco(m: Malha, raio_a: float, y_a: float, raio_b: float, y_b: float, lados: int, cor: Color) -> void:
+	for i in lados:
+		var a := Vector3(cos(TAU * i / lados), 0, sin(TAU * i / lados))
+		var b := Vector3(cos(TAU * (i + 1) / lados), 0, sin(TAU * (i + 1) / lados))
+		m.quadro(a * raio_a + Vector3.UP * y_a, b * raio_a + Vector3.UP * y_a, b * raio_b + Vector3.UP * y_b, a * raio_b + Vector3.UP * y_b, a + b, cor)
+
+
+static func _monte(m: Malha, onde: Vector3, raio: float, altura: float, cor: Color) -> void:
+	m.transformacao = Transform3D(Basis.IDENTITY, onde)
+	_tronco(m, raio, 0.0, raio * 0.55, altura, 6, cor)
+	m.disco(raio * 0.55, altura, 6, cor)
+	m.transformacao = Transform3D.IDENTITY

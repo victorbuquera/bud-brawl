@@ -9,6 +9,7 @@ const NIVEIS: Array[Dictionary] = [
 	{ "sementes": 3, "intervalo": 0.17, "dano": 2.0, "texto": "Tiro triplo e mais rápido.\nVirou agronegócio." },
 ]
 const ABERTURA := 0.16
+const ENTRE_SEMENTES := 0.24
 const RAPIDEZ := 18.0
 const ALCANCE := 11.0
 const SAIDA := 0.55
@@ -43,8 +44,15 @@ func avancar(dt: float) -> void:
 	var dados := NIVEIS[nivel]
 	_espera = dados.intervalo
 	for i: int in dados.sementes:
-		var rumo := direcao.rotated((i - (dados.sementes - 1) * 0.5) * ABERTURA)
-		jogo.horda.atirar(jogo.jogador.plano() + rumo * SAIDA, rumo, RAPIDEZ, dados.dano, 1.1, Principal.SEMENTE)
+		var lugar: float = i - (dados.sementes - 1) * 0.5
+		var rumo := direcao
+		var origem := jogo.jogador.plano()
+		# Em leque, um par de sementes passaria dos dois lados do alvo.
+		if dados.sementes == 2:
+			origem += direcao.orthogonal() * lugar * ENTRE_SEMENTES
+		else:
+			rumo = direcao.rotated(lugar * ABERTURA)
+		jogo.horda.atirar(origem + rumo * SAIDA, rumo, RAPIDEZ, dados.dano, 1.1, Principal.SEMENTE)
 
 
 func _direcao_do_tiro() -> Vector2:

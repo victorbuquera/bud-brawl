@@ -86,16 +86,21 @@ void HordaNucleo::adicionar(float px, float pz) {
 }
 
 void HordaNucleo::nascer(float jogador_x, float jogador_z) {
-	float px = 0, pz = 0;
-	for (int tentativa = 0; tentativa < 12; tentativa++) {
-		const float a = sortear() * 6.2831853f;
-		const float r = std::sqrt(anel_min * anel_min + (anel_max * anel_max - anel_min * anel_min) * sortear());
-		px = jogador_x + std::cos(a) * r;
-		pz = jogador_z + std::sin(a) * r;
-		if (std::fabs(px) < meia_arena && std::fabs(pz) < meia_arena)
-			break;
-	}
+	const float a = sortear() * 6.2831853f;
+	const float r = std::sqrt(anel_min * anel_min + (anel_max * anel_max - anel_min * anel_min) * sortear());
+	const float dx = std::cos(a) * r, dz = std::sin(a) * r;
+	// Espelhar para dentro da arena mantém a distância; prender à borda poria gente em cima do jogador.
+	const float px = std::fabs(jogador_x + dx) < meia_arena ? jogador_x + dx : jogador_x - dx;
+	const float pz = std::fabs(jogador_z + dz) < meia_arena ? jogador_z + dz : jogador_z - dz;
 	adicionar(std::clamp(px, -meia_arena, meia_arena), std::clamp(pz, -meia_arena, meia_arena));
+}
+
+// Um golpe fraco não pode cancelar um empurrão forte que ainda está em curso.
+void HordaNucleo::recuar(int i, float rx, float rz) {
+	if (rx * rx + rz * rz < recuo_x[i] * recuo_x[i] + recuo_z[i] * recuo_z[i])
+		return;
+	recuo_x[i] = rx;
+	recuo_z[i] = rz;
 }
 
 void HordaNucleo::remover(int i) {
@@ -254,8 +259,7 @@ int HordaNucleo::avancar(float dt, float jogador_x, float jogador_z) {
 				fogo[i] = DURACAO_FOGO;
 			brilho[i] = 1;
 			espera[i] = INTERVALO_DANO;
-			recuo_x[i] = -dir_x[i] * 7.0f;
-			recuo_z[i] = -dir_z[i] * 7.0f;
+			recuar(i, -dir_x[i] * 7.0f, -dir_z[i] * 7.0f);
 		}
 	}
 
@@ -317,8 +321,7 @@ void HordaNucleo::avancar_tiros(float dt) {
 			if (p.tipo == FOGO)
 				fogo[alvo_atingido] = DURACAO_FOGO;
 			brilho[alvo_atingido] = 1;
-			recuo_x[alvo_atingido] = p.dx * RECUO_TIRO;
-			recuo_z[alvo_atingido] = p.dz * RECUO_TIRO;
+			recuar(alvo_atingido, p.dx * RECUO_TIRO, p.dz * RECUO_TIRO);
 		}
 		if (alvo_atingido >= 0 || p.resta <= 0 || std::fabs(fx) > meia_arena || std::fabs(fz) > meia_arena) {
 			p = projeteis.back();
@@ -339,8 +342,7 @@ int HordaNucleo::explodir(float px, float pz, float raio, float dano, bool com_f
 		const float d = std::sqrt(d2) + 1e-4f;
 		vida[i] -= dano;
 		brilho[i] = 1;
-		recuo_x[i] = dx / d * 8.0f;
-		recuo_z[i] = dz / d * 8.0f;
+		recuar(i, dx / d * 8.0f, dz / d * 8.0f);
 		if (com_fogo)
 			fogo[i] = DURACAO_FOGO;
 		atingidos++;
@@ -356,8 +358,7 @@ void HordaNucleo::empurrar(float px, float pz, float dx, float dz, float alcance
 		if (d > alcance || (rx * dx + rz * dz) / d < minimo)
 			continue;
 		const float f = forca * (1.0f - 0.5f * d / alcance);
-		recuo_x[i] = rx / d * f;
-		recuo_z[i] = rz / d * f;
+		recuar(i, rx / d * f, rz / d * f);
 	}
 }
 

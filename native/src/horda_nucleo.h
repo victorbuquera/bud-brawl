@@ -5,7 +5,7 @@
 namespace bud {
 
 constexpr int TIPOS = 3;
-constexpr int MAX_PONTAS = 7;
+constexpr int MAX_PONTAS = 8;
 constexpr int MAX_TIROS = 256;
 constexpr int TIPOS_TIRO = 2;
 constexpr int MAX_GEMAS = 512;
@@ -69,6 +69,7 @@ public:
 private:
 	float sortear();
 	void nascer(float jogador_x, float jogador_z);
+	void recuar(int i, float rx, float rz);
 	void remover(int i);
 	void montar_grade();
 	int celula(float v) const;

@@ -63,6 +63,7 @@ func jogar(segundos: float) -> void:
 	while Time.get_ticks_msec() < fim:
 		if not jogo.opcoes.is_empty():
 			jogo.escolher(0)
+		jogo.vida = Principal.VIDA_MAXIMA
 		await process_frame
 
 
@@ -70,6 +71,89 @@ func foto(nome: String) -> void:
 	await RenderingServer.frame_post_draw
 	DirAccess.make_dir_recursive_absolute(PASTA)
 	root.get_texture().get_image().save_png("%s/%s.png" % [PASTA, nome])
+
+
+func _bolha() -> Cachimbo.Bolha:
+	var cachimbo := jogo.arma(Cachimbo) as Cachimbo
+	for b in cachimbo._bolhas:
+		b.viva = false
+	cachimbo._soprar()
+	for b in cachimbo._bolhas:
+		if b.viva:
+			return b
+	return null
+
+
+## Chama o avanço das armas à mão, com o jogo parado, para o resultado não
+## depender do FPS nem de onde a horda nasceu.
+func _testar_armas_e_itens() -> void:
+	jogo.reiniciar()
+	jogo.set_process(false)
+	jogo.horda.definir_anel(4.0, 6.0)
+	verificar("sem combo com uma arma só", Combos.que_completam(Isqueiro, []).is_empty())
+	jogo.ganhar_arma(Isqueiro)
+	jogo.ganhar_arma(Cachimbo)
+	var b := _bolha()
+	verificar("sem ventilador a bolha tem o raio normal", is_equal_approx(b.raio, Cachimbo.NIVEIS[0].raio))
+	jogo.horda.atirar(b.lugar, Vector2(1, 0), 0.1, 1.0, 1.0, Principal.FOGO)
+	jogo.arma(Cachimbo).avancar(0.001)
+	verificar("fogo acende a bolha e é consumido", b.acesa and b.viva and jogo.horda.tiros() == 0)
+	jogo.horda.definir_vida(100.0)
+	jogo.horda.definir_alvo(60)
+	jogo.horda.avancar(0.001, Vector2.ZERO, Vector2.ZERO, 0.0)
+	b.lugar = jogo.horda.mais_proximo(Vector2.ZERO, 20.0)
+	jogo.arma(Cachimbo).avancar(0.001)
+	verificar("bolha acesa estoura e incendeia", not b.viva and jogo.horda.queimando() > 0)
+	jogo.ganhar_arma(Ventilador)
+	verificar("ventilador aumenta a bolha", _bolha().raio > Cachimbo.NIVEIS[0].raio * 1.1)
+	jogo.pegar_item(jogo.itens[0])
+	jogo._folha().avancar(0.001)
+	verificar("folha com isqueiro vira hélice de fogo", jogo._folha()._em_chamas)
+	jogo.ganhar_arma(Vaso)
+	verificar("as seis armas ficam ativas juntas", jogo.armas.size() == 6 and jogo.por_achar.is_empty())
+
+	var centro := jogo.jogador.plano()
+	var antes := centro.distance_to(jogo.horda.mais_proximo(centro, 20.0))
+	for i in jogo.arma(Ventilador).NIVEIS.size():
+		jogo.arma(Ventilador).evoluir()
+	jogo.arma(Ventilador)._espera = 0.0
+	jogo.arma(Ventilador).avancar(0.001)
+	for i in 20:
+		jogo.horda.avancar(1.0 / 60.0, centro, Vector2(99, 99), 0.0)
+	verificar("ventilador afasta a horda", centro.distance_to(jogo.horda.mais_proximo(centro, 20.0)) > antes + 0.5)
+
+	jogo.vida = 50.0
+	jogo.soltar_item(ItemChao.Tipo.COMIDA, centro)
+	jogo._cuidar_dos_itens()
+	verificar("comida cura", jogo.vida == 80.0 and jogo.itens_chao.is_empty())
+	jogo.soltar_item(ItemChao.Tipo.BAU, centro)
+	var niveis := 0
+	for a in jogo.armas:
+		niveis -= a.nivel
+	jogo._cuidar_dos_itens()
+	for a in jogo.armas:
+		niveis += a.nivel
+	verificar("baú evolui uma arma quando já tenho todas", niveis == 1)
+	jogo.vida = 1.0
+	jogo._protegido = 0.0
+	jogo.morder(3)
+	verificar("vida zerada termina o jogo", jogo.acabou and jogo.tela._fim.visible)
+	jogo.set_process(true)
+	await foto("fim")
+	await esperar(0.7)
+	tecla(KEY_ENTER, true)
+	tecla(KEY_ENTER, false)
+	await esperar(0.2)
+	verificar("Enter recomeça do zero", not jogo.acabou and jogo.vida == Principal.VIDA_MAXIMA and jogo.armas.size() == 1 and not jogo.tela._fim.visible)
+
+	jogo._pegar_tudo()
+	for i in 2:
+		jogo.evoluir_armas()
+	for tipo in ItemChao.Tipo.values():
+		jogo.soltar_item(tipo, Vector2(-3.0 + 3.0 * tipo, 3.5))
+	jogo.horda.definir_alvo(0)
+	await jogar(6.0)
+	await foto("armas")
 
 
 func _rodar() -> void:
@@ -137,13 +221,16 @@ func _rodar() -> void:
 	verificar("encostar na folha equipa a folha", jogo.armas.size() == 2 and jogo.itens.is_empty())
 
 	jogo.reiniciar()
-	jogo._pegar_tudo()
-	jogo.tiro_automatico = true
+	jogo.pegar_item(jogo.itens[0])
+	jogo.horda.soltar_gema(jogo.jogador.plano(), Principal.experiencia_para_subir(1))
 	var limite := Time.get_ticks_msec() + 25000
 	while jogo.opcoes.is_empty() and Time.get_ticks_msec() < limite:
 		await process_frame
-	jogo.tiro_automatico = false
-	verificar("subir de nível oferece 3 cartões", jogo.opcoes.size() == 3 and jogo.nivel == 2)
+	verificar("pegar gemas sobe de nível e oferece 3 cartões", jogo.opcoes.size() == 3 and jogo.nivel == 2)
+	verificar("o placar já mostra o nível novo", "2" in jogo.tela._placar.text.split("Derrotados")[0])
+	while not jogo.opcoes.any(func(o: Dictionary) -> bool: return o.titulo.begins_with("Estilingue")):
+		jogo.opcoes = jogo._montar_opcoes()
+	jogo.tela.oferecer(jogo.opcoes)
 	var total_antes: int = jogo.abates()
 	var folha_antes := jogo._folha().position
 	tecla(KEY_1, true)
@@ -169,6 +256,7 @@ func _rodar() -> void:
 	jogo.horda.definir_alvo(0)
 	verificar("armas param no nível 5", jogo.armas.all(func(a: Arma) -> bool: return a.nivel == 4 and a.proxima_evolucao() == ""))
 	jogo.jogador.chinelo = Jogador.CHINELO_MAXIMO
+	jogo.por_achar.clear()
 	verificar("tudo no máximo não oferece cartão", jogo._montar_opcoes().is_empty())
 	await esperar(1.3)
 	var antes_do_triplo: int = jogo.horda.tiros()
@@ -190,7 +278,7 @@ func _rodar() -> void:
 	verificar("fórmula de rotação usada no C++ igual à do Godot", Vector2(g.x, g.z).is_equal_approx(c))
 
 	await jogar(9.0)
-	verificar("inimigos aparecem", jogo.horda.total() > 15)
+	verificar("inimigos aparecem", jogo.horda.total() > 10)
 	verificar("folha derrota inimigos", jogo.abates() > 0)
 	print("      derrotados em 10 s parado: %d" % jogo.abates())
 	await foto("jogo")
@@ -227,6 +315,8 @@ func _rodar() -> void:
 	jogo.definir_teste(false)
 	await esperar(0.5)
 	verificar("voltar reinicia a horda normal", jogo.horda.total() < 30 and jogo.armas.size() == 1)
+	await _testar_armas_e_itens()
+	jogo.reiniciar()
 	jogo._pegar_tudo()
 	for n in Folha.NIVEIS.size():
 		jogo._folha().definir_nivel(n)

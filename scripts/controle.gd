@@ -17,6 +17,9 @@ var _ancora := Vector2.ZERO
 
 
 func _input(evento: InputEvent) -> void:
+	# Soltar o dedo em cima de um botão da tela não chega ao _unhandled_input.
+	if evento is InputEventScreenTouch and not evento.pressed:
+		_apertar(evento.index, evento.position, false)
 	if evento is InputEventMouse and not _veio_do_toque(evento):
 		mira = evento.position
 
@@ -25,6 +28,9 @@ func _unhandled_input(evento: InputEvent) -> void:
 	if evento is InputEventScreenTouch:
 		_apertar(evento.index, evento.position, evento.pressed)
 	elif evento is InputEventScreenDrag:
+		# Um dedo que ficou apoiado durante a escolha volta a mandar ao se mexer.
+		if _dedo == SEM_DEDO:
+			_apertar(evento.index, evento.position, true)
 		_mover(evento.index, evento.position)
 	elif evento is InputEventMouse and not _veio_do_toque(evento):
 		if evento is InputEventMouseButton:
@@ -33,6 +39,8 @@ func _unhandled_input(evento: InputEvent) -> void:
 			elif evento.button_index == MOUSE_BUTTON_LEFT and evento.pressed:
 				atirando = true
 		elif evento is InputEventMouseMotion:
+			if evento.button_mask & MOUSE_BUTTON_MASK_LEFT:
+				atirando = true
 			_mover(DEDO_DO_MOUSE, evento.position)
 
 

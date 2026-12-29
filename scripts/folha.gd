@@ -30,7 +30,7 @@ var _figura := MeshInstance3D.new()
 
 func _init() -> void:
 	_figura.material_override = Malha.material()
-	_figura.material_override.set_shader_parameter("cor_pisca", Color("ff7a1a"))
+	_figura.material_override.set_shader_parameter("cor_pisca", Color("ff6a10"))
 	add_child(_figura)
 
 
@@ -84,14 +84,19 @@ static func meia_largura(n: int) -> float:
 func definir_nivel(n: int) -> void:
 	nivel = n
 	_figura.mesh = _desenhar(n)
-	jogo.horda.definir_folha(pontas(n), base(n), meia_largura(n), NIVEIS[n].dano, _em_chamas)
+	var golpes := pontas(n)
+	# O talo também corta; termina antes porque a ponta do golpe é arredondada.
+	golpes.append(base(n) + Vector2(0, meia_largura(n) - NIVEIS[n].tamanho * TALO))
+	jogo.horda.definir_folha(golpes, base(n), meia_largura(n), NIVEIS[n].dano, _em_chamas)
 
 
 func avancar(dt: float) -> void:
 	if jogo.tem(Isqueiro) != _em_chamas:
 		_em_chamas = not _em_chamas
-		_figura.material_override.set_shader_parameter("pisca", 0.55 if _em_chamas else 0.0)
+		_figura.material_override.set_shader_parameter("pisca", 0.0)
 		definir_nivel(nivel)
+	if _em_chamas:
+		_figura.material_override.set_shader_parameter("pisca", 0.76 + 0.1 * sin(_orbita * 8.0))
 	var jogador := jogo.jogador.position
 	_orbita = wrapf(_orbita + VELOCIDADE_ORBITA * dt, 0.0, TAU)
 	rotation.y = wrapf(rotation.y + VELOCIDADE_GIRO * dt, 0.0, TAU)

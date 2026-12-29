@@ -217,6 +217,28 @@ int main() {
 		h.avancar(0.001f, 20, 0);
 		VERIFICAR(h.abates() == (angulo == 0 ? 1 : 0));
 	}
+	{
+		bud::HordaNucleo h;
+		h.configurar(4000, 35);
+		h.definir_anel(14, 18);
+		h.definir_alvo(4000);
+		h.avancar(0.0001f, 35, 35);
+		float menor_no_canto = 1e9f;
+		for (int i = 0; i < h.total(); i++)
+			menor_no_canto = std::fmin(menor_no_canto, std::hypot(h.pos_x(i) - 35, h.pos_z(i) - 35));
+		VERIFICAR(menor_no_canto > 13.5f);
+	}
+	{
+		bud::HordaNucleo h;
+		h.configurar(10, 35);
+		h.definir_vida(100);
+		h.adicionar(3, 0);
+		h.empurrar(0, 0, 1, 0, 7, 3.2f, 34);
+		h.explodir(3, 0.1f, 1, 1, false);
+		for (int i = 0; i < 24; i++)
+			h.avancar(1 / 60.f, 0, 0);
+		VERIFICAR(h.pos_x(0) > 4.5f);
+	}
 	for (int n : { 500, 1000, 2000, 4000 }) {
 		bud::HordaNucleo h;
 		h.configurar(n, 35);

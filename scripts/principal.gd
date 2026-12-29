@@ -2,7 +2,7 @@ class_name Principal
 extends Node3D
 
 const CAPACIDADE := 4000
-const HORDA_INICIAL := 12
+const HORDA_INICIAL := 8
 const HORDA_MAXIMA := 600
 ## Tipos de tiro do C++.
 const SEMENTE := 0
@@ -60,7 +60,9 @@ func _ready() -> void:
 	add_child(camera)
 	_criar_horda()
 	tela.teste_pedido.connect(definir_teste)
-	tela.quantidade_pedida.connect(definir_quantidade)
+	tela.quantidade_pedida.connect(func(n: int) -> void:
+		if not medindo:
+			definir_quantidade(n))
 	tela.nivel_pedido.connect(evoluir_armas)
 	tela.medicao_pedida.connect(medir_tudo)
 	tela.evolucao_escolhida.connect(escolher)
@@ -234,7 +236,7 @@ func morder(quantos: int) -> void:
 	if modo_teste or _protegido > 0.0:
 		return
 	_protegido = INTERVALO_MORDIDA
-	vida -= 4.0 + minf(quantos, 6.0)
+	vida -= 3.0 + minf(quantos, 4.0)
 	tela.vida(maxf(vida, 0.0) / VIDA_MAXIMA)
 	jogador.mordido()
 	if vida <= 0.0:
@@ -278,6 +280,8 @@ func _conferir_nivel() -> void:
 		horda.definir_vida(vida_do_inimigo(nivel))
 		opcoes = novas
 		controle.soltar()
+		_proximo_texto = 0.0
+		_atualizar_textos()
 		tela.oferecer(opcoes)
 	tela.progresso(clampf(float(horda.experiencia() - _experiencia_do_nivel) / experiencia_para_subir(nivel), 0.0, 1.0))
 
@@ -419,7 +423,7 @@ func _process(dt: float) -> void:
 	for a in armas:
 		a.avancar(dt)
 	if not modo_teste:
-		horda.definir_alvo(mini(HORDA_MAXIMA, HORDA_INICIAL + int(_tempo * 1.6 + _tempo * _tempo * 0.006)))
+		horda.definir_alvo(mini(HORDA_MAXIMA, HORDA_INICIAL + int(_tempo * 0.8 + _tempo * _tempo * 0.009)))
 	var folha := _folha()
 	var centro := Vector2(folha.position.x, folha.position.z) if folha else Vector2.ZERO
 	var contatos := horda.avancar(dt, jogador.plano(), centro, folha.rotation.y if folha else 0.0)
