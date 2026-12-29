@@ -108,6 +108,7 @@ func avancar(dt: float) -> void:
 		if _espera <= 0.0 and jogo.horda.mais_proximo(jogo.jogador.plano(), dados.alcance + FOLGA) != null:
 			_espera = dados.intervalo
 			_resta = DURACAO
+			jogo.sons.tocar("fogo")
 			_golpe = ENTRE_GOLPES * 0.5
 	_animar(dt)
 

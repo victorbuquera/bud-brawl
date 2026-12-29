@@ -399,6 +399,45 @@ func _fotografar_novidades() -> void:
 	jogo.tiro_automatico = false
 
 
+func _testar_sons() -> void:
+	jogo.definir_teste(true)
+	jogo.sons.tocados.clear()
+	var pico := -200.0
+	for i in 10:
+		jogo.evoluir_armas()
+	jogo.tiro_automatico = true
+	var comeco := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - comeco < 4000:
+		jogo.jogador.position = Vector3.ZERO
+		await process_frame
+		pico = maxf(pico, AudioServer.get_bus_peak_volume_left_db(0, 0))
+	jogo.tiro_automatico = false
+	jogo.definir_teste(false)
+	print("      pico com mil inimigos: %.1f dB; tocados: %s" % [pico, jogo.sons.tocados])
+	for nome: String in ["estilingue", "croc_1", "vento", "bolha", "plantar", "cuspe", "bastao", "pancada", "acerto"]:
+		verificar("som de %s toca" % nome, jogo.sons.tocados.get(nome, 0) > 0)
+	verificar("a soma dos sons não estoura", pico > -40.0 and pico <= 0.0)
+
+	var antes: int = jogo.sons.tocados.get("acerto", 0)
+	for i in 500:
+		jogo.sons.tocar("acerto")
+	verificar("quinhentos golpes juntos não viram quinhentos sons", jogo.sons.tocados.acerto <= antes + 2)
+	var usados := {}
+	for arquivo in DirAccess.get_files_at("res://scripts"):
+		if arquivo.ends_with(".gd"):
+			var achados := RegEx.create_from_string("sons\\.tocar\\(\"(\\w+)\"").search_all(FileAccess.get_file_as_string("res://scripts/" + arquivo))
+			for achado in achados:
+				usados[achado.get_string(1)] = true
+	verificar("todo som pedido no código existe", usados.size() > 20 and usados.keys().all(func(n: String) -> bool: return n in Sons.TABELA))
+	verificar("todo som da tabela carrega", Sons.TABELA.keys().all(func(n: String) -> bool: return jogo.sons._sons[n] is AudioStream))
+
+	var estava := jogo.sons.ligado
+	jogo.tela._botao_som.pressed.emit()
+	verificar("botão de som liga e desliga", jogo.sons.ligado != estava and AudioServer.is_bus_mute(0) == estava)
+	jogo.tela._botao_som.pressed.emit()
+	verificar("e volta como estava", jogo.sons.ligado == estava)
+
+
 func _testar_armas_e_itens() -> void:
 	jogo.reiniciar()
 	jogo.set_process(false)
@@ -629,6 +668,7 @@ func _rodar() -> void:
 	verificar("voltar reinicia a horda normal", jogo.horda.total() < 30 and jogo.armas.size() == 1)
 	_testar_heroi_e_cidade()
 	_testar_animacoes()
+	await _testar_sons()
 	await _testar_novidades()
 	await _testar_armas_e_itens()
 	jogo.reiniciar()

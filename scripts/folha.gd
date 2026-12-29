@@ -21,6 +21,8 @@ const ANGULOS := {
 const TALO := 0.41
 const ALTURA := 0.45
 const MAXIMO_DE_FOLHAS := 3
+## Dentes da serra em cada lado de uma ponta.
+const DENTES := 5
 const ENTRE_LASCAS := 0.07
 const VELOCIDADE_ORBITA := 2.6
 const VELOCIDADE_GIRO := 6.0
@@ -161,27 +163,46 @@ func _soltar_lasca() -> void:
 	jogo.fagulhas.soltar(Vector3(onde.x, ALTURA, onde.y), Vector3(embora.x, 0.8, embora.y), (Fagulhas.FOGO if _queima() else Fagulhas.VERDES).pick_random(), 0.13, 0.5, 3.0, 0.45)
 
 
+## Cada ponta é uma lâmina: serra dos dois lados, fio claro na borda e o bico
+## curvado para trás, de modo que o lado da frente do giro parece cortar.
 static func _desenhar(dados: Dictionary, cores: Array[Color]) -> ArrayMesh:
 	var m := Malha.new()
 	var largura := meia_largura(dados)
 	var meio := base(dados)
-	m.transformacao = Transform3D(Basis.IDENTITY, Vector3(meio.x, 0, meio.y))
 	var i := 0
 	for ponta_girando in pontas(dados):
 		var ponta := ponta_girando - meio
 		var fim := Vector3(ponta.x, 0, ponta.y)
 		var lado := Vector3(ponta.y, 0, -ponta.x).normalized() * largura
-		var altura := Vector3.UP * (0.08 + 0.01 * i)
-		var barriga := fim * 0.45
+		# Alturas diferentes para as pontas não brigarem onde se cruzam.
+		m.transformacao = Transform3D(Basis.IDENTITY, Vector3(meio.x, 0.01 * i, meio.y))
+		var bico := _espinha(fim, lado, 1.0)
 		for s: float in [-1.0, 1.0]:
-			var cor := cores[0] if s > 0 else cores[1]
-			var borda := barriga + lado * s
-			m.triangulo(Vector3.ZERO, borda, barriga + altura, Vector3.UP, cor)
-			m.triangulo(borda, fim, barriga + altura, Vector3.UP, cor)
-			for d in 2:
-				var base := fim * (0.5 + 0.2 * d) + lado * s * (0.85 - 0.35 * d)
-				m.triangulo(base, base + fim * 0.13 + lado * s * 0.45, base + fim * 0.17 - lado * s * 0.2, Vector3.UP, cor)
+			var cor := cores[0] if s > 0.0 else cores[1]
+			var fio := cores[0].lightened(0.75 if s > 0.0 else 0.4)
+			for d in DENTES:
+				var u0 := lerpf(0.04, 0.8, float(d) / DENTES)
+				var u1 := lerpf(0.04, 0.8, float(d + 1) / DENTES)
+				var a := _espinha(fim, lado, u0) + Vector3.UP * 0.09 * _gordura(u0)
+				var b := _espinha(fim, lado, u1) + Vector3.UP * 0.09 * _gordura(u1)
+				var borda_a := _espinha(fim, lado, u0) + lado * s * _gordura(u0) * 0.68
+				var borda_b := _espinha(fim, lado, u1) + lado * s * _gordura(u1) * 0.68
+				var dente := _espinha(fim, lado, u1 + 0.05) + lado * s * (_gordura(u1) * 0.8 + 0.42)
+				m.quadro(a, b, borda_b, borda_a, Vector3.UP, cor)
+				m.triangulo(borda_a, dente, borda_b, Vector3.UP, fio)
+				if d == DENTES - 1:
+					m.triangulo(b, bico, borda_b, Vector3.UP, fio)
 		i += 1
 	var t: float = dados.tamanho
-	m.caixa(Vector3(0, 0, -t * TALO * 0.5), Vector3(t * 0.05, 0.05, t * TALO), cores[2])
+	m.transformacao = Transform3D(Basis.IDENTITY, Vector3(meio.x, 0, meio.y))
+	m.vara(Vector3(0, 0, t * 0.05), Vector3(0, 0, -t * TALO), t * 0.04, 0.004, 4, cores[2])
 	return m.pronta()
+
+
+static func _espinha(fim: Vector3, lado: Vector3, u: float) -> Vector3:
+	return fim * u - lado * 0.75 * u * u * u
+
+
+## Largura da lâmina ao longo dela, em meias larguras: fina, cheia e fina.
+static func _gordura(u: float) -> float:
+	return 0.12 + 0.95 * pow(sin(PI * pow(u, 0.85)), 0.9)

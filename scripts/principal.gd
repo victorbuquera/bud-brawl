@@ -37,6 +37,7 @@ var cercos := 0
 var entregas := Entregas.new()
 var efeitos := Efeitos.new()
 var fagulhas := Fagulhas.new()
+var sons := Sons.new()
 var controle := Controle.new()
 ## No celular uma mão só basta: o dedo anda e o estilingue mira sozinho.
 var tiro_automatico := OS.has_feature("mobile")
@@ -76,6 +77,7 @@ func _ready() -> void:
 	add_child(controle)
 	add_child(efeitos)
 	add_child(fagulhas)
+	add_child(sons)
 	entregas.jogo = self
 	add_child(entregas)
 	_coroa.mesh = Salgadinhos.coroa()
@@ -98,6 +100,11 @@ func _ready() -> void:
 	tela.medicao_pedida.connect(medir_tudo)
 	tela.evolucao_escolhida.connect(escolher)
 	tela.recomeco_pedido.connect(recomecar)
+	tela.som_pedido.connect(func() -> void:
+		sons.alternar()
+		tela.mostrar_som(sons.ligado)
+		sons.tocar("toque"))
+	tela.mostrar_som(sons.ligado)
 	reiniciar()
 	_ensinar()
 	if "--medir" in OS.get_cmdline_user_args():
@@ -226,6 +233,7 @@ func _anunciar(nova: Arma) -> void:
 	for combo in Combos.que_completam(nova.get_script(), armas):
 		texto += "\nCombo: %s!" % combo.nome
 	avisar(texto, 3.5, nova.icone())
+	sons.tocar("achou")
 
 
 func soltar_item(tipo: ItemChao.Tipo, onde: Vector2) -> void:
@@ -240,10 +248,12 @@ func usar_item(tipo: ItemChao.Tipo) -> void:
 		ItemChao.Tipo.COMIDA:
 			vida = minf(VIDA_MAXIMA, vida + CURA_COMIDA)
 			fagulhas.estourar(jogador.position + Vector3.UP, 12, Fagulhas.VERDES, 3.0, 0.13, 0.7, 4.0)
+			sons.tocar("comida")
 			avisar("Comida de verdade! +%d de vida" % CURA_COMIDA, 1.5)
 		ItemChao.Tipo.IMA:
 			horda.atrair_gemas()
 			efeitos.onda(jogador.plano(), 7.0, Color(1.0, 0.35, 0.4, 0.7))
+			sons.tocar("ima")
 			avisar("Ímã! Vem tudo para você.", 1.8, preload("res://icones/ima.svg"))
 		ItemChao.Tipo.BAU:
 			_abrir_bau()
@@ -252,6 +262,7 @@ func usar_item(tipo: ItemChao.Tipo) -> void:
 func _abrir_bau() -> void:
 	var evoluiveis := armas.filter(func(a: Arma) -> bool: return a.proxima_evolucao() != "")
 	var bau := preload("res://icones/bau.svg")
+	sons.tocar("conquista")
 	if evoluiveis.is_empty():
 		horda.soltar_ouro(jogador.plano(), 50)
 		avisar("Tudo no máximo: +50 de ouro!", 2.5, bau, Tela.OURO)
@@ -281,6 +292,8 @@ func _conferir_fusoes() -> void:
 		equipar(nova)
 		efeitos.onda(jogador.plano(), 6.0, Color(1.0, 0.5, 0.1, 0.9))
 		festejar(40)
+		sons.tocar("explosao")
+		sons.tocar("conquista")
 		avisar("%s viraram\n%s!" % [" e ".join(partes.map(func(a: Arma) -> String: return a.nome())), nova.nome()], 4.0, nova.icone(), Tela.OURO)
 
 
@@ -310,6 +323,7 @@ func cercar() -> void:
 func soltar_chefe() -> void:
 	chefes += 1
 	horda.soltar_chefe(ponto_livre(10.0, 12.0), (30.0 + 25.0 * chefes) * vida_do_inimigo(nivel) / 2.0)
+	sons.tocar("chefe")
 	avisar("%s chegou!" % _nome_do_chefe(), 3.0, preload("res://icones/chefe.svg"), PERIGO)
 
 
@@ -320,6 +334,7 @@ func _nome_do_chefe() -> String:
 func _cuidar_dos_eventos() -> void:
 	if _tempo >= _proximo_cerco - AVISO_DO_CERCO and not _cerco_avisado:
 		_cerco_avisado = true
+		sons.tocar("cerco")
 		avisar("Ataque de larica!\nEles vão te cercar.", AVISO_DO_CERCO + 1.0, preload("res://icones/larica.svg"), PERIGO)
 	if _tempo >= _proximo_cerco:
 		_proximo_cerco += ENTRE_CERCOS
@@ -340,6 +355,7 @@ func _mostrar_chefe() -> void:
 		soltar_item(ItemChao.Tipo.BAU, queda)
 		efeitos.onda(queda, 5.0, Color(1.0, 0.82, 0.25, 0.9))
 		fagulhas.estourar(Vector3(queda.x, 1.2, queda.y), 45, Fagulhas.MIGALHAS, 8.0, 0.28, 1.0)
+		sons.tocar("explosao", 0.7)
 		avisar("%s caiu! Pegue o baú." % _nome_do_chefe(), 3.0, preload("res://icones/bau.svg"), Tela.OURO)
 	var chefe: Variant = horda.chefe()
 	_coroa.visible = chefe != null
@@ -360,6 +376,7 @@ func _cuidar_dos_itens() -> void:
 			item.queue_free()
 			usar_item(item.tipo)
 	for onde in horda.tirar_mortes():
+		sons.croc()
 		fagulhas.estourar(Vector3(onde.x, 0.6, onde.y), 6, Fagulhas.MIGALHAS, 3.6, 0.13, 0.5)
 		if modo_teste or itens_chao.size() >= MAXIMO_ITENS_CHAO:
 			continue
@@ -376,9 +393,11 @@ func morder(quantos: int) -> void:
 	_protegido = INTERVALO_MORDIDA
 	vida -= 3.0 + minf(quantos, 4.0)
 	jogador.mordido()
+	sons.tocar("mordida")
 	if vida <= 0.0:
 		acabou = true
 		jogador.cair()
+		sons.tocar("fim")
 		controle.soltar()
 		tela.mostrar_fim(nivel, abates(), horda.ouro(), entregas.feitas, int(_tempo))
 
@@ -403,6 +422,7 @@ func escolher(i: int) -> void:
 	var aplicar: Callable = opcoes[i].aplicar
 	opcoes.clear()
 	tela.fechar_escolha()
+	sons.tocar("escolher")
 	aplicar.call()
 	festejar(18)
 
@@ -422,6 +442,7 @@ func _conferir_nivel() -> void:
 		_proximo_texto = 0.0
 		_atualizar_textos()
 		tela.oferecer(opcoes)
+		sons.tocar("nivel")
 	tela.progresso(clampf(float(horda.experiencia() - _experiencia_do_nivel) / experiencia_para_subir(nivel), 0.0, 1.0))
 
 
@@ -460,10 +481,14 @@ func festejar(quantos: int) -> void:
 func _soltar_fagulhas(golpes: PackedFloat32Array, dt: float) -> void:
 	for i in mini(golpes.size() / 4, 14):
 		var fogo := golpes[i * 4 + 3] > 0.0
+		if not fogo:
+			sons.tocar("acerto")
 		fagulhas.estourar(Vector3(golpes[i * 4], 0.8, golpes[i * 4 + 1]), 2, Fagulhas.FOGO if fogo else Fagulhas.MIGALHAS, 2.6, 0.09, 0.3, -1.0 if fogo else 7.0)
 	if horda.ouro() > _ouro_visto:
+		sons.tocar("ouro")
 		fagulhas.estourar(jogador.position + Vector3.UP * 0.9, 5, Fagulhas.OURO, 2.4, 0.1, 0.45, 3.0)
 	elif horda.experiencia() > _experiencia_vista:
+		sons.gema()
 		fagulhas.estourar(jogador.position + Vector3.UP * 0.7, 3, Fagulhas.BRILHO, 2.0, 0.09, 0.4, 2.0)
 	_ouro_visto = horda.ouro()
 	_experiencia_vista = horda.experiencia()

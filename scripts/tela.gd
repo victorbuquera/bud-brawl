@@ -7,6 +7,7 @@ signal nivel_pedido
 signal medicao_pedida
 signal evolucao_escolhida(indice: int)
 signal recomeco_pedido
+signal som_pedido
 
 const QUANTIDADES: Array[int] = [500, 1000, 2000, 4000]
 const ESPERA_ESCOLHA := 400
@@ -29,6 +30,7 @@ var _abates := Label.new()
 var _relogio := Label.new()
 var _numeros := Label.new()
 var _botao_teste := Button.new()
+var _botao_som := Button.new()
 var _armas := HBoxContainer.new()
 var _armas_vistas := ""
 var _linha_chefe := HBoxContainer.new()
@@ -124,9 +126,17 @@ func _montar_topo(coluna: Control) -> void:
 	_botao_teste.custom_minimum_size = Vector2(84, 40)
 	_botao_teste.add_theme_font_size_override("font_size", 16)
 	_botao_teste.toggle_mode = true
-	_botao_teste.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_botao_teste.toggled.connect(func(l: bool) -> void: teste_pedido.emit(l))
-	direita.add_child(_botao_teste)
+	_botao(_botao_som, "")
+	_botao_som.custom_minimum_size = Vector2(44, 40)
+	_botao_som.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_botao_som.add_theme_constant_override("icon_max_width", 26)
+	_botao_som.pressed.connect(func() -> void: som_pedido.emit())
+	var botoes := _solta(HBoxContainer.new())
+	botoes.size_flags_horizontal = Control.SIZE_SHRINK_END
+	botoes.add_child(_botao_som)
+	botoes.add_child(_botao_teste)
+	direita.add_child(botoes)
 	_texto(_numeros, 14)
 	_numeros.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	direita.add_child(_numeros)
@@ -222,6 +232,10 @@ func avisar(texto: String, icone: Texture2D = null, cor := Color("7a5cb5")) -> v
 	_icone_aviso.texture = icone
 	_icone_aviso.visible = icone != null
 	_faixa.add_theme_stylebox_override("panel", caixa(Color(FUNDO, 0.94), cor, 3, 18, 12))
+
+
+func mostrar_som(ligado: bool) -> void:
+	_botao_som.icon = preload("res://icones/som.svg") if ligado else preload("res://icones/mudo.svg")
 
 
 func mostrar_teste(ligado: bool) -> void:

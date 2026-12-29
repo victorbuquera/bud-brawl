@@ -63,6 +63,7 @@ func avancar(dt: float) -> void:
 				_marcar(9.0, 16.0)
 				fase = Fase.BUSCAR
 				_pacote.visible = true
+				jogo.sons.tocar("pedido")
 				jogo.avisar("Chegou um pedido! Siga a seta.", 3.0, preload("res://icones/pacote.svg"))
 		Fase.BUSCAR:
 			_pacote.position = _ponto.position + Vector3.UP * (0.25 + 0.1 * sin(_idade * 3.0))
@@ -72,6 +73,7 @@ func avancar(dt: float) -> void:
 				fase = Fase.LEVAR
 				resta = PRAZO
 				_cliente.visible = true
+				jogo.sons.tocar("achou")
 				jogo.avisar("Leve até o cliente: %s!" % PEDIDOS.pick_random(), 3.0, preload("res://icones/pacote.svg"))
 		Fase.LEVAR:
 			resta -= dt
@@ -84,6 +86,7 @@ func avancar(dt: float) -> void:
 			if jogador.distance_to(_ponto.position) < RAIO:
 				_entregar()
 			elif resta <= 0.0:
+				jogo.sons.tocar("desistiu")
 				jogo.avisar("O cliente desistiu e fez um miojo.", 3.0, preload("res://icones/pacote.svg"))
 				_descansar(INTERVALO)
 	_seta.position.y = 2.1 + absf(sin(_idade * 4.0)) * 0.35
@@ -106,6 +109,7 @@ func _entregar() -> void:
 		jogo.horda.soltar_ouro(onde + Vector2.from_angle(TAU * i / MOEDAS) * 1.3, valor / MOEDAS)
 	feitas += 1
 	jogo.efeitos.onda(onde, 3.0, Color(1.0, 0.82, 0.25, 0.8))
+	jogo.sons.tocar("entregue")
 	jogo.avisar("Entregue! +%d de ouro" % valor, 2.5, preload("res://icones/ouro.svg"))
 	_descansar(INTERVALO)
 

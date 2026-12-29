@@ -87,6 +87,7 @@ func avancar(dt: float) -> void:
 	_alcance = dados.alcance
 	_meia_abertura = dados.meia_abertura
 	rajada_numero += 1
+	jogo.sons.tocar("vento")
 	_sopro = 1.0
 	jogo.horda.empurrar(_centro, _direcao, _alcance, _meia_abertura, dados.forca)
 	jogo.efeitos.leque(_centro, _direcao, _alcance, _meia_abertura, COR)

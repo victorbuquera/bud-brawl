@@ -143,6 +143,7 @@ func _animar(dt: float) -> void:
 
 func _soprar() -> void:
 	_sopro = 1.0
+	jogo.sons.tocar("sopro")
 	jogo.fagulhas.estourar(_aparelho.position + Vector3.UP * 0.3, 5, Fagulhas.VENTO, 1.6, 0.1, 0.5, 1.0)
 	var dados := NIVEIS[nivel]
 	_espera = dados.intervalo
@@ -204,6 +205,7 @@ func _reagir_ao_vento() -> void:
 func _estourar(b: Bolha) -> void:
 	b.viva = false
 	b.no.visible = false
+	jogo.sons.tocar("explosao" if b.acesa else "bolha")
 	var raio := b.raio * (FATOR_FOGO if b.acesa else 1.0)
 	jogo.horda.explodir(b.lugar, raio, b.dano * (DANO_FOGO if b.acesa else 1.0), b.acesa)
 	jogo.efeitos.onda(b.lugar, raio, COR_FOGO if b.acesa else COR_SABAO)

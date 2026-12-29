@@ -96,6 +96,8 @@ func avancar(dt: float) -> void:
 func _comecar() -> void:
 	_tempo = 0.0
 	_acertou = false
+	if _faltam > 0:
+		jogo.sons.tocar("bastao")
 
 
 ## Só levanta o bastão se a batida for acertar alguém.
@@ -117,6 +119,7 @@ func _bater(dados: Dictionary) -> void:
 	var quantos: int = jogo.horda.golpear_cone(centro, _frente(), dados.alcance, dados.meia_abertura, dados.dano, false, dados.recuo)
 	jogo.efeitos.leque(centro, _frente(), dados.alcance, dados.meia_abertura, COR)
 	if quantos > 0:
+		jogo.sons.tocar("pancada")
 		var ponta := centro + _frente() * float(dados.alcance) * 0.75
 		jogo.fagulhas.estourar(Vector3(ponta.x, ALTURA, ponta.y), 7, Fagulhas.PAPEL, 4.0, 0.14, 0.45, 6.0, 0.6)
 

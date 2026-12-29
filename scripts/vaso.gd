@@ -105,6 +105,7 @@ func avancar(dt: float) -> void:
 
 func _plantar(v: Plantado) -> void:
 	_espera = ESPERA_PLANTIO
+	jogo.sons.tocar("plantar")
 	var onde: Vector2 = jogo.horda.afastar(_lugar_livre(), Jogador.RAIO)
 	v.no.position = Vector3(onde.x, 0, onde.y)
 	v.no.scale = Vector3.ONE * 0.01
@@ -168,6 +169,7 @@ func _cuidar(v: Plantado, dados: Dictionary, dt: float) -> void:
 	v.rumo = atan2(direcao.x, direcao.y)
 	# Soma em vez de atribuir para a cadência não depender do FPS.
 	v.espera = maxf(v.espera + dados.intervalo, 0.0)
+	jogo.sons.tocar("cuspe")
 	jogo.fagulhas.jorrar(Vector3(origem.x + direcao.x * SAIDA, BOCA, origem.y + direcao.y * SAIDA), direcao, 0.6, 2, Fagulhas.VERDES, 2.5, 0.09, 0.3, 5.0, 0.6)
 	jogo.horda.atirar(origem + direcao * SAIDA, direcao, RAPIDEZ, dados.dano, ALCANCE * 1.1 / RAPIDEZ, Principal.SEMENTE)
 
