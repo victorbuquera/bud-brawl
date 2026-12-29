@@ -2,9 +2,12 @@ class_name Jogador
 extends Node3D
 
 const VELOCIDADE := 4.6
+const PASSO_CHINELO := 0.08
+const CHINELO_MAXIMO := 5
 
 var direcao := Vector2.ZERO
 var limite := 35.0
+var chinelo := 0
 var _material := Malha.material()
 var _corpo := MeshInstance3D.new()
 var _mira := Vector2.ZERO
@@ -27,8 +30,9 @@ func _ready() -> void:
 
 
 func avancar(dt: float) -> void:
-	position.x = clampf(position.x + direcao.x * VELOCIDADE * dt, -limite, limite)
-	position.z = clampf(position.z + direcao.y * VELOCIDADE * dt, -limite, limite)
+	var velocidade := VELOCIDADE * (1.0 + PASSO_CHINELO * chinelo)
+	position.x = clampf(position.x + direcao.x * velocidade * dt, -limite, limite)
+	position.z = clampf(position.z + direcao.y * velocidade * dt, -limite, limite)
 	_mirando = maxf(0.0, _mirando - dt)
 	var frente := _mira if _mirando > 0.0 else direcao
 	if frente.length_squared() > 0.001:

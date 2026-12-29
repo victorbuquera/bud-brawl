@@ -2,6 +2,7 @@ extends SceneTree
 
 const PASTA := "user://capturas"
 var falhas := 0
+var jogo: Principal
 
 
 func _initialize() -> void:
@@ -56,6 +57,15 @@ func mover_mouse(pos: Vector2) -> void:
 	Input.parse_input_event(e)
 
 
+## Espera jogando: fecha os cartões de evolução que aparecerem no caminho.
+func jogar(segundos: float) -> void:
+	var fim := Time.get_ticks_msec() + segundos * 1000.0
+	while Time.get_ticks_msec() < fim:
+		if not jogo.opcoes.is_empty():
+			jogo.escolher(0)
+		await process_frame
+
+
 func foto(nome: String) -> void:
 	await RenderingServer.frame_post_draw
 	DirAccess.make_dir_recursive_absolute(PASTA)
@@ -66,7 +76,7 @@ func _rodar() -> void:
 	# O mouse de quem usa o PC não pode interferir nos toques simulados.
 	root.mouse_passthrough = true
 	root.unfocusable = true
-	var jogo: Node3D = load("res://cenas/principal.tscn").instantiate()
+	jogo = load("res://cenas/principal.tscn").instantiate()
 	root.add_child(jogo)
 	await esperar(0.5)
 
@@ -115,7 +125,7 @@ func _rodar() -> void:
 
 	jogo.reiniciar()
 	jogo.tiro_automatico = true
-	await esperar(9.0)
+	await jogar(9.0)
 	verificar("mira automática do celular derrota inimigos", jogo.abates() > 0)
 	print("      derrotados pelo estilingue em 9 s: %d" % jogo.abates())
 	await foto("estilingue")
@@ -126,13 +136,60 @@ func _rodar() -> void:
 	await esperar(0.2)
 	verificar("encostar na folha equipa a folha", jogo.armas.size() == 2 and jogo.itens.is_empty())
 
+	jogo.reiniciar()
+	jogo._pegar_tudo()
+	jogo.tiro_automatico = true
+	var limite := Time.get_ticks_msec() + 25000
+	while jogo.opcoes.is_empty() and Time.get_ticks_msec() < limite:
+		await process_frame
+	jogo.tiro_automatico = false
+	verificar("subir de nível oferece 3 cartões", jogo.opcoes.size() == 3 and jogo.nivel == 2)
+	var total_antes: int = jogo.abates()
+	var folha_antes := jogo._folha().position
+	tecla(KEY_1, true)
+	tecla(KEY_1, false)
+	await esperar(0.1)
+	verificar("escolha imediata é ignorada", not jogo.opcoes.is_empty())
+	await esperar(0.6)
+	verificar("o jogo para durante a escolha", jogo.abates() == total_antes and jogo._folha().position == folha_antes)
+	await foto("escolha")
+	var qual := 0
+	for i in jogo.opcoes.size():
+		if jogo.opcoes[i].titulo.begins_with("Estilingue"):
+			qual = i
+	var cartao: Button = jogo.tela._cartoes.get_child(qual + 1)
+	mouse(cartao.get_global_rect().get_center() * escala, true)
+	await process_frame
+	mouse(cartao.get_global_rect().get_center() * escala, false)
+	await esperar(0.2)
+	verificar("clicar no cartão evolui só aquela arma", jogo.opcoes.is_empty() and jogo.armas[0].nivel == 1 and jogo._folha().nivel == 0)
+	verificar("o jogo continua depois da escolha", jogo._folha().position != folha_antes)
+	for i in 6:
+		jogo.evoluir_armas()
+	jogo.horda.definir_alvo(0)
+	verificar("armas param no nível 5", jogo.armas.all(func(a: Arma) -> bool: return a.nivel == 4 and a.proxima_evolucao() == ""))
+	jogo.jogador.chinelo = Jogador.CHINELO_MAXIMO
+	verificar("tudo no máximo não oferece cartão", jogo._montar_opcoes().is_empty())
+	await esperar(1.3)
+	var antes_do_triplo: int = jogo.horda.tiros()
+	jogo.armas[0]._espera = 0.0
+	jogo.controle.mira = Vector2(270, 100)
+	mouse(Vector2(270, 100) * escala, true)
+	await process_frame
+	await process_frame
+	verificar("nível 5 atira três sementes", jogo.horda.tiros() - antes_do_triplo == 3)
+	mouse(Vector2(270, 100) * escala, false)
+	jogo.reiniciar()
+	verificar("reiniciar zera nível e evoluções", jogo.nivel == 1 and jogo.armas[0].nivel == 0 and jogo.jogador.chinelo == 0)
+	jogo._pegar_tudo()
+
 	var base := Basis(Vector3.UP, 0.7)
 	var ponta := Vector2(0.3, 0.9)
 	var g := base * Vector3(ponta.x, 0, ponta.y)
 	var c := Vector2(ponta.x * cos(0.7) + ponta.y * sin(0.7), -ponta.x * sin(0.7) + ponta.y * cos(0.7))
 	verificar("fórmula de rotação usada no C++ igual à do Godot", Vector2(g.x, g.z).is_equal_approx(c))
 
-	await esperar(9.0)
+	await jogar(9.0)
 	verificar("inimigos aparecem", jogo.horda.total() > 15)
 	verificar("folha derrota inimigos", jogo.abates() > 0)
 	print("      derrotados em 10 s parado: %d" % jogo.abates())
@@ -148,7 +205,6 @@ func _rodar() -> void:
 	for n in range(1, tamanhos.size()):
 		crescente = crescente and tamanhos[n] > tamanhos[n - 1]
 	verificar("folha cresce a cada nível", crescente)
-	verificar("nível acompanha os derrotados", [0, 14, 15, 50, 120, 250].map(Folha.nivel_para) == [0, 0, 1, 2, 3, 4])
 
 	var botao: Button = jogo.tela._botao_teste
 	var alvo := botao.get_global_rect().get_center() * escala

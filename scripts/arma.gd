@@ -4,9 +4,19 @@ extends Node3D
 ## coloque um ItemArma dela no mapa.
 
 var jogo: Principal
+var nivel := 0
+
+
+func nome() -> String:
+	return ""
 
 
 func descricao() -> String:
+	return "%s %d" % [nome(), nivel + 1]
+
+
+## Texto do cartão de evolução; vazio quando a arma já está no máximo.
+func proxima_evolucao() -> String:
 	return ""
 
 
@@ -27,6 +37,5 @@ func avancar(_dt: float) -> void:
 	pass
 
 
-## Evolui e devolve true quando houver nível seguinte.
-func evoluir() -> bool:
-	return false
+func evoluir() -> void:
+	pass

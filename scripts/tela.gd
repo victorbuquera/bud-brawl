@@ -5,8 +5,10 @@ signal teste_pedido(ligado: bool)
 signal quantidade_pedida(n: int)
 signal nivel_pedido
 signal medicao_pedida
+signal evolucao_escolhida(indice: int)
 
 const QUANTIDADES: Array[int] = [500, 1000, 2000, 4000]
+const ESPERA_ESCOLHA := 400
 
 var _placar := Label.new()
 var _numeros := Label.new()
@@ -14,6 +16,10 @@ var _aviso := Label.new()
 var _botao_teste := Button.new()
 var _painel := VBoxContainer.new()
 var _margem := MarginContainer.new()
+var _barra := ProgressBar.new()
+var _escolha := ColorRect.new()
+var _cartoes := VBoxContainer.new()
+var _aceita_escolha_em := 0
 
 
 func _ready() -> void:
@@ -34,6 +40,16 @@ func _ready() -> void:
 	_botao_teste.toggle_mode = true
 	_botao_teste.toggled.connect(func(l: bool) -> void: teste_pedido.emit(l))
 	topo.add_child(_botao_teste)
+
+	_barra.show_percentage = false
+	_barra.max_value = 1.0
+	_barra.step = 0.0
+	_barra.custom_minimum_size = Vector2(0, 12)
+	_barra.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var cheio := StyleBoxFlat.new()
+	cheio.bg_color = Color("4fc24a")
+	_barra.add_theme_stylebox_override("fill", cheio)
+	coluna.add_child(_barra)
 
 	_texto(_numeros, 17)
 	coluna.add_child(_numeros)
@@ -73,8 +89,66 @@ func _ready() -> void:
 	medir.pressed.connect(func() -> void: medicao_pedida.emit())
 	linha2.add_child(medir)
 	_painel.hide()
+	_montar_escolha()
 	get_viewport().size_changed.connect(_ajustar_margens)
 	_ajustar_margens()
+
+
+func progresso(parte: float) -> void:
+	_barra.value = parte
+
+
+func oferecer(opcoes: Array[Dictionary]) -> void:
+	for velho in _cartoes.get_children():
+		_cartoes.remove_child(velho)
+		velho.queue_free()
+	var titulo := Label.new()
+	_texto(titulo, 30)
+	titulo.text = "Subiu de nível! Escolha:"
+	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_cartoes.add_child(titulo)
+	for i in opcoes.size():
+		var b := Button.new()
+		_botao(b, "%d. %s\n%s" % [i + 1, opcoes[i].titulo, opcoes[i].texto])
+		b.custom_minimum_size = Vector2(0, 124)
+		b.add_theme_font_size_override("font_size", 21)
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.pressed.connect(_escolher.bind(i))
+		_cartoes.add_child(b)
+	# Quem está clicando para atirar não deve escolher um cartão sem querer.
+	_aceita_escolha_em = Time.get_ticks_msec() + ESPERA_ESCOLHA
+	_escolha.show()
+
+
+func fechar_escolha() -> void:
+	_escolha.hide()
+
+
+func _unhandled_key_input(evento: InputEvent) -> void:
+	if _escolha.visible and evento.pressed and not evento.echo:
+		var i: int = evento.physical_keycode - KEY_1
+		if i >= 0 and i < _cartoes.get_child_count() - 1:
+			_escolher(i)
+
+
+func _escolher(i: int) -> void:
+	if _escolha.visible and Time.get_ticks_msec() >= _aceita_escolha_em:
+		evolucao_escolhida.emit(i)
+
+
+func _montar_escolha() -> void:
+	_escolha.color = Color(0.08, 0.05, 0.14, 0.72)
+	_escolha.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_escolha)
+	var margem := MarginContainer.new()
+	margem.set_anchors_preset(Control.PRESET_FULL_RECT)
+	for lado in ["margin_left", "margin_right"]:
+		margem.add_theme_constant_override(lado, 36)
+	_escolha.add_child(margem)
+	_cartoes.alignment = BoxContainer.ALIGNMENT_CENTER
+	_cartoes.add_theme_constant_override("separation", 16)
+	margem.add_child(_cartoes)
+	_escolha.hide()
 
 
 func placar(texto: String) -> void:

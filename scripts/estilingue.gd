@@ -1,17 +1,31 @@
 class_name Estilingue
 extends Arma
 
-const INTERVALO := 0.28
+const NIVEIS: Array[Dictionary] = [
+	{ "sementes": 1, "intervalo": 0.28, "dano": 1.0, "texto": "" },
+	{ "sementes": 1, "intervalo": 0.21, "dano": 1.0, "texto": "Atira mais rápido.\nElástico novo." },
+	{ "sementes": 2, "intervalo": 0.21, "dano": 1.0, "texto": "Duas sementes por tiro.\nPlantio em dupla." },
+	{ "sementes": 2, "intervalo": 0.21, "dano": 2.0, "texto": "Dobro do dano.\nSemente torrada dói mais." },
+	{ "sementes": 3, "intervalo": 0.17, "dano": 2.0, "texto": "Tiro triplo e mais rápido.\nVirou agronegócio." },
+]
+const ABERTURA := 0.16
 const RAPIDEZ := 18.0
-const DANO := 1.0
 const ALCANCE := 11.0
 const SAIDA := 0.55
 
 var _espera := 0.0
 
 
-func descricao() -> String:
+func nome() -> String:
 	return "Estilingue"
+
+
+func proxima_evolucao() -> String:
+	return NIVEIS[nivel + 1].texto if nivel + 1 < NIVEIS.size() else ""
+
+
+func evoluir() -> void:
+	nivel = mini(nivel + 1, NIVEIS.size() - 1)
 
 
 func avancar(dt: float) -> void:
@@ -22,8 +36,11 @@ func avancar(dt: float) -> void:
 	jogo.jogador.mirar(direcao)
 	if _espera > 0.0:
 		return
-	_espera = INTERVALO
-	jogo.horda.atirar(jogo.jogador.plano() + direcao * SAIDA, direcao, RAPIDEZ, DANO)
+	var dados := NIVEIS[nivel]
+	_espera = dados.intervalo
+	for i: int in dados.sementes:
+		var rumo := direcao.rotated((i - (dados.sementes - 1) * 0.5) * ABERTURA)
+		jogo.horda.atirar(jogo.jogador.plano() + rumo * SAIDA, rumo, RAPIDEZ, dados.dano)
 
 
 func _direcao_do_tiro() -> Vector2:

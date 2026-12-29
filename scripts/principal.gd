@@ -23,7 +23,10 @@ var modo_teste := false
 var quantidade_teste := 1000
 var medindo := false
 var resultados: Array[Dictionary] = []
+var nivel := 1
+var opcoes: Array[Dictionary] = []
 
+var _abates_do_nivel := 0
 var _tempo := 0.0
 var _zoom := 1.0
 var _proximo_texto := 0.0
@@ -46,6 +49,7 @@ func _ready() -> void:
 	tela.quantidade_pedida.connect(definir_quantidade)
 	tela.nivel_pedido.connect(evoluir_armas)
 	tela.medicao_pedida.connect(medir_tudo)
+	tela.evolucao_escolhida.connect(escolher)
 	reiniciar()
 	_ensinar()
 	if "--medir" in OS.get_cmdline_user_args():
@@ -83,6 +87,11 @@ func _novo_lote(malha: Mesh, material: Material) -> MultiMesh:
 
 func reiniciar() -> void:
 	_tempo = 0.0
+	nivel = 1
+	_abates_do_nivel = 0
+	opcoes.clear()
+	tela.fechar_escolha()
+	jogador.chinelo = 0
 	jogador.position = Vector3.ZERO
 	controle.soltar()
 	horda.limpar()
@@ -115,6 +124,46 @@ func pegar_item(item: ItemArma) -> void:
 	itens.erase(item)
 	equipar(item.arma)
 	item.queue_free()
+
+
+static func abates_para_subir(n: int) -> int:
+	return 6 + 5 * n
+
+
+func escolher(i: int) -> void:
+	if i >= opcoes.size():
+		return
+	var aplicar: Callable = opcoes[i].aplicar
+	opcoes.clear()
+	tela.fechar_escolha()
+	aplicar.call()
+
+
+func _conferir_nivel() -> void:
+	var falta := abates_para_subir(nivel)
+	if abates() - _abates_do_nivel >= falta:
+		var novas := _montar_opcoes()
+		if novas.is_empty():
+			tela.progresso(1.0)
+			return
+		_abates_do_nivel += falta
+		nivel += 1
+		opcoes = novas
+		controle.soltar()
+		tela.oferecer(opcoes)
+	tela.progresso(clampf(float(abates() - _abates_do_nivel) / abates_para_subir(nivel), 0.0, 1.0))
+
+
+func _montar_opcoes() -> Array[Dictionary]:
+	var lista: Array[Dictionary] = []
+	for arma in armas:
+		var texto := arma.proxima_evolucao()
+		if texto != "":
+			lista.append({ "titulo": "%s %d" % [arma.nome(), arma.nivel + 2], "texto": texto, "aplicar": arma.evoluir })
+	if jogador.chinelo < Jogador.CHINELO_MAXIMO:
+		lista.append({ "titulo": "Chinelo %d" % (jogador.chinelo + 1), "texto": "Anda 8% mais rápido.\nDe meia, claro.", "aplicar": func() -> void: jogador.chinelo += 1 })
+	lista.shuffle()
+	return lista.slice(0, 3)
 
 
 func evoluir_armas() -> void:
@@ -213,6 +262,8 @@ func _process(dt: float) -> void:
 	var quadro_ms := (agora - _ultimo_quadro) / 1000.0
 	var primeiro := _ultimo_quadro == 0
 	_ultimo_quadro = agora
+	if not opcoes.is_empty():
+		return
 	dt = minf(dt, 0.05)
 	_tempo += dt
 
@@ -222,7 +273,7 @@ func _process(dt: float) -> void:
 	for item in itens.duplicate():
 		if jogador.position.distance_to(item.position) < ItemArma.RAIO:
 			pegar_item(item)
-			avisar("Achou: %s!" % item.arma.descricao(), 2.5)
+			avisar("Achou: %s!" % item.arma.nome(), 2.5)
 	for arma in armas:
 		arma.avancar(dt)
 	if not modo_teste:
@@ -231,6 +282,8 @@ func _process(dt: float) -> void:
 	var centro := Vector2(folha.position.x, folha.position.z) if folha else Vector2.ZERO
 	if horda.avancar(dt, jogador.plano(), centro, folha.rotation.y if folha else 0.0) > 0:
 		jogador.mordido()
+	if not modo_teste:
+		_conferir_nivel()
 	if not primeiro:
 		medidor.registrar(quadro_ms, horda.tempo_usec() / 1000.0)
 
@@ -248,7 +301,7 @@ func _atualizar_textos() -> void:
 	if Time.get_ticks_msec() / 1000.0 < _proximo_texto:
 		return
 	_proximo_texto = Time.get_ticks_msec() / 1000.0 + 0.5
-	tela.placar("Derrotados: %d\n%s" % [abates(), " + ".join(armas.map(func(a: Arma) -> String: return a.descricao()))])
+	tela.placar("Nível %d   Derrotados: %d\n%s" % [nivel, abates(), " + ".join(armas.map(func(a: Arma) -> String: return a.descricao()))])
 	if not modo_teste:
 		tela.numeros("FPS: %d" % Engine.get_frames_per_second())
 		return
