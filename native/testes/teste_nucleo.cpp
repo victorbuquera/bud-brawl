@@ -358,6 +358,34 @@ int main() {
 			h.avancar(1 / 60.f, 0, 0);
 		VERIFICAR(std::hypot(h.pos_x(0), h.pos_z(0)) < 1.4f);
 	}
+	{
+		// Duas folhas: a cópia corta do outro lado do jogador, e só lá.
+		for (int copias : { 1, 2 }) {
+			bud::HordaNucleo h;
+			h.configurar(10, 35);
+			h.adicionar(-3, 3);
+			folha_reta(h, 3, -2, 0);
+			h.folha.copias = copias;
+			h.avancar(1 / 60.f, 0, 0);
+			VERIFICAR(h.golpes.size() == (copias == 2 ? 4u : 0u));
+		}
+	}
+	{
+		// Quem cai ainda é desenhado tombando, sem contar como inimigo, e depois some.
+		bud::HordaNucleo h;
+		h.configurar(10, 35);
+		h.adicionar(5, 0);
+		std::vector<float> b(h.capacidade_por_tipo() * bud::FLOATS_POR_INSTANCIA);
+		h.escrever(0, b.data());
+		VERIFICAR(b[19] == -1);
+		h.explodir(5, 0, 1, 9, false);
+		h.avancar(1 / 60.f, 0, 0);
+		VERIFICAR(h.total() == 0 && h.caindo() == 1);
+		VERIFICAR(h.escrever(0, b.data()) == 1 && b[19] > 0);
+		for (int i = 0; i < 40; i++)
+			h.avancar(1 / 60.f, 0, 0);
+		VERIFICAR(h.caindo() == 0 && h.escrever(0, b.data()) == 0);
+	}
 	for (int n : { 500, 1000, 2000, 4000 }) {
 		bud::HordaNucleo h;
 		h.configurar(n, 35);

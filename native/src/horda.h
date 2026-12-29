@@ -15,12 +15,12 @@ public:
 	void configurar(const godot::TypedArray<godot::MultiMesh> &malhas, const godot::TypedArray<godot::MultiMesh> &malhas_tiros, const godot::TypedArray<godot::MultiMesh> &malhas_gemas, int capacidade, float meia_arena);
 	void definir_anel(float minimo, float maximo) { nucleo.definir_anel(minimo, maximo); }
 	void definir_alvo(int alvo) { nucleo.definir_alvo(alvo); }
-	void definir_folha(const godot::PackedVector2Array &pontas, godot::Vector2 base, float meia_largura, float dano, bool fogo);
+	void definir_folha(const godot::PackedVector2Array &pontas, godot::Vector2 base, float meia_largura, float dano, bool fogo, int copias);
 	int avancar(float dt, godot::Vector2 jogador, godot::Vector2 folha, float angulo);
 	void atirar(godot::Vector2 origem, godot::Vector2 direcao, float rapidez, float dano, float duracao, int tipo) { nucleo.atirar(origem.x, origem.y, direcao.x, direcao.y, rapidez, dano, duracao, tipo); }
 	int explodir(godot::Vector2 centro, float raio, float dano, bool fogo) { return nucleo.explodir(centro.x, centro.y, raio, dano, fogo); }
 	void empurrar(godot::Vector2 centro, godot::Vector2 direcao, float alcance, float meia_abertura, float forca) { nucleo.empurrar(centro.x, centro.y, direcao.x, direcao.y, alcance, meia_abertura, forca); }
-	int golpear_cone(godot::Vector2 centro, godot::Vector2 direcao, float alcance, float meia_abertura, float dano) { return nucleo.golpear_cone(centro.x, centro.y, direcao.x, direcao.y, alcance, meia_abertura, dano); }
+	int golpear_cone(godot::Vector2 centro, godot::Vector2 direcao, float alcance, float meia_abertura, float dano, bool fogo, float recuo) { return nucleo.golpear_cone(centro.x, centro.y, direcao.x, direcao.y, alcance, meia_abertura, dano, fogo, recuo); }
 	int cercar(godot::Vector2 centro, float raio, int quantos) { return nucleo.cercar(centro.x, centro.y, raio, quantos); }
 	void soltar_chefe(godot::Vector2 onde, float vida) { nucleo.soltar_chefe(onde.x, onde.y, vida); }
 	// x, z e a parte da vida que resta; nulo sem chefe.

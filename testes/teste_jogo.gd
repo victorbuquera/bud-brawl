@@ -241,15 +241,106 @@ func _testar_novidades() -> void:
 	jogo.set_process(true)
 
 
+func _testar_animacoes() -> void:
+	jogo.reiniciar()
+	jogo.set_process(false)
+	var corpo := jogo.jogador._corpo
+	var ossos := corpo._esqueleto
+	var elastico := func() -> float:
+		var garfo := ossos.get_bone_global_pose(ossos.find_bone("Fist.R")) * Boneco._descanso
+		return garfo.distance_to(ossos.get_bone_global_pose(ossos.find_bone("PoleTarget.R")).origin)
+	for i in 60:
+		corpo.avancar(1.0 / 60, 0.0, true)
+	var esticado: float = elastico.call()
+	var mao := ossos.get_bone_global_pose(ossos.find_bone("Fist.L")).origin
+	var bolsa := ossos.get_bone_global_pose(ossos.find_bone("PoleTarget.R")).origin
+	verificar("a mão esquerda puxa o elástico", esticado > 0.4 and mao.distance_to(bolsa) < 0.1)
+	for i in 40000:
+		corpo.avancar(1.0 / 60, 0.0, true)
+	var braco := ossos.get_bone_global_pose(ossos.find_bone("LowerArm.L"))
+	verificar("dez minutos mirando não deformam o braço", braco.is_finite() and absf(braco.basis.determinant() - 1.0) < 0.01)
+	corpo.atirou(0.28)
+	corpo.avancar(0.001, 0.0, true)
+	for i in 3:
+		corpo.avancar(1.0 / 60, 0.0, true)
+	verificar("no tiro o elástico solta", elastico.call() < esticado * 0.5)
+
+	jogo._pegar_tudo()
+	var folha := jogo._folha()
+	var quantas: Array[int] = []
+	for n in Folha.NIVEIS.size():
+		folha.definir_nivel(n)
+		folha.avancar(0.01)
+		quantas.append(folha._figuras.filter(func(f: MeshInstance3D) -> bool: return f.visible).size())
+	verificar("as folhas vão de uma a três", quantas == [1, 1, 2, 2, 3])
+	jogo.horda.limpar()
+	jogo.horda.definir_vida(1.0)
+	jogo.horda.definir_alvo(200)
+	jogo.horda.definir_anel(2.0, 4.0)
+	_quadro()
+	jogo.horda.definir_alvo(0)
+	verificar("cada folha está no próprio lugar", folha.lugar(0).distance_to(folha.lugar(1)) > 3.0 and folha.lugar(1).distance_to(folha.lugar(2)) > 3.0)
+
+	for tipo: Script in [Isqueiro, Ventilador, Cachimbo, Bastao]:
+		var a: Arma = jogo.arma(tipo)
+		var aparelho: Node3D = a._aparelho
+		jogo.jogador.position = Vector3.ZERO
+		for i in 120:
+			a.avancar(1.0 / 60)
+		var perto := aparelho.position
+		jogo.jogador.position = Vector3(2, 0, 0)
+		a.avancar(1.0 / 60)
+		var logo := aparelho.position.x - perto.x
+		for i in 120:
+			a.avancar(1.0 / 60)
+		verificar("%s segue solto, com atraso" % a.nome(), logo < 1.0 and aparelho.position.x - perto.x > 1.5)
+
+	jogo.reiniciar()
+	jogo.ganhar_arma(Bastao)
+	var bastao := jogo.arma(Bastao) as Bastao
+	jogo.horda.definir_vida(1000.0)
+	jogo.jogador.rotation.y = 0.0
+	for n: int in [0, 4]:
+		bastao.nivel = n
+		bastao._espera = 0.0
+		bastao._faltam = 0
+		jogo.horda.limpar()
+		jogo.horda.cercar(Vector2.ZERO, 1.8, 12)
+		_quadro()
+		jogo.horda.tirar_golpes()
+		for i in 45:
+			bastao.avancar(1.0 / 60)
+		var golpes: PackedFloat32Array = jogo.horda.tirar_golpes()
+		var atras := 0
+		var fogo := 0.0
+		for i in golpes.size() / 4:
+			atras += int(golpes[i * 4 + 1] < -0.5)
+			fogo += golpes[i * 4 + 3]
+		if n == 0:
+			verificar("o bastão começa batendo só na frente", golpes.size() > 0 and atras == 0 and fogo == 0.0)
+		else:
+			verificar("no máximo ele bate em toda a volta, duas vezes", golpes.size() / 4 == 24 and atras > 0)
+
+	jogo.fagulhas.limpar()
+	jogo.fagulhas.avancar(0.01)
+	verificar("sem nada acontecendo não há partícula", jogo.fagulhas.total() == 0)
+	jogo.fagulhas.estourar(Vector3.UP, 20, Fagulhas.FESTA, 3.0)
+	var soltas := jogo.fagulhas.total()
+	jogo.fagulhas.avancar(2.0)
+	verificar("as partículas nascem e somem", soltas == 20 and jogo.fagulhas.total() == 0)
+	jogo.reiniciar()
+	jogo.set_process(true)
+
+
 func _icones_diferentes() -> bool:
 	var vistos := {}
-	for tipo: Script in [Estilingue, Folha, Isqueiro, Cachimbo, Vaso, Ventilador, FolhaEmChamas]:
+	for tipo: Script in [Estilingue, Folha, Isqueiro, Cachimbo, Vaso, Ventilador, Bastao, FolhaEmChamas]:
 		var a: Arma = tipo.new()
 		if a.icone() == null:
 			return false
 		vistos[a.icone().resource_path] = true
 		a.free()
-	return vistos.size() == 7
+	return vistos.size() == 8
 
 
 ## Avança a partida um número certo de quadros e tira a foto.
@@ -275,6 +366,17 @@ func _fotografar_novidades() -> void:
 		isqueiro._espera = 0.0
 		jogo.horda.cercar(jogo.jogador.plano(), 2.6, 9)
 		await _rodar_quadros(12, "isqueiro_%d" % nivel)
+	jogo.reiniciar()
+	jogo.ganhar_arma(Bastao)
+	for nivel: int in [0, 4]:
+		jogo.arma(Bastao).nivel = nivel
+		jogo.arma(Bastao)._espera = 0.0
+		jogo.horda.cercar(jogo.jogador.plano(), 1.9, 9)
+		await _rodar_quadros(10, "bastao_%d" % nivel)
+	jogo.reiniciar()
+	jogo.ganhar_arma(Isqueiro)
+	for i in 4:
+		jogo.evoluir_arma(jogo.arma(Isqueiro))
 	jogo._tempo = Principal.PRIMEIRO_CERCO - 1.0
 	await _rodar_quadros(75, "cerco")
 	jogo._tempo = Principal.PRIMEIRO_CHEFE
@@ -319,7 +421,8 @@ func _testar_armas_e_itens() -> void:
 	verificar("ventilador aumenta a bolha", _bolha().raio > Cachimbo.NIVEIS[0].raio * 1.1)
 	jogo.pegar_item(jogo.itens[0])
 	jogo.ganhar_arma(Vaso)
-	verificar("as seis armas ficam ativas juntas", jogo.armas.size() == 6 and jogo.por_achar.is_empty())
+	jogo.ganhar_arma(Bastao)
+	verificar("as sete armas ficam ativas juntas", jogo.armas.size() == 7 and jogo.por_achar.is_empty())
 
 	var centro := jogo.jogador.plano()
 	var antes := centro.distance_to(jogo.horda.mais_proximo(centro, 20.0))
@@ -525,6 +628,7 @@ func _rodar() -> void:
 	await esperar(0.5)
 	verificar("voltar reinicia a horda normal", jogo.horda.total() < 30 and jogo.armas.size() == 1)
 	_testar_heroi_e_cidade()
+	_testar_animacoes()
 	await _testar_novidades()
 	await _testar_armas_e_itens()
 	jogo.reiniciar()

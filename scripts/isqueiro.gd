@@ -15,9 +15,11 @@ const ENTRE_GOLPES := 0.17
 ## Só acende com a horda por perto, um pouco antes de ela entrar na chama.
 const FOLGA := 1.5
 ## Distância do personagem até o bico do isqueiro aceso.
-const BICO := 0.75
+const BICO := 0.95
 const TAMANHO := 0.8
-const ALTURA_CORPO := 0.55
+const ALTURA_CORPO := 1.05
+## Aceso, ele vira atrás do personagem com um pequeno atraso e a chama varre.
+const VIRADA := 9.0
 
 var _espera := 0.6
 var _resta := 0.0
@@ -25,6 +27,8 @@ var _golpe := 0.0
 var _mostrada := 0.0
 var _frente := Vector2(0, 1)
 var _aparelho := Node3D.new()
+var _giro := 0.0
+var _coice := 0.0
 var _roda := MeshInstance3D.new()
 var _chaminha := MeshInstance3D.new()
 var _chama := MeshInstance3D.new()
@@ -80,6 +84,7 @@ func equipar() -> void:
 		no.material_override = material
 		no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_aparelho.scale = Vector3.ONE * TAMANHO
+	_aparelho.position = jogo.jogador.position
 	_fogo.shader = preload("res://shaders/chama.gdshader")
 	_chama.material_override = _fogo
 	_chama.mesh = _leque(NIVEIS[nivel])
@@ -89,14 +94,15 @@ func equipar() -> void:
 
 func avancar(dt: float) -> void:
 	var dados := NIVEIS[nivel]
-	var giro := jogo.jogador.rotation.y
-	_frente = Vector2(sin(giro), cos(giro))
+	_giro = lerp_angle(_giro, jogo.jogador.rotation.y, 1.0 - exp(-VIRADA * dt)) if _resta > 0.0 else jogo.jogador.rotation.y
+	_frente = Vector2(sin(_giro), cos(_giro))
 	if _resta > 0.0:
 		_resta = maxf(0.0, _resta - dt)
 		_golpe -= dt
 		if _golpe <= 0.0:
 			_golpe += ENTRE_GOLPES
-			jogo.horda.golpear_cone(jogo.jogador.plano(), _frente, dados.alcance, dados.meia_abertura, dados.dano)
+			_coice = 1.0
+			jogo.horda.golpear_cone(jogo.jogador.plano(), _frente, dados.alcance, dados.meia_abertura, dados.dano, true, 3.0)
 	else:
 		_espera = maxf(0.0, _espera - dt)
 		if _espera <= 0.0 and jogo.horda.mais_proximo(jogo.jogador.plano(), dados.alcance + FOLGA) != null:
@@ -117,8 +123,8 @@ func chama_em(ponto: Vector2, raio: float) -> bool:
 	return distancia <= raio or absf(_frente.angle_to(ate)) <= NIVEIS[nivel].meia_abertura + asin(raio / distancia)
 
 
-## Apagado, fica em pé ao lado do personagem. Na hora do fogo vai para a
-## frente, deita com o bico para a horda, a roda gira e ele treme.
+## Apagado, flutua solto perto do personagem e balança ao segui-lo. Na hora do
+## fogo salta para a frente, deita com o bico para a horda e dá coices.
 func _animar(dt: float) -> void:
 	var aceso := _resta > 0.0
 	_mostrada = move_toward(_mostrada, 1.0 if aceso else 0.0, dt * (12.0 if aceso else 5.0))
@@ -126,12 +132,16 @@ func _animar(dt: float) -> void:
 	var agora := Time.get_ticks_msec() * 0.001
 	var frente := Vector3(_frente.x, 0, _frente.y)
 	var lado := Vector3(frente.z, 0, -frente.x)
-	var tremor := sin(agora * 70.0) * 0.03 * t
-	_aparelho.position = jogo.jogador.position + frente * lerpf(0.25, 0.42, t) + lado * (lerpf(0.62, 0.2, t) + tremor)
-	_aparelho.position.y = lerpf(ALTURA_CORPO + sin(agora * 3.0) * 0.05, 0.85, t)
-	_aparelho.rotation = Vector3(lerpf(0.0, 1.25, t), jogo.jogador.rotation.y, 0)
+	_coice = maxf(0.0, _coice - dt * 8.0)
+	var destino := jogo.jogador.position + frente * lerpf(-0.35, 0.62 - _coice * 0.16, t) + lado * lerpf(1.05, 0.0, t)
+	destino.y = lerpf(ALTURA_CORPO + sin(agora * 2.6) * 0.14, 0.85, t)
+	var falta := acompanhar(_aparelho, destino, lerpf(5.0, 26.0, t), dt)
+	var balanco := inclinar(falta, _giro) * (1.0 - t)
+	_aparelho.rotation = Vector3(lerpf(balanco.x, 1.25 - _coice * 0.2, t), lerp_angle(_aparelho.rotation.y, _giro, 1.0 - exp(-lerpf(6.0, 30.0, t) * dt)), balanco.z + sin(agora * 1.9) * 0.1 * (1.0 - t))
 	if aceso:
 		_roda.rotation.z -= dt * 30.0
+	elif randf() < dt * 5.0:
+		jogo.fagulhas.soltar(_aparelho.position + Vector3.UP * 0.55, Vector3(randf_range(-0.3, 0.3), 0.9, 0), Fagulhas.FOGO.pick_random(), 0.07, 0.5, -1.0)
 	var pulso := 1.0 + sin(agora * 31.0) * 0.18
 	_chaminha.scale = Vector3(1.0, pulso, 1.0) * lerpf(0.75, 1.5, t)
 
@@ -139,7 +149,11 @@ func _animar(dt: float) -> void:
 	if aceso:
 		var idade := 1.0 - _resta / DURACAO
 		_chama.position = jogo.jogador.position + Vector3(0, 0.75, 0)
-		_chama.rotation.y = jogo.jogador.rotation.y
+		_chama.rotation.y = _giro
+		if randf() < dt * 45.0:
+			var bico := jogo.jogador.plano() + _frente * BICO
+			var alcance: float = NIVEIS[nivel].alcance
+			jogo.fagulhas.jorrar(Vector3(bico.x, 0.8, bico.y), _frente, NIVEIS[nivel].meia_abertura * 0.9, 1, Fagulhas.FOGO, alcance * 2.0, 0.13, 0.55, -2.5)
 		_fogo.set_shader_parameter("forca", smoothstep(0.0, 0.2, idade))
 		_fogo.set_shader_parameter("apaga", lerpf(BICO / float(NIVEIS[nivel].alcance), 1.1, smoothstep(0.72, 1.0, idade)))
 

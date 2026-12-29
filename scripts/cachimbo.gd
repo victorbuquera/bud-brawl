@@ -49,6 +49,13 @@ var _sabao := ShaderMaterial.new()
 var _brasa := ShaderMaterial.new()
 var _espera := 0.0
 var _rajada_vista := 0
+var _sopro := 0.0
+var _giro := 0.0
+var _aparelho := MeshInstance3D.new()
+
+
+func _init() -> void:
+	add_child(_aparelho)
 
 
 func nome() -> String:
@@ -72,6 +79,12 @@ func evoluir() -> void:
 
 
 func equipar() -> void:
+	var m := Malha.new()
+	_desenhar_cachimbo(m)
+	_aparelho.mesh = m.pronta()
+	_aparelho.material_override = Malha.material()
+	_aparelho.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_aparelho.position = jogo.jogador.position
 	var esfera := SphereMesh.new()
 	esfera.radius = 1.0
 	esfera.height = 2.0
@@ -91,6 +104,7 @@ func equipar() -> void:
 
 
 func avancar(dt: float) -> void:
+	_animar(dt)
 	_reagir_ao_vento()
 	var isqueiro := jogo.arma(Isqueiro) as Isqueiro
 	# Quem morre no estouro só sai da horda no avanço dela; um estouro por
@@ -112,7 +126,24 @@ func avancar(dt: float) -> void:
 		_soprar()
 
 
+## Flutua atrás do personagem; enche antes do sopro e esguicha ao soprar.
+func _animar(dt: float) -> void:
+	_sopro = maxf(0.0, _sopro - dt * 3.5)
+	var agora := Time.get_ticks_msec() * 0.001
+	var giro := jogo.jogador.rotation.y
+	var destino := jogo.jogador.position - Vector3(sin(giro), 0, cos(giro)) * 1.1
+	destino.y = 1.25 + sin(agora * 2.1 + 4.0) * 0.13
+	var falta := acompanhar(_aparelho, destino, 4.0, dt)
+	_giro = lerp_angle(_giro, giro, 1.0 - exp(-4.0 * dt))
+	_aparelho.rotation = inclinar(falta, _giro) + Vector3(-0.3, _giro, sin(agora * 1.7) * 0.12)
+	var enchendo := 1.0 - clampf(_espera / 0.35, 0.0, 1.0)
+	var gordo := 1.0 + enchendo * 0.18 - sin(_sopro * PI) * 0.2
+	_aparelho.scale = Vector3(gordo, 2.0 - gordo, gordo) * 0.8
+
+
 func _soprar() -> void:
+	_sopro = 1.0
+	jogo.fagulhas.estourar(_aparelho.position + Vector3.UP * 0.3, 5, Fagulhas.VENTO, 1.6, 0.1, 0.5, 1.0)
 	var dados := NIVEIS[nivel]
 	_espera = dados.intervalo
 	var origem := jogo.jogador.plano()
@@ -176,10 +207,18 @@ func _estourar(b: Bolha) -> void:
 	var raio := b.raio * (FATOR_FOGO if b.acesa else 1.0)
 	jogo.horda.explodir(b.lugar, raio, b.dano * (DANO_FOGO if b.acesa else 1.0), b.acesa)
 	jogo.efeitos.onda(b.lugar, raio, COR_FOGO if b.acesa else COR_SABAO)
+	jogo.fagulhas.estourar(Vector3(b.lugar.x, ALTURA, b.lugar.y), 14 if b.acesa else 9, Fagulhas.FOGO if b.acesa else Fagulhas.VENTO, raio * 2.6, 0.13, 0.5, 5.0)
 
 
 func malha_item() -> Mesh:
 	var m := Malha.new()
+	_desenhar_cachimbo(m)
+	for bolha: Array in [[Vector3(-0.27, 0.3, 0), 0.17], [Vector3(0.02, 0.5, 0.04), 0.12], [Vector3(-0.2, 0.66, 0), 0.08]]:
+		_desenhar_bolinha(m, bolha[0], bolha[1])
+	return m.pronta()
+
+
+static func _desenhar_cachimbo(m: Malha) -> void:
 	var amarelo := Color("ffd23f")
 	var vermelho := Color("f2545b")
 	m.caixa(Vector3(0.2, -0.27, 0), Vector3(0.62, 0.12, 0.12), vermelho)
@@ -187,9 +226,7 @@ func malha_item() -> Mesh:
 	m.transformacao = Transform3D(Basis(Vector3.RIGHT, -PI / 2), Vector3(-0.25, -0.36, 0))
 	m.prisma(_roda(0.2), 0.0, 0.34, amarelo, amarelo)
 	m.prisma(_roda(0.26), 0.34, 0.44, Color("bfeaff"), vermelho)
-	for bolha: Array in [[Vector3(-0.27, 0.3, 0), 0.17], [Vector3(0.02, 0.5, 0.04), 0.12], [Vector3(-0.2, 0.66, 0), 0.08]]:
-		_desenhar_bolinha(m, bolha[0], bolha[1])
-	return m.pronta()
+	m.transformacao = Transform3D.IDENTITY
 
 
 static func _roda(raio: float) -> PackedVector2Array:

@@ -9,6 +9,7 @@ constexpr int MAX_PONTAS = 8;
 constexpr int MAX_TIROS = 256;
 constexpr int TIPOS_TIRO = 2;
 constexpr int MAX_GEMAS = 512;
+constexpr int MAX_TOMBADOS = 128;
 constexpr int MAX_GOLPES = 64;
 constexpr int FLOATS_POR_GOLPE = 4;
 enum TipoGema { EXPERIENCIA = 0, OURO = 1 };
@@ -16,10 +17,14 @@ constexpr int TIPOS_GEMA = 2;
 enum TipoTiro { SEMENTE = 0, FOGO = 1 };
 constexpr int FLOATS_POR_INSTANCIA = 20;
 
+constexpr int MAX_FOLHAS = 4;
+
 struct Folha {
 	float x = 0, z = 0, angulo = 0;
 	float meia_largura = 0, dano = 0, alcance = 0;
 	int pontas = 0;
+	// Folhas iguais, espalhadas por igual na volta em torno do jogador.
+	int copias = 1;
 	bool fogo = false;
 	// Onde as pontas se juntam, em relação ao eixo de giro.
 	float base_x = 0, base_z = 0;
@@ -33,6 +38,14 @@ struct Obstaculo {
 struct Projetil {
 	float x, z, dx, dz, rapidez, dano, resta;
 	int tipo;
+	float idade = 0;
+};
+
+// Quem acabou de cair continua desenhado até tombar por inteiro.
+struct Tombado {
+	float x, z, dir_x, dir_z, vel_x, vel_z, porte, fase;
+	int tipo;
+	float idade = 0;
 };
 
 struct Gema {
@@ -57,7 +70,7 @@ public:
 	int escrever_tiros(int tipo, float *saida) const;
 	int explodir(float px, float pz, float raio, float dano, bool fogo);
 	void empurrar(float px, float pz, float dx, float dz, float alcance, float meia_abertura, float forca);
-	int golpear_cone(float px, float pz, float dx, float dz, float alcance, float meia_abertura, float dano);
+	int golpear_cone(float px, float pz, float dx, float dz, float alcance, float meia_abertura, float dano, bool com_fogo = true, float recuo = 3);
 	// Fecha um anel de inimigos do mesmo tipo em volta do ponto; devolve quantos couberam.
 	int cercar(float px, float pz, float raio, int quantos);
 	void soltar_chefe(float px, float pz, float vida_total);
@@ -81,6 +94,7 @@ public:
 	int tiros() const { return (int)projeteis.size(); }
 	int mais_proximo(float px, float pz, float raio) const;
 
+	int caindo() const { return (int)tombados.size(); }
 	int total() const { return (int)x.size(); }
 	int abates() const { return total_abates; }
 	int capacidade_por_tipo() const { return (capacidade + TIPOS - 1) / TIPOS; }
@@ -100,11 +114,14 @@ private:
 	void montar_grade();
 	int celula(float v) const;
 	void contornar(int i, const Obstaculo &o, float raio, float jogador_x, float jogador_z, float dt);
+	void tombar(int i);
+	void avancar_tombados(float dt);
 	void avancar_tiros(float dt);
 	void avancar_gemas(float dt, float jogador_x, float jogador_z);
 	bool folha_acerta(float px, float pz, float raio) const;
 
-	std::vector<float> x, z, dir_x, dir_z, recuo_x, recuo_z, vida, brilho, espera, fase, velocidade, fogo, brasa;
+	std::vector<float> x, z, dir_x, dir_z, recuo_x, recuo_z, vida, brilho, espera, fase, velocidade, fogo, brasa, nascendo;
+	std::vector<Tombado> tombados;
 	std::vector<Projetil> projeteis;
 	std::vector<Gema> chao;
 	std::vector<Obstaculo> obstaculos;
@@ -116,6 +133,7 @@ private:
 	std::vector<int> inicio, ordem, celula_de;
 	std::vector<float> ordenado_x, ordenado_z;
 	float base_mundo_x = 0, base_mundo_z = 0;
+	float copia_x[MAX_FOLHAS] = {}, copia_z[MAX_FOLHAS] = {};
 	float ponta_mundo_x[MAX_PONTAS] = {}, ponta_mundo_z[MAX_PONTAS] = {};
 	int por_tipo[TIPOS] = {};
 	float vida_inicial = 2;

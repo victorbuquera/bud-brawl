@@ -36,6 +36,7 @@ var chefes := 0
 var cercos := 0
 var entregas := Entregas.new()
 var efeitos := Efeitos.new()
+var fagulhas := Fagulhas.new()
 var controle := Controle.new()
 ## No celular uma mão só basta: o dedo anda e o estilingue mira sozinho.
 var tiro_automatico := OS.has_feature("mobile")
@@ -63,6 +64,9 @@ var _zoom := 1.0
 var _proximo_texto := 0.0
 var _aviso_ate := 0.0
 var _ultimo_quadro := 0
+var _passo := 0.0
+var _ouro_visto := 0
+var _experiencia_vista := 0
 
 
 func _ready() -> void:
@@ -71,6 +75,7 @@ func _ready() -> void:
 	add_child(jogador)
 	add_child(controle)
 	add_child(efeitos)
+	add_child(fagulhas)
 	entregas.jogo = self
 	add_child(entregas)
 	_coroa.mesh = Salgadinhos.coroa()
@@ -163,11 +168,14 @@ func reiniciar() -> void:
 	horda.limpar()
 	horda.definir_vida(vida_do_inimigo(1))
 	efeitos.limpar()
+	fagulhas.limpar()
+	_ouro_visto = 0
+	_experiencia_vista = 0
 	horda.definir_anel(14.0, 18.0)
 	_recolher_armas()
 	equipar(Estilingue.new())
 	colocar_item(Folha.new(), LUGAR_DA_FOLHA)
-	por_achar.assign([Isqueiro, Cachimbo, Vaso, Ventilador])
+	por_achar.assign([Isqueiro, Cachimbo, Vaso, Ventilador, Bastao])
 	medidor.zerar()
 
 
@@ -231,6 +239,7 @@ func usar_item(tipo: ItemChao.Tipo) -> void:
 	match tipo:
 		ItemChao.Tipo.COMIDA:
 			vida = minf(VIDA_MAXIMA, vida + CURA_COMIDA)
+			fagulhas.estourar(jogador.position + Vector3.UP, 12, Fagulhas.VERDES, 3.0, 0.13, 0.7, 4.0)
 			avisar("Comida de verdade! +%d de vida" % CURA_COMIDA, 1.5)
 		ItemChao.Tipo.IMA:
 			horda.atrair_gemas()
@@ -250,6 +259,7 @@ func _abrir_bau() -> void:
 	var sorteada: Arma = evoluiveis.pick_random()
 	efeitos.onda(jogador.plano(), 3.5, Color(1.0, 0.82, 0.25, 0.8))
 	avisar("O baú evoluiu: %s!" % sorteada.descricao(), 3.0, sorteada.icone(), Tela.OURO)
+	festejar(26)
 	evoluir_arma(sorteada)
 
 
@@ -270,6 +280,7 @@ func _conferir_fusoes() -> void:
 		var nova: Arma = fusao.vira.new()
 		equipar(nova)
 		efeitos.onda(jogador.plano(), 6.0, Color(1.0, 0.5, 0.1, 0.9))
+		festejar(40)
 		avisar("%s viraram\n%s!" % [" e ".join(partes.map(func(a: Arma) -> String: return a.nome())), nova.nome()], 4.0, nova.icone(), Tela.OURO)
 
 
@@ -328,6 +339,7 @@ func _mostrar_chefe() -> void:
 	if queda != null:
 		soltar_item(ItemChao.Tipo.BAU, queda)
 		efeitos.onda(queda, 5.0, Color(1.0, 0.82, 0.25, 0.9))
+		fagulhas.estourar(Vector3(queda.x, 1.2, queda.y), 45, Fagulhas.MIGALHAS, 8.0, 0.28, 1.0)
 		avisar("%s caiu! Pegue o baú." % _nome_do_chefe(), 3.0, preload("res://icones/bau.svg"), Tela.OURO)
 	var chefe: Variant = horda.chefe()
 	_coroa.visible = chefe != null
@@ -337,7 +349,7 @@ func _mostrar_chefe() -> void:
 	tela.chefe(_nome_do_chefe(), maxf(chefe.z, 0.0))
 	var onde := Vector3(chefe.x, 0, chefe.y)
 	# O salgadinho é inclinado para trás, então o topo fica atrás do pé.
-	_coroa.position = onde - onde.direction_to(jogador.position) * 0.85 + Vector3.UP * (2.6 + absf(sin(_tempo * 9.0)) * 0.25)
+	_coroa.position = onde - onde.direction_to(jogador.position) * 1.25 + Vector3.UP * (3.05 + absf(sin(_tempo * 9.0)) * 0.25)
 	_coroa.rotation.y = _tempo * 1.5
 
 
@@ -348,6 +360,7 @@ func _cuidar_dos_itens() -> void:
 			item.queue_free()
 			usar_item(item.tipo)
 	for onde in horda.tirar_mortes():
+		fagulhas.estourar(Vector3(onde.x, 0.6, onde.y), 6, Fagulhas.MIGALHAS, 3.6, 0.13, 0.5)
 		if modo_teste or itens_chao.size() >= MAXIMO_ITENS_CHAO:
 			continue
 		var sorte := randf()
@@ -391,6 +404,7 @@ func escolher(i: int) -> void:
 	opcoes.clear()
 	tela.fechar_escolha()
 	aplicar.call()
+	festejar(18)
 
 
 func _conferir_nivel() -> void:
@@ -435,6 +449,29 @@ func evoluir_armas() -> void:
 	for a in armas:
 		a.evoluir()
 	_conferir_fusoes()
+
+
+## Confete e pulinho do herói.
+func festejar(quantos: int) -> void:
+	jogador.comemorar()
+	fagulhas.estourar(jogador.position + Vector3.UP * 1.4, quantos, Fagulhas.FESTA, 5.0, 0.15, 0.9, 8.0, 0.6)
+
+
+func _soltar_fagulhas(golpes: PackedFloat32Array, dt: float) -> void:
+	for i in mini(golpes.size() / 4, 14):
+		var fogo := golpes[i * 4 + 3] > 0.0
+		fagulhas.estourar(Vector3(golpes[i * 4], 0.8, golpes[i * 4 + 1]), 2, Fagulhas.FOGO if fogo else Fagulhas.MIGALHAS, 2.6, 0.09, 0.3, -1.0 if fogo else 7.0)
+	if horda.ouro() > _ouro_visto:
+		fagulhas.estourar(jogador.position + Vector3.UP * 0.9, 5, Fagulhas.OURO, 2.4, 0.1, 0.45, 3.0)
+	elif horda.experiencia() > _experiencia_vista:
+		fagulhas.estourar(jogador.position + Vector3.UP * 0.7, 3, Fagulhas.BRILHO, 2.0, 0.09, 0.4, 2.0)
+	_ouro_visto = horda.ouro()
+	_experiencia_vista = horda.experiencia()
+	_passo -= dt * jogador.direcao.length()
+	if _passo <= 0.0:
+		_passo = 0.11
+		var atras := jogador.direcao.normalized() * -0.3
+		fagulhas.soltar(jogador.position + Vector3(atras.x + randf_range(-0.15, 0.15), 0.1, atras.y), Vector3(atras.x * 2.0, 0.9, atras.y * 2.0), Fagulhas.POEIRA.pick_random(), 0.15, 0.4, 1.5)
 
 
 func ponto_no_chao(na_tela_px: Vector2) -> Vector2:
@@ -542,6 +579,7 @@ func _process(dt: float) -> void:
 	_tempo += dt
 	_protegido = maxf(0.0, _protegido - dt)
 
+	fagulhas.avancar(dt)
 	controle.atualizar()
 	jogador.direcao = controle.direcao
 	jogador.avancar(dt)
@@ -562,7 +600,9 @@ func _process(dt: float) -> void:
 	var folha := _folha()
 	var centro := Vector2(folha.position.x, folha.position.z) if folha else Vector2.ZERO
 	var contatos := horda.avancar(dt, jogador.plano(), centro, folha.rotation.y if folha else 0.0)
-	tela.marcas.golpear(horda.tirar_golpes())
+	var golpes := horda.tirar_golpes()
+	tela.marcas.golpear(golpes)
+	_soltar_fagulhas(golpes, dt)
 	_mostrar_chefe()
 	if contatos > 0:
 		morder(contatos)

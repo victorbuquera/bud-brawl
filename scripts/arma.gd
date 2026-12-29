@@ -53,3 +53,20 @@ func avancar(_dt: float) -> void:
 
 func evoluir() -> void:
 	pass
+
+
+## Leva o aparelho da arma atrás do personagem com atraso, como um bichinho
+## solto no ar, em vez de colado nele. Devolve o quanto ainda falta.
+func acompanhar(no: Node3D, destino: Vector3, ritmo: float, dt: float) -> Vector3:
+	var falta := destino - no.position
+	if falta.length() > 6.0:
+		no.position = destino
+		return Vector3.ZERO
+	no.position += falta * (1.0 - exp(-ritmo * dt))
+	return destino - no.position
+
+
+## Balança o aparelho na direção de onde ele vem.
+static func inclinar(falta: Vector3, giro: float) -> Vector3:
+	var local := falta.rotated(Vector3.UP, -giro)
+	return Vector3(clampf(local.z * 0.45, -0.5, 0.5), 0, clampf(-local.x * 0.45, -0.5, 0.5))

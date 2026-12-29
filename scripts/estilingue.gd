@@ -47,7 +47,9 @@ func avancar(dt: float) -> void:
 		return
 	var dados := NIVEIS[nivel]
 	_espera = dados.intervalo
-	jogo.jogador.atirou()
+	jogo.jogador.atirou(dados.intervalo)
+	var garfo := jogo.jogador.plano() + direcao * SAIDA * 1.6
+	jogo.fagulhas.jorrar(Vector3(garfo.x, 1.3, garfo.y), direcao, 0.5, 2, Fagulhas.POEIRA, 3.0, 0.08, 0.25, 3.0)
 	for i: int in dados.sementes:
 		var lugar: float = i - (dados.sementes - 1) * 0.5
 		var rumo := direcao

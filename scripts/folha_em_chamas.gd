@@ -2,21 +2,25 @@ class_name FolhaEmChamas
 extends Folha
 ## O que a folha e o isqueiro viram quando os dois chegam ao nível máximo.
 
-const FUSAO := { "pontas": 7, "tamanho": 2.7, "orbita": 3.1, "dano": 3.0 }
+const FUSAO := { "folhas": 3, "pontas": 7, "tamanho": 2.2, "orbita": 3.1, "dano": 3.0 }
 const ENTRE_LABAREDAS := 0.22
 const RAPIDEZ := 11.0
 const DURACAO := 0.7
 
 var _espera := 0.0
 var _volta := 0
-var _linguas := MeshInstance3D.new()
+var _linguas: Array[MeshInstance3D] = []
 
 
 func _init() -> void:
 	super()
-	_linguas.material_override = Malha.material()
-	_linguas.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_linguas)
+	var material := Malha.material()
+	for figura in _figuras:
+		var lingua := MeshInstance3D.new()
+		lingua.material_override = material
+		lingua.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		figura.add_child(lingua)
+		_linguas.append(lingua)
 
 
 func nome() -> String:
@@ -45,14 +49,17 @@ func evoluir() -> void:
 
 func equipar() -> void:
 	super()
-	_linguas.mesh = _desenhar_linguas()
+	var malha := _desenhar_linguas()
+	for lingua in _linguas:
+		lingua.mesh = malha
 
 
 func avancar(dt: float) -> void:
 	super(dt)
 	var agora := Time.get_ticks_msec() * 0.001
-	_linguas.scale = Vector3(1.0 + sin(agora * 23.0) * 0.05, 1.0, 1.0 + sin(agora * 29.0 + 1.0) * 0.05)
-	_figura.material_override.set_shader_parameter("pisca", 0.1 + 0.1 * sin(agora * 11.0))
+	for lingua in _linguas:
+		lingua.scale = Vector3(1.0 + sin(agora * 23.0) * 0.05, 1.0, 1.0 + sin(agora * 29.0 + 1.0) * 0.05)
+	_material.set_shader_parameter("pisca", 0.1 + 0.1 * sin(agora * 11.0))
 	_espera -= dt
 	if _espera > 0.0:
 		return
@@ -60,7 +67,7 @@ func avancar(dt: float) -> void:
 	_volta += 1
 	var pontas_agora := pontas(FUSAO)
 	var ponta := pontas_agora[_volta * 3 % pontas_agora.size()].rotated(-rotation.y)
-	var centro := Vector2(position.x, position.z)
+	var centro := lugar(_volta % quantas())
 	jogo.horda.atirar(centro + ponta, ponta, RAPIDEZ, 1.0, DURACAO, Principal.FOGO)
 
 

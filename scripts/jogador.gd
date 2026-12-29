@@ -54,8 +54,12 @@ func mirar(para: Vector2) -> void:
 	_mirando = 0.35
 
 
-func atirou() -> void:
-	_corpo.atirou()
+func atirou(intervalo: float) -> void:
+	_corpo.atirou(intervalo)
+
+
+func comemorar() -> void:
+	_corpo.comemorar()
 
 
 func cair() -> void:

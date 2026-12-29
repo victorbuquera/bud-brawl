@@ -2,14 +2,14 @@ class_name Folha
 extends Arma
 
 const NIVEIS: Array[Dictionary] = [
-	{ "pontas": 3, "tamanho": 0.85, "orbita": 1.7, "dano": 1.0, "texto": "" },
-	{ "pontas": 3, "tamanho": 1.15, "orbita": 1.9, "dano": 1.0, "texto": "Folha maior.
+	{ "folhas": 1, "pontas": 3, "tamanho": 0.85, "orbita": 1.7, "dano": 1.0, "texto": "" },
+	{ "folhas": 1, "pontas": 3, "tamanho": 1.15, "orbita": 1.9, "dano": 1.0, "texto": "Folha maior.
 A larica contra-atacou." },
-	{ "pontas": 5, "tamanho": 1.45, "orbita": 2.2, "dano": 1.0, "texto": "5 pontas e maior.
+	{ "folhas": 2, "pontas": 5, "tamanho": 1.35, "orbita": 2.2, "dano": 1.0, "texto": "Duas folhas, de 5 pontas.
 O salgadinho vai sentir." },
-	{ "pontas": 5, "tamanho": 1.8, "orbita": 2.5, "dano": 2.0, "texto": "Maior e com o dobro do dano.
+	{ "folhas": 2, "pontas": 5, "tamanho": 1.6, "orbita": 2.5, "dano": 2.0, "texto": "Maiores e com o dobro do dano.
 O pacote abre sozinho." },
-	{ "pontas": 7, "tamanho": 2.3, "orbita": 2.9, "dano": 2.0, "texto": "7 pontas, no tamanho máximo.
+	{ "folhas": 3, "pontas": 7, "tamanho": 1.9, "orbita": 2.9, "dano": 2.0, "texto": "Três folhas, de 7 pontas.
 Corre, nacho!" },
 ]
 const ANGULOS := {
@@ -20,17 +20,29 @@ const ANGULOS := {
 ## Comprimento do talo em relação ao tamanho da folha.
 const TALO := 0.41
 const ALTURA := 0.45
+const MAXIMO_DE_FOLHAS := 3
+const ENTRE_LASCAS := 0.07
 const VELOCIDADE_ORBITA := 2.6
 const VELOCIDADE_GIRO := 6.0
 
 var _orbita := 0.0
-var _figura := MeshInstance3D.new()
+var _lasca := 0.0
+var _material := Malha.material()
+var _figuras: Array[MeshInstance3D] = []
 
 
+## A posição e o giro deste nó são os da primeira folha; as outras são cópias
+## espalhadas na volta, por isso cada figura se coloca no mundo por conta própria.
 func _init() -> void:
-	_figura.material_override = Malha.material()
-	_figura.material_override.set_shader_parameter("cor_pisca", Color("fff3a8"))
-	add_child(_figura)
+	_material.set_shader_parameter("cor_pisca", Color("fff3a8"))
+	for i in MAXIMO_DE_FOLHAS:
+		var figura := MeshInstance3D.new()
+		figura.material_override = _material
+		figura.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		figura.top_level = true
+		figura.visible = false
+		add_child(figura)
+		_figuras.append(figura)
 
 
 func nome() -> String:
@@ -58,7 +70,7 @@ func equipar() -> void:
 
 
 func desequipar() -> void:
-	jogo.horda.definir_folha(PackedVector2Array(), Vector2.ZERO, 0.0, 0.0, false)
+	jogo.horda.definir_folha(PackedVector2Array(), Vector2.ZERO, 0.0, 0.0, false, 1)
 
 
 func evoluir() -> void:
@@ -99,11 +111,14 @@ static func meia_largura(dados: Dictionary) -> float:
 func definir_nivel(n: int) -> void:
 	nivel = n
 	var dados := _dados()
-	_figura.mesh = _desenhar(dados, _cores())
+	var malha := _desenhar(dados, _cores())
+	for i in _figuras.size():
+		_figuras[i].mesh = malha
+		_figuras[i].visible = i < dados.folhas
 	var golpes := pontas(dados)
 	# O talo também corta; termina antes porque a ponta do golpe é arredondada.
 	golpes.append(base(dados) + Vector2(0, meia_largura(dados) - dados.tamanho * TALO))
-	jogo.horda.definir_folha(golpes, base(dados), meia_largura(dados), dados.dano, _queima())
+	jogo.horda.definir_folha(golpes, base(dados), meia_largura(dados), dados.dano, _queima(), dados.folhas)
 
 
 func avancar(dt: float) -> void:
@@ -112,6 +127,38 @@ func avancar(dt: float) -> void:
 	rotation.y = wrapf(rotation.y + VELOCIDADE_GIRO * dt, 0.0, TAU)
 	var raio: float = _dados().orbita
 	position = Vector3(jogador.x + sin(_orbita) * raio, ALTURA, jogador.z + cos(_orbita) * raio)
+	for i in quantas():
+		var onde := lugar(i)
+		_figuras[i].position = Vector3(onde.x, ALTURA, onde.y)
+		_figuras[i].rotation.y = rotation.y
+	_lasca -= dt
+	if _lasca <= 0.0:
+		_lasca = ENTRE_LASCAS
+		_soltar_lasca()
+
+
+func quantas() -> int:
+	return _dados().folhas
+
+
+## Onde está a folha de número `i`; o C++ faz a mesma conta para o corte.
+func lugar(i: int) -> Vector2:
+	var centro := jogo.jogador.plano()
+	return centro + (Vector2(position.x, position.z) - centro).rotated(-TAU * i / quantas())
+
+
+func distancia_ate(ponto: Vector2) -> float:
+	var menor := INF
+	for i in quantas():
+		menor = minf(menor, ponto.distance_to(lugar(i)))
+	return menor
+
+
+func _soltar_lasca() -> void:
+	var ponta: Vector2 = Array(pontas(_dados())).pick_random().rotated(-rotation.y)
+	var onde := lugar(randi() % quantas()) + ponta * 0.9
+	var embora := ponta.orthogonal().normalized() * 1.2
+	jogo.fagulhas.soltar(Vector3(onde.x, ALTURA, onde.y), Vector3(embora.x, 0.8, embora.y), (Fagulhas.FOGO if _queima() else Fagulhas.VERDES).pick_random(), 0.13, 0.5, 3.0, 0.45)
 
 
 static func _desenhar(dados: Dictionary, cores: Array[Color]) -> ArrayMesh:

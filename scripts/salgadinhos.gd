@@ -1,10 +1,16 @@
 class_name Salgadinhos
 extends RefCounted
+## Os inimigos: bichinhos de salgadinho com cara, braços e pernas. O shader
+## anima tudo pela UV: y = 1 pula junto; x diz que parte do corpo é.
 
 const SOMBRA := Color(0.2, 0.15, 0.32)
-const BOCA := Color(0.35, 0.06, 0.12)
-const PULO := Vector2(0, 1)
+const BOCA := Color(0.36, 0.06, 0.14)
+const TRACO := Color(0.16, 0.08, 0.16)
+const DENTE := Color(1.0, 0.97, 0.88)
+const CORPO := Vector2(0, 1)
 const MANDIBULA := Vector2(1, 1)
+const PERNAS: Array[Vector2] = [Vector2(-1, 1), Vector2(-2, 1)]
+const BRACOS: Array[Vector2] = [Vector2(-3, 1), Vector2(-4, 1)]
 
 
 static func malhas() -> Array[ArrayMesh]:
@@ -26,61 +32,123 @@ static func coroa() -> ArrayMesh:
 	return m.pronta()
 
 
+## Bravo, com queijo derretido escorrendo e uma rodela de pimenta.
 static func _nacho() -> ArrayMesh:
-	var m := _base()
-	m.prisma(PackedVector2Array([Vector2(-0.42, 0), Vector2(0.42, 0), Vector2(0.06, 0.88), Vector2(-0.06, 0.88)]), -0.08, 0.08, Color("ffb02e"), Color("d97a12"), PULO)
-	_cara(m, 0.09, 0.44, 0.19, 0.42)
+	var m := _base(Color("e08a1a"), Color("e8505b"), 0.33, 0.4)
+	m.almofada(PackedVector2Array([
+		Vector2(-0.4, 0.24), Vector2(-0.32, 0.17), Vector2(0.32, 0.17), Vector2(0.4, 0.24), Vector2(0.39, 0.33),
+		Vector2(0.09, 0.98), Vector2(0, 1.03), Vector2(-0.09, 0.98), Vector2(-0.39, 0.33),
+	]), 0.12, 0.16, Color("ffb52e"), Color("dc7f14"), CORPO)
+	var queijo := Color("fff07a")
+	m.almofada(PackedVector2Array([Vector2(-0.23, 0.76), Vector2(0.23, 0.76), Vector2(0.1, 1.02), Vector2(0, 1.07), Vector2(-0.1, 1.02)]), 0.155, 0.12, queijo, Color("f2cf3a"), CORPO)
+	for gota: Vector3 in [Vector3(-0.17, 0.75, 0.13), Vector3(0.02, 0.76, 0.09), Vector3(0.17, 0.75, 0.17)]:
+		m.ficha(Vector3(gota.x, gota.y, 0.124), Vector2(0.055, gota.z * 0.75), 6, queijo, CORPO)
+	m.ficha(Vector3(0.03, 0.91, 0.165), Vector2(0.07, 0.07), 7, Color("3f9e3b"), CORPO)
+	m.ficha(Vector3(0.03, 0.91, 0.17), Vector2(0.035, 0.035), 5, Color("c9f08a"), CORPO)
+	_tempero(m, [Vector2(-0.2, 0.4), Vector2(0.1, 0.62), Vector2(0.24, 0.36), Vector2(-0.05, 0.3)], -0.125, Color("b85f0c"))
+	_olhos(m, 0.125, 0.59, 0.115, Vector2(0.1, 0.105), 0.14)
+	_boca(m, 0.125, 0.345, 0.36, 0.17, 4)
 	return m.pronta()
 
 
+## Batatinha ondulada e boba: um olho maior que o outro e a língua de fora.
 static func _batata() -> ArrayMesh:
-	var m := _base()
+	var m := _base(Color("e0b040"), Color("4aa3e0"), 0.38, 0.42)
 	var contorno := PackedVector2Array()
-	for i in 8:
-		var a := TAU * (i + 0.5) / 8
-		contorno.append(Vector2(cos(a) * 0.42, 0.42 + sin(a) * 0.4))
-	m.prisma(contorno, -0.06, 0.06, Color("ffe27a"), Color("d9a93a"), PULO)
-	_cara(m, 0.07, 0.56, 0.24, 0.46)
+	for i in 10:
+		var a := TAU * (i + 0.5) / 10
+		contorno.append(Vector2(cos(a) * 0.45, 0.6 + sin(a) * 0.42))
+	m.almofada(contorno, 0.1, 0.18, Color("ffe58a"), Color("e0ae3c"), CORPO)
+	for i in 3:
+		var x := -0.24 + 0.24 * i
+		var meia := 0.34 - 0.1 * absf(i - 1.0)
+		m.quadro(Vector3(x - 0.035, 0.6 - meia, -0.106), Vector3(x + 0.035, 0.6 - meia, -0.106), Vector3(x + 0.035, 0.6 + meia, -0.106), Vector3(x - 0.035, 0.6 + meia, -0.106), Vector3.FORWARD, Color("c98f28"), CORPO)
+	for lado: float in [-1.0, 1.0]:
+		m.ficha(Vector3(lado * 0.3, 0.5, 0.106), Vector2(0.07, 0.045), 6, Color("ffb3a0"), CORPO)
+	m.ficha(Vector3(0.12, 0.93, 0.106), Vector2(0.05, 0.025), 5, Color("5fae4a"), CORPO)
+	m.ficha(Vector3(-0.2, 0.9, 0.106), Vector2(0.03, 0.045), 5, Color("5fae4a"), CORPO)
+	_olho(m, Vector3(-0.145, 0.7, 0.106), 0.135, Vector2(0.03, -0.015))
+	_olho(m, Vector3(0.15, 0.71, 0.106), 0.095, Vector2(-0.02, 0.02))
+	m.ficha(Vector3(0, 0.44, 0.106), Vector2(0.19, 0.115), 9, BOCA, CORPO)
+	m.quadro(Vector3(-0.09, 0.53, 0.112), Vector3(0.09, 0.53, 0.112), Vector3(0.085, 0.475, 0.112), Vector3(-0.085, 0.475, 0.112), Vector3.BACK, DENTE, CORPO)
+	m.ficha(Vector3(0.05, 0.36, 0.116), Vector2(0.075, 0.1), 7, Color("ff7d8f"), MANDIBULA)
 	return m.pronta()
 
 
+## Palito de queijo gorducho e cheio de bolinhas, metido a ninja.
 static func _palito() -> ArrayMesh:
-	var m := _base()
-	m.prisma(PackedVector2Array([Vector2(-0.24, 0.05), Vector2(-0.12, 0), Vector2(0.18, 0), Vector2(0.27, 0.12), Vector2(0.22, 0.85), Vector2(0.08, 0.98), Vector2(-0.12, 0.95), Vector2(-0.26, 0.8)]), -0.17, 0.17, Color("ff6b2c"), Color("c9400f"), PULO)
-	_cara(m, 0.18, 0.62, 0.26, 0.36)
+	var m := _base(Color("d9480f"), Color("5b4488"), 0.24, 0.42)
+	var cor := Color("ff7a2f")
+	m.vara(Vector3(0.03, 0.15, 0), Vector3(-0.02, 0.36, 0), 0.17, 0.25, 7, Color("e85a17"), CORPO)
+	m.vara(Vector3(-0.02, 0.36, 0), Vector3(-0.02, 0.78, 0), 0.25, 0.245, 7, cor, CORPO)
+	m.vara(Vector3(-0.02, 0.78, 0), Vector3(0.05, 1.06, 0), 0.245, 0.13, 7, cor.lightened(0.12), CORPO)
+	for b: Vector3 in [Vector3(-0.25, 0.42, -0.06), Vector3(0.23, 0.5, -0.05), Vector3(0.02, 0.5, -0.24), Vector3(-0.1, 0.95, -0.12), Vector3(0.15, 0.96, 0.05)]:
+		m.bola(b, Vector3.ONE * 0.075, 5, 2, cor.lightened(0.2), CORPO)
+	var faixa := Color("d42d3f")
+	m.vara(Vector3(-0.02, 0.8, 0), Vector3(-0.01, 0.89, 0), 0.27, 0.25, 7, faixa, CORPO)
+	for lado: float in [-1.0, 1.0]:
+		var no := Vector3(0.05, 0.84, -0.25)
+		m.triangulo(no, no + Vector3(lado * 0.1 + 0.08, 0.08, -0.2), no + Vector3(lado * 0.1 + 0.08, -0.08, -0.22), Vector3.UP, faixa, BRACOS[0])
+	_olhos(m, 0.25, 0.68, 0.105, Vector2(0.095, 0.1), 0.17)
+	_boca(m, 0.25, 0.43, 0.27, 0.13, 3)
 	return m.pronta()
 
 
-static func _base() -> Malha:
+## Sombra, pernas com tênis e braços erguidos. Depois disso o desenho fica
+## inclinado para trás, para a cara aparecer na câmera de cima.
+static func _base(pele: Color, tenis: Color, largura: float, ombro: float) -> Malha:
 	var m := Malha.new()
-	m.disco(0.4, 0.02, 6, SOMBRA)
-	# Inclinado para trás para a cara aparecer na câmera de cima.
-	m.transformacao = Transform3D(Basis(Vector3.RIGHT, -0.5), Vector3(0, 0.06, 0.12))
+	m.disco(0.36, 0.02, 8, SOMBRA)
+	m.altura_sombra = 0.7
+	for k in 2:
+		var lado := -1.0 if k == 0 else 1.0
+		m.caixa(Vector3(lado * 0.14, 0.13, 0.02), Vector3(0.09, 0.2, 0.09), pele.darkened(0.15), PERNAS[k])
+		m.caixa(Vector3(lado * 0.14, 0.055, 0.07), Vector3(0.15, 0.09, 0.25), tenis, PERNAS[k])
+	m.transformacao = Transform3D(Basis(Vector3.RIGHT, -0.42), Vector3(0, 0.06, 0.1))
+	for k in 2:
+		var lado := -1.0 if k == 0 else 1.0
+		var mao := Vector3(lado * (largura + 0.13), ombro + 0.2, 0.26)
+		m.vara(Vector3(lado * (largura - 0.04), ombro, 0.02), mao, 0.045, 0.04, 4, pele, BRACOS[k])
+		m.bola(mao, Vector3.ONE * 0.085, 5, 3, Color("fff4ec"), BRACOS[k])
 	return m
 
 
-static func _cara(m: Malha, z: float, olhos_y: float, boca_y: float, largura: float) -> void:
-	var meia := largura * 0.5
+static func _tempero(m: Malha, pontos: Array, z: float, cor: Color) -> void:
+	for p: Vector2 in pontos:
+		m.quadro(Vector3(p.x - 0.03, p.y - 0.03, z), Vector3(p.x + 0.03, p.y - 0.02, z), Vector3(p.x + 0.03, p.y + 0.03, z), Vector3(p.x - 0.03, p.y + 0.02, z), Vector3.FORWARD, cor, CORPO)
+
+
+## Par de olhos grandes com sobrancelha de bravo.
+static func _olhos(m: Malha, z: float, y: float, x: float, raio: Vector2, bravura: float) -> void:
 	for lado: float in [-1.0, 1.0]:
-		var x := lado * meia * 0.5
-		_retangulo(m, Vector2(x, olhos_y), Vector2(0.14, 0.13), z, Color.WHITE)
-		_retangulo(m, Vector2(x - lado * 0.02, olhos_y - 0.02), Vector2(0.06, 0.07), z + 0.01, Color(0.08, 0.04, 0.1))
-		var dentro := Vector2(x - lado * 0.08, olhos_y + 0.03)
-		var fora := Vector2(x + lado * 0.09, olhos_y + 0.12)
-		m.quadro(_p(dentro, z + 0.02), _p(fora, z + 0.02), _p(fora + Vector2(0, 0.05), z + 0.02), _p(dentro + Vector2(0, 0.05), z + 0.02), Vector3.BACK, BOCA, PULO)
-	_retangulo(m, Vector2(0, boca_y), Vector2(largura, 0.2), z, BOCA)
-	var passo := largura / 4
-	for i in 4:
+		_olho(m, Vector3(lado * x, y, z), raio.y, Vector2(-lado * 0.02, -0.02))
+		var dentro := Vector2(lado * 0.015, y + raio.y * 0.55)
+		var fora := Vector2(lado * (x + raio.x + 0.02), y + raio.y * 0.55 + bravura)
+		var alto := Vector2(0, 0.065)
+		m.quadro(_p(dentro, z + 0.05), _p(fora, z + 0.05), _p(fora + alto, z + 0.05), _p(dentro + alto, z + 0.05), Vector3.BACK, TRACO, CORPO)
+
+
+static func _olho(m: Malha, centro: Vector3, raio: float, olhar: Vector2) -> void:
+	m.ficha(centro, Vector2.ONE * raio * 1.2, 8, TRACO, CORPO)
+	m.ficha(centro + Vector3(0, 0, 0.008), Vector2.ONE * raio, 8, Color.WHITE, CORPO)
+	m.ficha(centro + Vector3(olhar.x, olhar.y, 0.016), Vector2.ONE * raio * 0.55, 6, TRACO, CORPO)
+	m.ficha(centro + Vector3(olhar.x + raio * 0.2, olhar.y + raio * 0.22, 0.022), Vector2.ONE * raio * 0.2, 4, Color.WHITE, CORPO)
+
+
+## Boca larga com dentes pontudos em cima e a mandíbula mastigando embaixo.
+static func _boca(m: Malha, z: float, y: float, largura: float, altura: float, dentes: int) -> void:
+	var meia := largura * 0.5
+	_chapa(m, PackedVector2Array([Vector2(-meia, y + altura * 0.5), Vector2(-meia * 0.8, y - altura * 0.35), Vector2(-meia * 0.4, y - altura * 0.6), Vector2(meia * 0.4, y - altura * 0.6), Vector2(meia * 0.8, y - altura * 0.35), Vector2(meia, y + altura * 0.5)]), z + 0.004, BOCA)
+	m.ficha(Vector3(0, y - altura * 0.32, z + 0.01), Vector2(meia * 0.5, altura * 0.22), 6, Color("ff7d8f"), MANDIBULA)
+	var passo := largura / dentes
+	for i in dentes:
 		var x := -meia + passo * i
-		var topo := boca_y + 0.1
-		var chao := boca_y - 0.1
-		m.triangulo(_p(Vector2(x, topo), z + 0.01), _p(Vector2(x + passo, topo), z + 0.01), _p(Vector2(x + passo * 0.5, topo - 0.11), z + 0.01), Vector3.BACK, Color.WHITE, PULO)
-		m.triangulo(_p(Vector2(x, chao), z + 0.02), _p(Vector2(x + passo, chao), z + 0.02), _p(Vector2(x + passo * 0.5, chao + 0.1), z + 0.02), Vector3.BACK, Color(0.95, 0.93, 0.85), MANDIBULA)
+		m.triangulo(_p(Vector2(x, y + altura * 0.5), z + 0.014), _p(Vector2(x + passo, y + altura * 0.5), z + 0.014), _p(Vector2(x + passo * 0.5, y + altura * 0.02), z + 0.014), Vector3.BACK, DENTE, CORPO)
 
 
-static func _retangulo(m: Malha, centro: Vector2, tamanho: Vector2, z: float, cor: Color) -> void:
-	var t := tamanho * 0.5
-	m.quadro(_p(centro - t, z), _p(centro + Vector2(t.x, -t.y), z), _p(centro + t, z), _p(centro + Vector2(-t.x, t.y), z), Vector3.BACK, cor, PULO)
+static func _chapa(m: Malha, contorno: PackedVector2Array, z: float, cor: Color) -> void:
+	for i in range(1, contorno.size() - 1):
+		m.triangulo(_p(contorno[0], z), _p(contorno[i], z), _p(contorno[i + 1], z), Vector3.BACK, cor, CORPO)
 
 
 static func _p(p: Vector2, z: float) -> Vector3:

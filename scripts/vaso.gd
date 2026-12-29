@@ -18,6 +18,8 @@ const ESPERA_PROCURA := 0.12
 const ALCANCE_ADUBO := 3.2
 const TAMANHO_ADUBADO := 1.4
 const DISTANCIA_ENTRE_VASOS := 1.3
+## Altura da boca da planta, de onde saem as sementes.
+const BOCA := 1.0
 
 
 class Plantado:
@@ -112,6 +114,7 @@ func _plantar(v: Plantado) -> void:
 	v.tamanho = 1.0
 	v.rumo = jogo.jogador.rotation.y
 	v.planta.rotation.y = v.rumo
+	jogo.fagulhas.estourar(Vector3(onde.x, 0.3, onde.y), 10, Fagulhas.POEIRA, 2.4, 0.15, 0.5)
 
 
 ## Parado no mesmo lugar, o personagem empilharia um vaso dentro do outro.
@@ -140,12 +143,17 @@ func _cuidar(v: Plantado, dados: Dictionary, dt: float) -> void:
 		v.no.visible = false
 		return
 	var adubado := _adubado(v)
-	v.no.scale = Vector3.ONE * clampf(minf((DURACAO - v.resta) / 0.25, v.resta / 0.3), 0.01, 1.0)
+	var idade := DURACAO - v.resta
+	# Brota com um pulo elástico e murcha no fim.
+	var brota := 1.0 - exp(-9.0 * idade) * cos(idade * 16.0)
+	v.no.scale = Vector3.ONE * clampf(minf(brota, v.resta / 0.3), 0.01, 1.3)
+	v.planta.rotation.z = sin(idade * 3.2) * 0.09
+	v.planta.rotation.x = sin(idade * 2.3 + 1.0) * 0.06
 	v.tamanho = lerpf(v.tamanho, TAMANHO_ADUBADO if adubado else 1.0, 1.0 - exp(-6.0 * dt))
 	v.planta.rotation.y = lerp_angle(v.planta.rotation.y, v.rumo, 1.0 - exp(-20.0 * dt))
 	v.espera -= dt * (2.0 if adubado else 1.0)
 	# Encolhe na hora do tiro e volta: um coice barato, sem animação à parte.
-	var coice := clampf(v.espera / dados.intervalo, 0.0, 1.0) * 0.14
+	var coice := clampf(v.espera / dados.intervalo, 0.0, 1.0) * 0.2
 	v.planta.scale = Vector3(1.0 + coice, 1.0 - coice, 1.0 + coice) * v.tamanho
 	if v.espera > 0.0:
 		return
@@ -160,12 +168,13 @@ func _cuidar(v: Plantado, dados: Dictionary, dt: float) -> void:
 	v.rumo = atan2(direcao.x, direcao.y)
 	# Soma em vez de atribuir para a cadência não depender do FPS.
 	v.espera = maxf(v.espera + dados.intervalo, 0.0)
+	jogo.fagulhas.jorrar(Vector3(origem.x + direcao.x * SAIDA, BOCA, origem.y + direcao.y * SAIDA), direcao, 0.6, 2, Fagulhas.VERDES, 2.5, 0.09, 0.3, 5.0, 0.6)
 	jogo.horda.atirar(origem + direcao * SAIDA, direcao, RAPIDEZ, dados.dano, ALCANCE * 1.1 / RAPIDEZ, Principal.SEMENTE)
 
 
 func _adubado(v: Plantado) -> bool:
 	var folha := jogo.arma(Folha)
-	return folha != null and _plano(v).distance_to(Vector2(folha.position.x, folha.position.z)) <= ALCANCE_ADUBO
+	return folha != null and folha.distancia_ate(_plano(v)) <= ALCANCE_ADUBO
 
 
 static func _plano(v: Plantado) -> Vector2:
@@ -173,38 +182,64 @@ static func _plano(v: Plantado) -> Vector2:
 
 
 static func _desenhar_pote(m: Malha) -> void:
-	var barro := Color("d9713f")
+	var barro := Color("e07a45")
+	m.altura_sombra = 0.4
+	m.vara(Vector3(0, 0.0, 0), Vector3(0, 0.06, 0), 0.4, 0.44, 10, Color("c25f33"))
+	m.vara(Vector3(0, 0.05, 0), Vector3(0, 0.36, 0), 0.25, 0.36, 10, barro)
+	m.vara(Vector3(0, 0.34, 0), Vector3(0, 0.46, 0), 0.41, 0.43, 10, Color("f59a66"))
+	m.altura_sombra = 0.0
 	var de_pe := m.transformacao
-	# prisma() estica em Z; deitado, o contorno vira a boca redonda do pote.
-	m.transformacao = de_pe * Transform3D(Basis(Vector3.RIGHT, -PI / 2), Vector3.ZERO)
-	m.prisma(_roda(0.32), 0.0, 0.32, barro, barro)
-	m.prisma(_roda(0.42), 0.32, 0.44, Color("5a3a28"), Color("ee8a55"))
+	m.transformacao = de_pe * Transform3D(Basis.IDENTITY, Vector3(0, 0.465, 0))
+	m.disco(0.35, 0.0, 10, Color("5a3a28"))
+	# Faixa de triângulos claros, como pote de feira.
+	for i in 10:
+		m.transformacao = de_pe * Transform3D(Basis(Vector3.UP, TAU * (i + 0.5) / 10.0), Vector3.ZERO)
+		m.triangulo(Vector3(-0.08, 0.28, 0.33), Vector3(0.08, 0.28, 0.33), Vector3(0, 0.14, 0.292), Vector3.BACK, Color("ffe9c9"))
 	m.transformacao = de_pe
 
 
-static func _roda(raio: float) -> PackedVector2Array:
-	var pontos := PackedVector2Array()
-	for i in 8:
-		pontos.append(Vector2.from_angle(TAU * i / 8.0) * raio)
-	return pontos
-
-
+## Florzinha bochechuda de olhos grandes que cospe sementes, com pétalas em
+## volta do rosto, um topete e uma saia de folhas largas em volta do caule.
 static func _desenhar_planta(m: Malha, y: float) -> void:
-	var claro := Color("7ed957")
-	var escuro := Color("3f9e46")
-	m.caixa(Vector3(0, y + 0.16, 0), Vector3(0.09, 0.34, 0.09), escuro)
-	for i in 4:
-		var fora := Vector3.BACK.rotated(Vector3.UP, TAU * (i + 0.5) / 4.0)
-		var lado := fora.cross(Vector3.UP) * 0.12
-		var pe := Vector3(0, y + 0.04, 0)
-		var meio := pe + fora * 0.21 + Vector3.UP * 0.12
-		var ponta := pe + fora * 0.42 + Vector3.UP * 0.03
-		m.triangulo(pe, meio + lado, ponta, Vector3.UP, claro)
-		m.triangulo(pe, meio - lado, ponta, Vector3.UP, escuro)
-	m.caixa(Vector3(0, y + 0.46, 0), Vector3(0.36, 0.32, 0.34), claro)
-	m.caixa(Vector3(0, y + 0.4, 0.24), Vector3(0.2, 0.17, 0.16), escuro)
-	m.caixa(Vector3(0, y + 0.4, 0.325), Vector3(0.12, 0.1, 0.01), Color("21321f"))
-	m.caixa(Vector3(0, y + 0.54, 0.18), Vector3(0.4, 0.1, 0.05), Color("2a2140"))
+	var rosa := Color("f07ab8")
+	var medio := Color("57c04a")
+	var escuro := Color("2f9147")
+	var de_pe := m.transformacao * Transform3D(Basis.IDENTITY, Vector3(0, y, 0))
+	m.transformacao = de_pe
+	m.vara(Vector3(0, 0.0, 0), Vector3(0, 0.2, -0.05), 0.08, 0.065, 6, escuro)
+	m.vara(Vector3(0, 0.2, -0.05), Vector3(0, 0.44, 0), 0.065, 0.075, 6, medio)
+	for i in 6:
+		m.transformacao = de_pe * Transform3D(Basis(Vector3.UP, TAU * (i + 0.5) / 6.0), Vector3(0, 0.07, 0))
+		var grande := 1.0 if i % 2 else 0.8
+		_folhinha(m, [Vector3(0, 0, 0.04), Vector3(0, 0.15, 0.22) * grande, Vector3(0, 0.12, 0.42) * grande, Vector3(0, -0.02, 0.6) * grande], 0.13 * grande, medio, escuro)
+	var cabeca := de_pe * Transform3D(Basis(Vector3.RIGHT, -0.28), Vector3(0, 0.62, 0))
+	m.transformacao = cabeca
+	m.bola(Vector3.ZERO, Vector3(0.3, 0.27, 0.28), 9, 6, rosa)
+	m.ficha(Vector3(0, -0.09, 0.29), Vector2(0.13, 0.1), 9, Color("fff0c9"))
+	m.ficha(Vector3(0, -0.09, 0.3), Vector2(0.095, 0.07), 8, Color("6b1f45"))
+	for i in 7:
+		m.transformacao = cabeca * Transform3D(Basis(Vector3.BACK, TAU * i / 7.0), Vector3(0, 0, -0.04))
+		_folhinha(m, [Vector3(0, 0.18, 0), Vector3(0, 0.3, 0.04), Vector3(0, 0.4, 0.02), Vector3(0, 0.47, -0.06)], 0.13, Color("ffb3da"), Color("d9559c"))
 	for s: float in [-1.0, 1.0]:
-		m.triangulo(Vector3(s * 0.04, y + 0.6, 0), Vector3(s * 0.2, y + 0.82, 0), Vector3(s * 0.2, y + 0.62, 0.1), Vector3(0, 1, 1), claro)
-		m.triangulo(Vector3(s * 0.04, y + 0.6, 0), Vector3(s * 0.2, y + 0.82, 0), Vector3(s * 0.2, y + 0.62, -0.1), Vector3(0, 1, -1), escuro)
+		m.transformacao = cabeca * Transform3D(Basis(Vector3.UP, s * 0.3) * Basis(Vector3.RIGHT, -0.35), Vector3(s * 0.125, 0.12, 0.25))
+		Salgadinhos._olho(m, Vector3.ZERO, 0.095, Vector2(-s * 0.02, -0.01))
+		m.ficha(Vector3(s * 0.1, -0.15, 0.0), Vector2(0.05, 0.035), 6, Color("ff4f8f"))
+	for i in 5:
+		var abre := (i - 2) * 0.55
+		var alto := 0.42 - 0.06 * absf(i - 2.0)
+		m.transformacao = cabeca * Transform3D(Basis(Vector3.BACK, -abre), Vector3(0, 0.22, -0.04))
+		_folhinha(m, [Vector3.ZERO, Vector3(0, alto * 0.4, -0.05), Vector3(0, alto * 0.75, -0.02), Vector3(0, alto, 0.06)], 0.075, medio, escuro)
+	m.transformacao = de_pe
+
+
+## Folha dobrada na nervura, seguindo os quatro pontos do pé à ponta.
+static func _folhinha(m: Malha, nervura: Array, largura: float, claro: Color, escuro: Color) -> void:
+	for s: float in [-1.0, 1.0]:
+		var cor := claro if s > 0.0 else escuro
+		var a := (nervura[1] as Vector3) + Vector3(s * largura, 0.02, 0)
+		var b := (nervura[2] as Vector3) + Vector3(s * largura * 0.75, 0.02, 0)
+		for frente: float in [-1.0, 1.0]:
+			var fora := Vector3(0, 1, 0.8) * frente
+			m.triangulo(nervura[0], a, nervura[1], fora, cor)
+			m.quadro(nervura[1], a, b, nervura[2], fora, cor)
+			m.triangulo(nervura[2], b, nervura[3], fora, cor)
