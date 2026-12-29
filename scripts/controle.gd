@@ -1,0 +1,90 @@
+class_name Controle
+extends Node
+## Celular: deslizar o dedo anda. PC: WASD ou setas andam, o mouse mira e o
+## botão esquerdo atira. O botão direito imita o dedo, para testar o toque no PC.
+
+const ZONA_MORTA := 6.0
+const CURSO := 46.0
+const SEM_DEDO := -1
+const DEDO_DO_MOUSE := 1000
+
+var direcao := Vector2.ZERO
+var mira := Vector2.ZERO
+var atirando := false
+var _arrasto := Vector2.ZERO
+var _dedo := SEM_DEDO
+var _ancora := Vector2.ZERO
+
+
+func _input(evento: InputEvent) -> void:
+	if evento is InputEventMouse and not _veio_do_toque(evento):
+		mira = evento.position
+
+
+func _unhandled_input(evento: InputEvent) -> void:
+	if evento is InputEventScreenTouch:
+		_apertar(evento.index, evento.position, evento.pressed)
+	elif evento is InputEventScreenDrag:
+		_mover(evento.index, evento.position)
+	elif evento is InputEventMouse and not _veio_do_toque(evento):
+		if evento is InputEventMouseButton:
+			if evento.button_index == MOUSE_BUTTON_RIGHT:
+				_apertar(DEDO_DO_MOUSE, evento.position, evento.pressed)
+			elif evento.button_index == MOUSE_BUTTON_LEFT and evento.pressed:
+				atirando = true
+		elif evento is InputEventMouseMotion:
+			_mover(DEDO_DO_MOUSE, evento.position)
+
+
+func atualizar() -> void:
+	# Soltar em cima de um botão da tela não chega ao _unhandled_input.
+	atirando = atirando and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	if _dedo == DEDO_DO_MOUSE and not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+		_apertar(DEDO_DO_MOUSE, Vector2.ZERO, false)
+	var teclas := Vector2(
+		_eixo(KEY_A, KEY_LEFT, KEY_D, KEY_RIGHT),
+		_eixo(KEY_W, KEY_UP, KEY_S, KEY_DOWN))
+	direcao = teclas.normalized() if teclas != Vector2.ZERO else _arrasto
+
+
+func soltar() -> void:
+	_dedo = SEM_DEDO
+	_arrasto = Vector2.ZERO
+	direcao = Vector2.ZERO
+	atirando = false
+
+
+func _notification(aviso: int) -> void:
+	if aviso == NOTIFICATION_APPLICATION_FOCUS_OUT or aviso == NOTIFICATION_APPLICATION_PAUSED:
+		soltar()
+
+
+func _apertar(dedo: int, posicao: Vector2, apertado: bool) -> void:
+	if apertado and _dedo == SEM_DEDO:
+		_dedo = dedo
+		_ancora = posicao
+		_arrasto = Vector2.ZERO
+	elif not apertado and dedo == _dedo:
+		_dedo = SEM_DEDO
+		_arrasto = Vector2.ZERO
+
+
+func _mover(dedo: int, posicao: Vector2) -> void:
+	if dedo != _dedo:
+		return
+	var desvio := posicao - _ancora
+	var distancia := desvio.length()
+	if distancia > CURSO:
+		# A âncora segue o dedo para que inverter a direção responda na hora.
+		_ancora = posicao - desvio / distancia * CURSO
+	if distancia >= ZONA_MORTA:
+		_arrasto = desvio / distancia
+
+
+static func _veio_do_toque(evento: InputEvent) -> bool:
+	return evento.device == InputEvent.DEVICE_ID_EMULATION
+
+
+static func _eixo(menos: Key, menos_seta: Key, mais: Key, mais_seta: Key) -> float:
+	return float(Input.is_physical_key_pressed(mais) or Input.is_physical_key_pressed(mais_seta)) \
+		- float(Input.is_physical_key_pressed(menos) or Input.is_physical_key_pressed(menos_seta))

@@ -1,5 +1,5 @@
 class_name Folha
-extends MeshInstance3D
+extends Arma
 
 const NIVEIS: Array[Dictionary] = [
 	{ "pontas": 3, "tamanho": 0.85, "orbita": 1.7, "dano": 1.0, "abates": 0 },
@@ -13,16 +13,49 @@ const ANGULOS := {
 	5: [0.0, 0.72, -0.72, 1.45, -1.45],
 	7: [0.0, 0.6, -0.6, 1.2, -1.2, 1.95, -1.95],
 }
+const FRASES: Array[String] = [
+	"A larica contra-atacou.",
+	"Cinco pontas. O salgadinho sentiu.",
+	"O pacote está abrindo sozinho.",
+	"Sete pontas. Corre, nacho!",
+]
 const ALTURA := 0.45
 const VELOCIDADE_ORBITA := 2.6
 const VELOCIDADE_GIRO := 6.0
 
 var nivel := -1
 var _orbita := 0.0
+var _abates_ao_achar := 0
+var _figura := MeshInstance3D.new()
 
 
 func _init() -> void:
-	material_override = Malha.material()
+	_figura.material_override = Malha.material()
+	add_child(_figura)
+
+
+func descricao() -> String:
+	return "Folha nível %d" % (nivel + 1)
+
+
+func malha_item() -> Mesh:
+	return _desenhar(0)
+
+
+func equipar() -> void:
+	_abates_ao_achar = jogo.abates()
+	definir_nivel(0)
+
+
+func desequipar() -> void:
+	jogo.horda.definir_folha(PackedVector2Array(), 0.0, 0.0)
+
+
+func evoluir() -> bool:
+	if nivel + 1 >= NIVEIS.size():
+		return false
+	definir_nivel(nivel + 1)
+	return true
 
 
 static func pontas(n: int) -> PackedVector2Array:
@@ -47,10 +80,17 @@ static func nivel_para(abates: int) -> int:
 
 func definir_nivel(n: int) -> void:
 	nivel = n
-	mesh = _desenhar(n)
+	_figura.mesh = _desenhar(n)
+	jogo.horda.definir_folha(pontas(n), meia_largura(n), NIVEIS[n].dano)
 
 
-func avancar(dt: float, jogador: Vector3) -> void:
+func avancar(dt: float) -> void:
+	if not jogo.modo_teste:
+		var n := nivel_para(jogo.abates() - _abates_ao_achar)
+		if n > nivel:
+			definir_nivel(n)
+			jogo.avisar(FRASES[n - 1], 2.5)
+	var jogador := jogo.jogador.position
 	_orbita = wrapf(_orbita + VELOCIDADE_ORBITA * dt, 0.0, TAU)
 	rotation.y = wrapf(rotation.y + VELOCIDADE_GIRO * dt, 0.0, TAU)
 	var raio: float = NIVEIS[nivel].orbita

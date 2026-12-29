@@ -7,6 +7,8 @@ var direcao := Vector2.ZERO
 var limite := 35.0
 var _material := Malha.material()
 var _corpo := MeshInstance3D.new()
+var _mira := Vector2.ZERO
+var _mirando := 0.0
 var _passo := 0.0
 var _pisca := 0.0
 
@@ -27,8 +29,11 @@ func _ready() -> void:
 func avancar(dt: float) -> void:
 	position.x = clampf(position.x + direcao.x * VELOCIDADE * dt, -limite, limite)
 	position.z = clampf(position.z + direcao.y * VELOCIDADE * dt, -limite, limite)
+	_mirando = maxf(0.0, _mirando - dt)
+	var frente := _mira if _mirando > 0.0 else direcao
+	if frente.length_squared() > 0.001:
+		rotation.y = lerp_angle(rotation.y, atan2(frente.x, frente.y), 1.0 - exp(-(30.0 if _mirando > 0.0 else 14.0) * dt))
 	if direcao.length_squared() > 0.001:
-		rotation.y = lerp_angle(rotation.y, atan2(direcao.x, direcao.y), 1.0 - exp(-14.0 * dt))
 		_passo += dt * 12.0
 		_corpo.position.y = absf(sin(_passo)) * 0.1
 		_corpo.rotation.z = sin(_passo) * 0.08
@@ -37,6 +42,15 @@ func avancar(dt: float) -> void:
 		_corpo.rotation.z = lerpf(_corpo.rotation.z, 0.0, 1.0 - exp(-10.0 * dt))
 	_pisca = maxf(0.0, _pisca - dt * 3.0)
 	_material.set_shader_parameter("pisca", _pisca * 0.7)
+
+
+func plano() -> Vector2:
+	return Vector2(position.x, position.z)
+
+
+func mirar(para: Vector2) -> void:
+	_mira = para
+	_mirando = 0.35
 
 
 func mordido() -> void:
@@ -54,6 +68,12 @@ static func _desenhar() -> ArrayMesh:
 		m.caixa(Vector3(lado * 0.4, 0.58, 0.05), Vector3(0.16, 0.42, 0.2), Color("2a9485"))
 		m.caixa(Vector3(lado * 0.13, 1.17, 0.265), Vector3(0.17, 0.08, 0.03), Color("ffd9d9"))
 		m.caixa(Vector3(lado * 0.13, 1.16, 0.28), Vector3(0.07, 0.06, 0.03), Color("7a1f2b"))
+	var madeira := Color("9a6236")
+	m.caixa(Vector3(0.4, 0.62, 0.3), Vector3(0.09, 0.09, 0.4), madeira)
+	m.caixa(Vector3(0.4, 0.62, 0.5), Vector3(0.36, 0.09, 0.09), madeira)
+	for lado: float in [-1.0, 1.0]:
+		m.caixa(Vector3(0.4 + lado * 0.15, 0.62, 0.62), Vector3(0.08, 0.09, 0.24), madeira)
+	m.caixa(Vector3(0.4, 0.64, 0.7), Vector3(0.3, 0.04, 0.05), Color("f2e6d0"))
 	m.caixa(Vector3(0, 0.58, 0), Vector3(0.62, 0.54, 0.4), moletom)
 	m.caixa(Vector3(0, 0.45, 0.21), Vector3(0.36, 0.18, 0.04), Color("2a9485"))
 	m.caixa(Vector3(0, 1.1, 0), Vector3(0.54, 0.46, 0.5), pele)

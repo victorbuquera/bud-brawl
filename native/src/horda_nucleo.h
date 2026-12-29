@@ -6,6 +6,7 @@ namespace bud {
 
 constexpr int TIPOS = 3;
 constexpr int MAX_PONTAS = 7;
+constexpr int MAX_TIROS = 256;
 constexpr int FLOATS_POR_INSTANCIA = 20;
 
 struct Folha {
@@ -13,6 +14,10 @@ struct Folha {
 	float meia_largura = 0, dano = 0, alcance = 0;
 	int pontas = 0;
 	float ponta_x[MAX_PONTAS] = {}, ponta_z[MAX_PONTAS] = {};
+};
+
+struct Projetil {
+	float x, z, dx, dz, rapidez, dano, resta;
 };
 
 class HordaNucleo {
@@ -23,6 +28,11 @@ public:
 	void limpar();
 	int avancar(float dt, float jogador_x, float jogador_z);
 	int escrever(int tipo, float *saida) const;
+
+	void atirar(float px, float pz, float dx, float dz, float rapidez, float dano);
+	int escrever_tiros(float *saida) const;
+	int tiros() const { return (int)projeteis.size(); }
+	int mais_proximo(float px, float pz, float raio) const;
 
 	int total() const { return (int)x.size(); }
 	int abates() const { return total_abates; }
@@ -39,9 +49,11 @@ private:
 	void remover(int i);
 	void montar_grade();
 	int celula(float v) const;
+	void avancar_tiros(float dt);
 	bool folha_acerta(float px, float pz) const;
 
 	std::vector<float> x, z, dir_x, dir_z, recuo_x, recuo_z, vida, brilho, espera, fase, velocidade;
+	std::vector<Projetil> projeteis;
 	std::vector<uint8_t> tipo;
 	std::vector<int> inicio, ordem, celula_de;
 	std::vector<float> ordenado_x, ordenado_z;

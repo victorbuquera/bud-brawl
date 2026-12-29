@@ -63,7 +63,7 @@ func _ready() -> void:
 	linha2.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_painel.add_child(linha2)
 	var evoluir := Button.new()
-	_botao(evoluir, "Evoluir folha")
+	_botao(evoluir, "Evoluir armas")
 	evoluir.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	evoluir.pressed.connect(func() -> void: nivel_pedido.emit())
 	linha2.add_child(evoluir)

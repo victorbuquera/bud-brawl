@@ -111,6 +111,37 @@ int main() {
 		h.definir_alvo(100);
 		VERIFICAR(h.total() == 100);
 	}
+	for (float dt : { 1 / 120.f, 1 / 20.f }) {
+		bud::HordaNucleo h;
+		h.configurar(10, 35);
+		h.adicionar(5, 0);
+		h.adicionar(7, 0);
+		h.atirar(0, 0, 3, 0, 18, 2);
+		for (float t = 0; t < 1; t += dt)
+			h.avancar(dt, 0, 0);
+		VERIFICAR(h.abates() == 1);
+		VERIFICAR(h.total() == 1);
+		VERIFICAR(h.pos_x(0) > 4);
+		VERIFICAR(h.tiros() == 0);
+	}
+	{
+		bud::HordaNucleo h;
+		h.configurar(10, 35);
+		h.adicionar(5, 3);
+		h.atirar(0, 0, 1, 0, 18, 2);
+		h.avancar(0.1f, 0, 0);
+		VERIFICAR(h.tiros() == 1);
+		for (int i = 0; i < 80; i++)
+			h.avancar(1 / 60.f, 0, 0);
+		VERIFICAR(h.abates() == 0);
+		VERIFICAR(h.tiros() == 0);
+		VERIFICAR(h.mais_proximo(0, 0, 0.1f) == -1);
+		h.adicionar(20, 0);
+		VERIFICAR(h.mais_proximo(19, 0, 5) == 1);
+		for (int i = 0; i < 400; i++)
+			h.atirar(0, 0, 1, 0, 18, 1);
+		VERIFICAR(h.tiros() == bud::MAX_TIROS);
+	}
 	for (int n : { 500, 1000, 2000, 4000 }) {
 		bud::HordaNucleo h;
 		h.configurar(n, 35);

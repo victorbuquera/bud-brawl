@@ -14,6 +14,9 @@ constexpr float SEPARACAO_MAX = 5.0f;
 constexpr float VIDA = 2.0f;
 constexpr float INTERVALO_DANO = 0.25f;
 constexpr float TAMANHO_CELULA = 0.8f;
+constexpr float RAIO_TIRO = 0.14f;
+constexpr float DURACAO_TIRO = 1.1f;
+constexpr float RECUO_TIRO = 4.0f;
 // Limita o custo quando muitos inimigos se espremem no mesmo canto.
 constexpr int MAX_VIZINHOS = 32;
 } // namespace
@@ -44,6 +47,7 @@ void HordaNucleo::limpar() {
 	for (auto *v : { &x, &z, &dir_x, &dir_z, &recuo_x, &recuo_z, &vida, &brilho, &espera, &fase, &velocidade })
 		v->clear();
 	tipo.clear();
+	projeteis.clear();
 	std::fill(por_tipo, por_tipo + TIPOS, 0);
 	alvo = 0;
 	total_abates = 0;
@@ -240,6 +244,8 @@ int HordaNucleo::avancar(float dt, float jogador_x, float jogador_z) {
 		}
 	}
 
+	avancar_tiros(dt);
+
 	for (int i = n - 1; i >= 0; i--) {
 		if (vida[i] <= 0) {
 			remover(i);
@@ -247,6 +253,86 @@ int HordaNucleo::avancar(float dt, float jogador_x, float jogador_z) {
 		}
 	}
 	return contatos;
+}
+
+void HordaNucleo::atirar(float px, float pz, float dx, float dz, float rapidez, float dano) {
+	const float d = std::sqrt(dx * dx + dz * dz);
+	if (d < 1e-5f || tiros() >= MAX_TIROS)
+		return;
+	projeteis.push_back({ px, pz, dx / d, dz / d, rapidez, dano, DURACAO_TIRO });
+}
+
+void HordaNucleo::avancar_tiros(float dt) {
+	constexpr float toque = RAIO_INIMIGO + RAIO_TIRO;
+	for (int k = tiros() - 1; k >= 0; k--) {
+		Projetil &p = projeteis[k];
+		const float passo = p.rapidez * dt;
+		const float fx = p.x + p.dx * passo, fz = p.z + p.dz * passo;
+		// Testa o trecho inteiro percorrido para a semente não atravessar ninguém com FPS baixo.
+		const int cx0 = celula(std::min(p.x, fx) - toque), cx1 = celula(std::max(p.x, fx) + toque);
+		const int cz0 = celula(std::min(p.z, fz) - toque), cz1 = celula(std::max(p.z, fz) + toque);
+		int alvo_atingido = -1;
+		float menor = 1e9f;
+		for (int gz = cz0; gz <= cz1; gz++) {
+			for (int c = gz * lado + cx0; c <= gz * lado + cx1; c++) {
+				const int ate = (size_t)c + 2 < inicio.size() ? inicio[c + 2] : (int)ordem.size();
+				for (int o = inicio[c + 1]; o < ate; o++) {
+					const int i = ordem[o];
+					if (vida[i] <= 0)
+						continue;
+					const float rx = ordenado_x[o] - p.x, rz = ordenado_z[o] - p.z;
+					const float t = std::clamp(rx * p.dx + rz * p.dz, 0.0f, passo);
+					const float ex = rx - p.dx * t, ez = rz - p.dz * t;
+					if (ex * ex + ez * ez <= toque * toque && t < menor) {
+						menor = t;
+						alvo_atingido = i;
+					}
+				}
+			}
+		}
+		p.x = fx;
+		p.z = fz;
+		p.resta -= dt;
+		if (alvo_atingido >= 0) {
+			vida[alvo_atingido] -= p.dano;
+			brilho[alvo_atingido] = 1;
+			recuo_x[alvo_atingido] = p.dx * RECUO_TIRO;
+			recuo_z[alvo_atingido] = p.dz * RECUO_TIRO;
+		}
+		if (alvo_atingido >= 0 || p.resta <= 0 || std::fabs(fx) > meia_arena || std::fabs(fz) > meia_arena) {
+			p = projeteis.back();
+			projeteis.pop_back();
+		}
+	}
+}
+
+int HordaNucleo::mais_proximo(float px, float pz, float raio) const {
+	int melhor = -1;
+	float menor = raio * raio;
+	for (int i = 0; i < total(); i++) {
+		const float dx = x[i] - px, dz = z[i] - pz;
+		const float d2 = dx * dx + dz * dz;
+		if (d2 < menor) {
+			menor = d2;
+			melhor = i;
+		}
+	}
+	return melhor;
+}
+
+int HordaNucleo::escrever_tiros(float *b) const {
+	for (const Projetil &p : projeteis) {
+		const float instancia[FLOATS_POR_INSTANCIA] = {
+			p.dz, 0, p.dx, p.x,
+			0, 1, 0, 0.6f,
+			-p.dx, 0, p.dz, p.z,
+			1, 1, 1, 1,
+			0, 0, 0, 0
+		};
+		std::copy(instancia, instancia + FLOATS_POR_INSTANCIA, b);
+		b += FLOATS_POR_INSTANCIA;
+	}
+	return tiros();
 }
 
 int HordaNucleo::escrever(int t, float *b) const {

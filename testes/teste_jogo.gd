@@ -17,6 +17,29 @@ func esperar(segundos: float) -> void:
 	await create_timer(segundos).timeout
 
 
+func tecla(codigo: Key, apertada: bool) -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = codigo
+	e.keycode = codigo
+	e.pressed = apertada
+	Input.parse_input_event(e)
+
+
+func dedo(pos: Vector2, apertado: bool) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = 0
+	e.position = pos
+	e.pressed = apertado
+	Input.parse_input_event(e)
+
+
+func deslizar(pos: Vector2) -> void:
+	var e := InputEventScreenDrag.new()
+	e.index = 0
+	e.position = pos
+	Input.parse_input_event(e)
+
+
 func mouse(pos: Vector2, apertado: bool) -> void:
 	var e := InputEventMouseButton.new()
 	e.button_index = MOUSE_BUTTON_LEFT
@@ -26,11 +49,10 @@ func mouse(pos: Vector2, apertado: bool) -> void:
 	Input.parse_input_event(e)
 
 
-func arrastar(pos: Vector2) -> void:
+func mover_mouse(pos: Vector2) -> void:
 	var e := InputEventMouseMotion.new()
 	e.position = pos
 	e.global_position = pos
-	e.button_mask = MOUSE_BUTTON_MASK_LEFT
 	Input.parse_input_event(e)
 
 
@@ -50,19 +72,59 @@ func _rodar() -> void:
 
 	var escala := Vector2(root.size) / root.get_visible_rect().size
 	var centro := Vector2(270, 600) * escala
-	mouse(centro, true)
+	dedo(centro, true)
 	await process_frame
-	arrastar(centro + Vector2(60, 0) * escala)
+	deslizar(centro + Vector2(60, 0) * escala)
 	await esperar(0.6)
-	verificar("arrastar para a direita anda para +X", jogo.jogador.position.x > 1.5 and absf(jogo.jogador.position.z) < 0.3)
-	arrastar(centro + Vector2(0, 0) * escala)
+	verificar("deslizar o dedo para a direita anda para +X", jogo.jogador.position.x > 1.5 and absf(jogo.jogador.position.z) < 0.3)
+	verificar("o toque não dispara o tiro manual", not jogo.controle.atirando)
+	deslizar(centro)
 	await esperar(0.1)
 	verificar("voltar o dedo inverte a direção", jogo.controle.direcao.x < -0.9)
-	mouse(centro, false)
+	dedo(centro, false)
 	await esperar(0.1)
 	var parado: Vector3 = jogo.jogador.position
 	await esperar(0.3)
 	verificar("soltar para o personagem", jogo.jogador.position.is_equal_approx(parado))
+
+	for par: Array in [[KEY_W, Vector2(0, -1)], [KEY_LEFT, Vector2(-1, 0)], [KEY_S, Vector2(0, 1)], [KEY_RIGHT, Vector2(1, 0)]]:
+		var antes: Vector2 = jogo.jogador.plano()
+		tecla(par[0], true)
+		await esperar(0.3)
+		tecla(par[0], false)
+		await esperar(0.1)
+		var andou: Vector2 = jogo.jogador.plano() - antes
+		verificar("tecla %s anda para %s" % [OS.get_keycode_string(par[0]), par[1]], andou.length() > 0.8 and andou.normalized().dot(par[1]) > 0.99)
+
+	verificar("começa só com o estilingue", jogo.armas.size() == 1 and jogo.armas[0] is Estilingue)
+	verificar("sem clicar não atira", jogo.horda.tiros() == 0)
+	for lado: Vector2 in [Vector2(200, 0), Vector2(-150, -250), Vector2(0, 250)]:
+		var pe: Vector2 = jogo.camera.unproject_position(jogo.jogador.position)
+		mover_mouse((pe + lado) * escala)
+		mouse((pe + lado) * escala, true)
+		await esperar(0.35)
+		var esperado: Vector2 = jogo.jogador.plano().direction_to(jogo.ponto_no_chao(pe + lado))
+		var frente := Vector2(sin(jogo.jogador.rotation.y), cos(jogo.jogador.rotation.y))
+		verificar("clicar em %s vira o personagem e atira" % lado, frente.dot(esperado) > 0.99 and jogo.horda.tiros() > 0)
+		if lado.x > 0:
+			await foto("tiro")
+		mouse((pe + lado) * escala, false)
+		await esperar(0.1)
+	await esperar(1.3)
+	verificar("soltar para de atirar", jogo.horda.tiros() == 0)
+
+	jogo.reiniciar()
+	jogo.tiro_automatico = true
+	await esperar(9.0)
+	verificar("mira automática do celular derrota inimigos", jogo.abates() > 0)
+	print("      derrotados pelo estilingue em 9 s: %d" % jogo.abates())
+	await foto("estilingue")
+	jogo.tiro_automatico = false
+	jogo.reiniciar()
+	await process_frame
+	jogo.jogador.position = Principal.LUGAR_DA_FOLHA
+	await esperar(0.2)
+	verificar("encostar na folha equipa a folha", jogo.armas.size() == 2 and jogo.itens.is_empty())
 
 	var base := Basis(Vector3.UP, 0.7)
 	var ponta := Vector2(0.3, 0.9)
@@ -93,11 +155,11 @@ func _rodar() -> void:
 	mouse(alvo, true)
 	await process_frame
 	await process_frame
-	verificar("tocar no botão não vira arrasto", jogo.controle._dedo == -1)
+	verificar("clicar no botão não atira nem anda", jogo.controle._dedo == -1 and not jogo.controle.atirando)
 	mouse(alvo, false)
 	await esperar(0.2)
 	verificar("botão liga o modo teste", jogo.modo_teste)
-	jogo._definir_nivel(4)
+	jogo._folha().definir_nivel(4)
 	await esperar(3.0)
 	verificar("modo teste mantém 1000 inimigos", jogo.horda.total() >= 950)
 	await foto("teste_1000")
@@ -108,9 +170,10 @@ func _rodar() -> void:
 	await foto("teste_4000")
 	jogo.definir_teste(false)
 	await esperar(0.5)
-	verificar("voltar reinicia a horda normal", jogo.horda.total() < 30 and jogo.folha.nivel == 0)
+	verificar("voltar reinicia a horda normal", jogo.horda.total() < 30 and jogo.armas.size() == 1)
+	jogo._pegar_tudo()
 	for n in Folha.NIVEIS.size():
-		jogo._definir_nivel(n)
+		jogo._folha().definir_nivel(n)
 		await process_frame
 		await foto("folha_%d" % n)
 	print("%d falha(s)" % falhas)
