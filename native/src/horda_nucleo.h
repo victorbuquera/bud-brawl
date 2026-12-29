@@ -69,6 +69,9 @@ public:
 	void atirar(float px, float pz, float dx, float dz, float rapidez, float dano, float duracao = 1.1f, int tipo = SEMENTE);
 	int escrever_tiros(int tipo, float *saida) const;
 	int explodir(float px, float pz, float raio, float dano, bool fogo);
+	// Machuca e deixa lento quem está na nuvem.
+	int enfumacar(float px, float pz, float raio, float dano, float segundos);
+	int lentos() const;
 	void empurrar(float px, float pz, float dx, float dz, float alcance, float meia_abertura, float forca);
 	int golpear_cone(float px, float pz, float dx, float dz, float alcance, float meia_abertura, float dano, bool com_fogo = true, float recuo = 3);
 	// Fecha um anel de inimigos do mesmo tipo em volta do ponto; devolve quantos couberam.
@@ -120,7 +123,7 @@ private:
 	void avancar_gemas(float dt, float jogador_x, float jogador_z);
 	bool folha_acerta(float px, float pz, float raio) const;
 
-	std::vector<float> x, z, dir_x, dir_z, recuo_x, recuo_z, vida, brilho, espera, fase, velocidade, fogo, brasa, nascendo;
+	std::vector<float> x, z, dir_x, dir_z, recuo_x, recuo_z, vida, brilho, espera, fase, velocidade, fogo, brasa, nascendo, lento;
 	std::vector<Tombado> tombados;
 	std::vector<Projetil> projeteis;
 	std::vector<Gema> chao;

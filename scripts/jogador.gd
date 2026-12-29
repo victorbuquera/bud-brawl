@@ -9,6 +9,7 @@ const CHINELO_MAXIMO := 5
 var direcao := Vector2.ZERO
 var limite := 35.0
 var chinelo := 0
+var pressa := 1.0
 var _material := Malha.material()
 var _corpo := Boneco.new()
 var _mira := Vector2.ZERO
@@ -29,7 +30,7 @@ func _ready() -> void:
 
 
 func avancar(dt: float) -> void:
-	var velocidade := VELOCIDADE * (1.0 + PASSO_CHINELO * chinelo)
+	var velocidade := VELOCIDADE * (1.0 + PASSO_CHINELO * chinelo) * pressa
 	position.x = clampf(position.x + direcao.x * velocidade * dt, -limite, limite)
 	position.z = clampf(position.z + direcao.y * velocidade * dt, -limite, limite)
 	_mirando = maxf(0.0, _mirando - dt)

@@ -21,6 +21,14 @@ const RAIO_DO_CERCO := 8.5
 const PRIMEIRO_CHEFE := 60.0
 const ENTRE_CHEFES := 90.0
 const ENTRE_IMAS := 50.0
+const PRIMEIRO_PODER := 20.0
+const ENTRE_PODERES := 35.0
+const DURA_INDICA := 12.0
+const DURA_SATIVA := 10.0
+const DURA_BASEADO := 6.0
+## Com a indica só entra esta parte da mordida.
+const COURO_GROSSO := 0.4
+const PRESSA := 1.3
 const CHEFES: Array[String] = ["Dom Nachão", "Batatona", "Palitossauro"]
 const PERIGO := Color("ff4d5a")
 const LUGAR_DA_FOLHA := Vector3(3.2, 0, -4.5)
@@ -60,6 +68,11 @@ var _proximo_cerco := 0.0
 var _cerco_avisado := false
 var _proximo_chefe := 0.0
 var _proximo_ima := 0.0
+## Segundos que restam de cada item de poder.
+var resistente := 0.0
+var ligeiro := 0.0
+var invencivel := 0.0
+var _proximo_poder := 0.0
 var _coroa := MeshInstance3D.new()
 var _zoom := 1.0
 var _proximo_texto := 0.0
@@ -161,6 +174,11 @@ func reiniciar() -> void:
 	_cerco_avisado = false
 	_proximo_chefe = PRIMEIRO_CHEFE
 	_proximo_ima = ENTRE_IMAS
+	_proximo_poder = PRIMEIRO_PODER
+	resistente = 0.0
+	ligeiro = 0.0
+	invencivel = 0.0
+	jogador.pressa = 1.0
 	_coroa.visible = false
 	entregas.limpar()
 	tela.marcas.limpar()
@@ -182,7 +200,7 @@ func reiniciar() -> void:
 	_recolher_armas()
 	equipar(Estilingue.new())
 	colocar_item(Folha.new(), LUGAR_DA_FOLHA)
-	por_achar.assign([Isqueiro, Cachimbo, Vaso, Ventilador, Bastao])
+	por_achar.assign([Isqueiro, Cachimbo, Vaso, Ventilador, Bastao, Dichavador])
 	medidor.zerar()
 
 
@@ -257,6 +275,35 @@ func usar_item(tipo: ItemChao.Tipo) -> void:
 			avisar("Ímã! Vem tudo para você.", 1.8, preload("res://icones/ima.svg"))
 		ItemChao.Tipo.BAU:
 			_abrir_bau()
+		ItemChao.Tipo.INDICA:
+			resistente = DURA_INDICA
+			_ganhar_poder("Indica! Couro grosso:\nmordida dói bem menos.", preload("res://icones/indica.svg"), Fagulhas.INDICA)
+		ItemChao.Tipo.SATIVA:
+			ligeiro = DURA_SATIVA
+			_ganhar_poder("Sativa! Pés e armas\nmais rápidos.", preload("res://icones/sativa.svg"), Fagulhas.SATIVA)
+		ItemChao.Tipo.BASEADO:
+			invencivel = DURA_BASEADO
+			_ganhar_poder("Baseado! Ninguém te\nmorde por %d segundos." % DURA_BASEADO, preload("res://icones/baseado.svg"), Fagulhas.PAPEL)
+
+
+func _ganhar_poder(texto: String, icone: Texture2D, cores: Array[Color]) -> void:
+	sons.tocar("poder")
+	fagulhas.estourar(jogador.position + Vector3.UP, 24, cores, 4.5, 0.18, 0.8, 3.0)
+	efeitos.onda(jogador.plano(), 3.0, Color(cores[0], 0.8))
+	jogador.comemorar()
+	avisar(texto, 2.5, icone)
+
+
+func _cuidar_dos_poderes(dt: float) -> void:
+	resistente = maxf(0.0, resistente - dt)
+	ligeiro = maxf(0.0, ligeiro - dt)
+	invencivel = maxf(0.0, invencivel - dt)
+	jogador.pressa = PRESSA if ligeiro > 0.0 else 1.0
+	for par: Array in [[resistente, Fagulhas.INDICA], [ligeiro, Fagulhas.SATIVA], [invencivel, Fagulhas.PAPEL]]:
+		if par[0] > 0.0 and randf() < dt * 28.0:
+			var volta := Vector2.from_angle(randf() * TAU) * 0.6
+			var cores: Array[Color] = par[1]
+			fagulhas.soltar(jogador.position + Vector3(volta.x, 0.2, volta.y), Vector3(volta.x * 0.4, 1.8, volta.y * 0.4), cores.pick_random(), 0.15, 0.7, -0.5)
 
 
 func _abrir_bau() -> void:
@@ -281,7 +328,10 @@ func evoluir_arma(qual: Arma) -> void:
 
 func _conferir_fusoes() -> void:
 	for fusao in Combos.fusoes():
-		var partes: Array = fusao.armas.map(func(t: Script) -> Arma: return arma(t))
+		# A fusão pronta também é uma Folha; só a original pode se fundir.
+		var partes: Array = fusao.armas.map(func(t: Script) -> Arma:
+			var achada := arma(t)
+			return achada if achada and achada.get_script() == t else null)
 		if not partes.all(func(a: Arma) -> bool: return a != null and a.nivel >= a.maximo()):
 			continue
 		for parte: Arma in partes:
@@ -343,10 +393,19 @@ func _cuidar_dos_eventos() -> void:
 	if _tempo >= _proximo_chefe and horda.chefe() == null:
 		_proximo_chefe = _tempo + ENTRE_CHEFES
 		soltar_chefe()
+	if _tempo >= _proximo_poder:
+		_oferecer_poder()
 	if _tempo >= _proximo_ima:
 		_proximo_ima = _tempo + ENTRE_IMAS
 		if not itens_chao.any(func(i: ItemChao) -> bool: return i.tipo == ItemChao.Tipo.IMA):
 			soltar_item(ItemChao.Tipo.IMA, ponto_livre(6.0, 9.0))
+
+
+func _oferecer_poder() -> void:
+	const FLORES: Array[ItemChao.Tipo] = [ItemChao.Tipo.INDICA, ItemChao.Tipo.SATIVA]
+	_proximo_poder = _tempo + ENTRE_PODERES
+	if not itens_chao.any(func(i: ItemChao) -> bool: return i.tipo >= ItemChao.Tipo.INDICA):
+		soltar_item(ItemChao.Tipo.BASEADO if randf() < 0.2 else FLORES.pick_random(), ponto_livre(6.0, 9.0))
 
 
 func _mostrar_chefe() -> void:
@@ -388,10 +447,10 @@ func _cuidar_dos_itens() -> void:
 
 
 func morder(quantos: int) -> void:
-	if modo_teste or _protegido > 0.0:
+	if modo_teste or _protegido > 0.0 or invencivel > 0.0:
 		return
 	_protegido = INTERVALO_MORDIDA
-	vida -= 3.0 + minf(quantos, 4.0)
+	vida -= (3.0 + minf(quantos, 4.0)) * (COURO_GROSSO if resistente > 0.0 else 1.0)
 	jogador.mordido()
 	sons.tocar("mordida")
 	if vida <= 0.0:
@@ -618,8 +677,9 @@ func _process(dt: float) -> void:
 	if not modo_teste:
 		_cuidar_dos_eventos()
 		entregas.avancar(dt)
+	_cuidar_dos_poderes(dt)
 	for a in armas:
-		a.avancar(dt)
+		a.avancar(dt * jogador.pressa)
 	if not modo_teste:
 		horda.definir_alvo(mini(HORDA_MAXIMA, HORDA_INICIAL + int(_tempo * 0.8 + _tempo * _tempo * 0.009)))
 	var folha := _folha()
@@ -653,6 +713,7 @@ func _atualizar_textos() -> void:
 	_proximo_texto = Time.get_ticks_msec() / 1000.0 + 0.2
 	tela.placar(nivel, abates(), horda.ouro(), int(_tempo))
 	tela.mostrar_armas(armas)
+	tela.mostrar_poderes({ preload("res://icones/indica.svg"): resistente, preload("res://icones/sativa.svg"): ligeiro, preload("res://icones/baseado.svg"): invencivel })
 	if not modo_teste:
 		tela.numeros("FPS: %d" % Engine.get_frames_per_second())
 		return

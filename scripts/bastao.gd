@@ -1,7 +1,8 @@
 class_name Bastao
 extends Arma
-## Um baseado gigante usado como taco: não acende, só bate. Começa acertando
-## só a frente do personagem e termina rodando a volta inteira.
+## Um baseado gigante usado como taco. Começa acertando
+## só a frente do personagem e termina rodando a volta inteira. Com o isqueiro
+## por perto vira tocha: queima quem acerta e espirra labaredas.
 
 const NIVEIS: Array[Dictionary] = [
 	{ "alcance": 2.2, "meia_abertura": 0.75, "intervalo": 1.3, "dano": 2.0, "batidas": 1, "recuo": 9.0, "texto": "" },
@@ -18,6 +19,8 @@ const FOLGA := 0.3
 const CABO := 0.55
 const ALTURA := 0.8
 const COMPRIMENTO := 1.6
+const LABAREDAS := 3
+const COR_BRASA := Color(1.0, 0.5, 0.12, 0.8)
 const COR := Color(1.0, 0.97, 0.88, 0.7)
 
 var _espera := 0.4
@@ -100,6 +103,10 @@ func _comecar() -> void:
 		jogo.sons.tocar("bastao")
 
 
+func em_brasa() -> bool:
+	return jogo.tem(Isqueiro) or jogo.tem(FolhaEmChamas)
+
+
 ## Só levanta o bastão se a batida for acertar alguém.
 func _alguem_no_arco(dados: Dictionary) -> bool:
 	var centro := jogo.jogador.plano()
@@ -116,8 +123,13 @@ func _frente() -> Vector2:
 
 func _bater(dados: Dictionary) -> void:
 	var centro := jogo.jogador.plano()
-	var quantos: int = jogo.horda.golpear_cone(centro, _frente(), dados.alcance, dados.meia_abertura, dados.dano, false, dados.recuo)
-	jogo.efeitos.leque(centro, _frente(), dados.alcance, dados.meia_abertura, COR)
+	var brasa := em_brasa()
+	var quantos: int = jogo.horda.golpear_cone(centro, _frente(), dados.alcance, dados.meia_abertura, dados.dano, brasa, dados.recuo)
+	jogo.efeitos.leque(centro, _frente(), dados.alcance, dados.meia_abertura, COR_BRASA if brasa else COR)
+	if brasa:
+		for i in LABAREDAS:
+			var rumo := _frente().rotated(dados.meia_abertura * (2.0 * (i + 0.5) / LABAREDAS - 1.0))
+			jogo.horda.atirar(centro + rumo * float(dados.alcance) * 0.6, rumo, 6.0, 1.0, 0.5, Principal.FOGO)
 	if quantos > 0:
 		jogo.sons.tocar("pancada")
 		var ponta := centro + _frente() * float(dados.alcance) * 0.75
@@ -147,6 +159,10 @@ func _animar(dados: Dictionary, dt: float) -> void:
 
 	var tamanho := lerpf(0.62, (float(dados.alcance) - CABO) / COMPRIMENTO, t)
 	_aparelho.position = _flutuando.lerp(eu + raio * CABO + Vector3.UP * ALTURA, t)
+	if em_brasa():
+		var ponta := _aparelho.transform * Vector3(0.04, 0.02, COMPRIMENTO)
+		for i in (3 if batendo else int(randf() < dt * 25.0)):
+			jogo.fagulhas.soltar(ponta, Vector3(randf_range(-0.6, 0.6), randf_range(0.6, 1.6), randf_range(-0.6, 0.6)), Fagulhas.FOGO.pick_random(), 0.2 if batendo else 0.11, 0.45, -1.5)
 	_aparelho.basis = Basis(em_pe.get_rotation_quaternion().slerp(deitado.get_rotation_quaternion(), t)).scaled(Vector3.ONE * tamanho)
 
 

@@ -1,65 +1,74 @@
 class_name Cachimbo
 extends Arma
-## Cachimbo de brinquedo: só faz bolha de sabão.
+## Dá baforadas: nuvens que ficam no chão, machucam aos poucos e deixam a
+## horda lerda. O fogo explode a nuvem e o ventilador a espalha.
 
 const NIVEIS: Array[Dictionary] = [
-	{ "bolhas": 1, "intervalo": 1.3, "raio": 1.2, "dano": 2.0, "texto": "" },
-	{ "bolhas": 2, "intervalo": 1.6, "raio": 1.2, "dano": 2.0, "texto": "Duas bolhas por sopro.\nMais detergente na mistura." },
-	{ "bolhas": 2, "intervalo": 1.5, "raio": 1.6, "dano": 3.0, "texto": "Bolhas maiores e mais fortes.\nAgora com cheirinho de lavanda." },
-	{ "bolhas": 3, "intervalo": 1.5, "raio": 1.6, "dano": 3.0, "texto": "Três bolhas por sopro.\nVirou festa infantil." },
-	{ "bolhas": 4, "intervalo": 1.4, "raio": 2.0, "dano": 4.0, "texto": "Quatro bolhas enormes.\nO lava-rápido ligou, quer contratar." },
+	{ "nuvens": 1, "intervalo": 2.8, "raio": 1.6, "dano": 0.5, "texto": "" },
+	{ "nuvens": 1, "intervalo": 2.5, "raio": 2.0, "dano": 0.7, "texto": "Nuvem maior.\nCof, cof." },
+	{ "nuvens": 2, "intervalo": 2.5, "raio": 2.0, "dano": 0.8, "texto": "Duas nuvens por baforada.\nO vizinho já reclamou." },
+	{ "nuvens": 2, "intervalo": 2.3, "raio": 2.4, "dano": 1.3, "texto": "Maiores e bem mais fortes.\nTem nacho pedindo água." },
+	{ "nuvens": 3, "intervalo": 2.1, "raio": 2.8, "dano": 1.6, "texto": "Três nuvens enormes.\nChamaram os bombeiros." },
 ]
 const MAXIMO := 12
-const DURACAO := 4.0
+const DURACAO := 3.8
+const ENTRE_TOSSES := 0.45
+const LERDEZA := 0.7
 const ALCANCE_MIRA := 8.0
-const ABERTURA := 0.6
-const RAPIDEZ_SOPRO := 3.2
-const RAPIDEZ_FLUTUANDO := 0.7
-const RAPIDEZ_VENTO := 7.0
-const SOPRO_COM_VENTILADOR := 1.4
-const ALTURA := 0.75
-## Tamanho da bolha em relação ao raio do estouro.
-const TAMANHO := 0.3
-const MEIO_INIMIGO := 0.32
-## Um ao nascer com o ventilador por perto, outro se uma rajada pegar a bolha.
-const FATOR_VENTO := 1.2
-const FATOR_FOGO := 1.6
-const DANO_FOGO := 2.0
-const COR_SABAO := Color(0.72, 0.92, 1.0, 0.75)
+const ABERTURA := 0.75
+const RAPIDEZ_SOPRO := 5.5
+const RAPIDEZ_PARADA := 0.25
+const RAPIDEZ_VENTO := 8.0
+const ALTURA := 1.05
+## A nuvem recém-soprada não explode na mão do personagem.
+const IDADE_PARA_ACENDER := 0.35
+const FATOR_VENTO := 1.3
+const FATOR_FOGO := 1.35
+const DANO_FOGO := 6.0
 const COR_FOGO := Color(1.0, 0.5, 0.12, 0.85)
 
 
-class Bolha:
-	extends RefCounted
+class Nuvem:
 	var no := MeshInstance3D.new()
+	var material := ShaderMaterial.new()
 	var lugar := Vector2.ZERO
 	var rumo := Vector2.ZERO
 	var rapidez := 0.0
+	var resta := 0.0
 	var idade := 0.0
 	var raio := 0.0
-	var dano := 0.0
 	var tamanho := 0.0
-	var viva := false
+	var dano := 0.0
+	var tosse := 0.0
 	var soprada := false
-	var acesa := false
 
 
-var _bolhas: Array[Bolha] = []
-var _sabao := ShaderMaterial.new()
-var _brasa := ShaderMaterial.new()
-var _espera := 0.0
+var _nuvens: Array[Nuvem] = []
+var _espera := 0.4
 var _rajada_vista := 0
+var _aparelho := MeshInstance3D.new()
 var _sopro := 0.0
 var _giro := 0.0
-var _aparelho := MeshInstance3D.new()
 
 
 func _init() -> void:
 	add_child(_aparelho)
+	var placa := PlaneMesh.new()
+	placa.size = Vector2(2, 2)
+	for i in MAXIMO:
+		var n := Nuvem.new()
+		n.material.shader = preload("res://shaders/fumaca.gdshader")
+		n.material.set_shader_parameter("semente", i * 3.7)
+		n.no.mesh = placa
+		n.no.material_override = n.material
+		n.no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.no.visible = false
+		add_child(n.no)
+		_nuvens.append(n)
 
 
 func nome() -> String:
-	return "Cachimbo de bolhas"
+	return "Cachimbo"
 
 
 func icone() -> Texture2D:
@@ -67,7 +76,7 @@ func icone() -> Texture2D:
 
 
 func apresentacao() -> String:
-	return "Bolhas de sabão que estouram na horda."
+	return "Solta nuvens de fumaça que\ndeixam a larica lerda."
 
 
 func proxima_evolucao() -> String:
@@ -85,48 +94,32 @@ func equipar() -> void:
 	_aparelho.material_override = Malha.material()
 	_aparelho.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_aparelho.position = jogo.jogador.position
-	var esfera := SphereMesh.new()
-	esfera.radius = 1.0
-	esfera.height = 2.0
-	esfera.radial_segments = 12
-	esfera.rings = 6
-	_sabao.shader = preload("res://shaders/bolha.gdshader")
-	_brasa.shader = _sabao.shader
-	_brasa.set_shader_parameter("acesa", 1.0)
-	for i in MAXIMO:
-		var b := Bolha.new()
-		b.no.mesh = esfera
-		b.no.material_override = _sabao
-		b.no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		b.no.visible = false
-		add_child(b.no)
-		_bolhas.append(b)
+	var ventilador := jogo.arma(Ventilador) as Ventilador
+	if ventilador:
+		_rajada_vista = ventilador.rajada_numero
 
 
 func avancar(dt: float) -> void:
 	_animar(dt)
 	_reagir_ao_vento()
 	var isqueiro := jogo.arma(Isqueiro) as Isqueiro
-	# Quem morre no estouro só sai da horda no avanço dela; um estouro por
-	# quadro impede que várias bolhas se gastem no mesmo inimigo já derrotado.
-	var pode_estourar := true
-	for b in _bolhas:
-		if not b.viva:
+	for n in _nuvens:
+		if n.resta <= 0.0:
 			continue
-		_flutuar(b, dt)
-		# O fogo alcança a bolha longe da horda: ela guarda a chama até encostar em alguém.
-		if not b.acesa and (isqueiro and isqueiro.chama_em(b.lugar, b.tamanho) or jogo.horda.apagar_fogo_em(b.lugar, b.tamanho + 0.25)):
-			b.acesa = true
-			b.no.material_override = _brasa
-		if pode_estourar and (b.idade >= DURACAO or jogo.horda.mais_proximo(b.lugar, b.tamanho + MEIO_INIMIGO) != null):
-			_estourar(b)
-			pode_estourar = false
+		_flutuar(n, dt)
+		if n.idade > IDADE_PARA_ACENDER and (isqueiro and isqueiro.chama_em(n.lugar, n.tamanho * 0.7) or jogo.horda.apagar_fogo_em(n.lugar, n.tamanho * 0.8)):
+			_explodir(n)
+			continue
+		n.tosse -= dt
+		if n.tosse <= 0.0:
+			n.tosse += ENTRE_TOSSES
+			jogo.horda.enfumacar(n.lugar, n.tamanho * 0.9, n.dano, LERDEZA)
 	_espera = maxf(0.0, _espera - dt)
-	if _espera <= 0.0:
+	if _espera <= 0.0 and jogo.horda.mais_proximo(jogo.jogador.plano(), ALCANCE_MIRA) != null:
 		_soprar()
 
 
-## Flutua atrás do personagem; enche antes do sopro e esguicha ao soprar.
+## Flutua atrás do personagem; enche antes da baforada e murcha ao soprar.
 func _animar(dt: float) -> void:
 	_sopro = maxf(0.0, _sopro - dt * 3.5)
 	var agora := Time.get_ticks_msec() * 0.001
@@ -138,13 +131,14 @@ func _animar(dt: float) -> void:
 	_aparelho.rotation = inclinar(falta, _giro) + Vector3(-0.3, _giro, sin(agora * 1.7) * 0.12)
 	var enchendo := 1.0 - clampf(_espera / 0.35, 0.0, 1.0)
 	var gordo := 1.0 + enchendo * 0.18 - sin(_sopro * PI) * 0.2
-	_aparelho.scale = Vector3(gordo, 2.0 - gordo, gordo) * 0.8
+	_aparelho.scale = Vector3(gordo, 2.0 - gordo, gordo) * 0.85
+	if randf() < dt * 5.0:
+		jogo.fagulhas.soltar(_aparelho.position + Vector3.UP * 0.3, Vector3(randf_range(-0.2, 0.2), 0.8, 0), Fagulhas.FUMACA.pick_random(), 0.13, 0.8, -0.3)
 
 
 func _soprar() -> void:
 	_sopro = 1.0
-	jogo.sons.tocar("sopro")
-	jogo.fagulhas.estourar(_aparelho.position + Vector3.UP * 0.3, 5, Fagulhas.VENTO, 1.6, 0.1, 0.5, 1.0)
+	jogo.sons.tocar("baforada")
 	var dados := NIVEIS[nivel]
 	_espera = dados.intervalo
 	var origem := jogo.jogador.plano()
@@ -152,98 +146,93 @@ func _soprar() -> void:
 	var alvo: Variant = jogo.horda.mais_proximo(origem, ALCANCE_MIRA)
 	if alvo != null and origem.distance_squared_to(alvo) > 0.0001:
 		frente = origem.direction_to(alvo)
-	var com_vento := jogo.tem(Ventilador)
-	var faltam: int = dados.bolhas
-	for b in _bolhas:
-		if faltam == 0:
-			return
-		if b.viva:
+	jogo.fagulhas.jorrar(_aparelho.position + Vector3.UP * 0.3, frente, 0.5, 6, Fagulhas.FUMACA, 4.0, 0.2, 0.6, -0.5)
+	for i: int in dados.nuvens:
+		var lado: float = i - (dados.nuvens - 1) * 0.5
+		_nova(origem, frente.rotated(lado * ABERTURA), RAPIDEZ_SOPRO, dados.raio, dados.dano)
+
+
+func _nova(onde: Vector2, rumo: Vector2, rapidez: float, raio: float, dano: float) -> Nuvem:
+	for n in _nuvens:
+		if n.resta > 0.0:
 			continue
-		faltam -= 1
-		b.rumo = frente.rotated((faltam - (dados.bolhas - 1) * 0.5) * ABERTURA + randf_range(-0.2, 0.2))
-		b.lugar = origem + b.rumo * 0.5
-		b.rapidez = RAPIDEZ_SOPRO * randf_range(0.8, 1.2) * (SOPRO_COM_VENTILADOR if com_vento else 1.0)
-		b.idade = 0.0
-		b.raio = dados.raio * (FATOR_VENTO if com_vento else 1.0)
-		b.dano = dados.dano
-		b.soprada = false
-		b.acesa = false
-		b.no.material_override = _sabao
-		b.viva = true
-		b.tamanho = 0.0
-		_flutuar(b, 0.0)
-		b.no.visible = true
+		n.lugar = onde
+		n.rumo = rumo
+		n.rapidez = rapidez
+		n.raio = raio
+		n.dano = dano
+		n.resta = DURACAO
+		n.idade = 0.0
+		n.tamanho = 0.3
+		n.tosse = 0.2
+		n.soprada = false
+		n.no.visible = true
+		_flutuar(n, 0.0)
+		return n
+	return null
 
 
-func _flutuar(b: Bolha, dt: float) -> void:
-	b.idade += dt
-	b.rapidez = lerpf(b.rapidez, RAPIDEZ_FLUTUANDO, 1.0 - exp(-1.8 * dt))
-	b.lugar += b.rumo * b.rapidez * dt
-	b.tamanho = lerpf(maxf(b.tamanho, 0.08), b.raio * TAMANHO, 1.0 - exp(-7.0 * dt))
-	b.no.position = Vector3(b.lugar.x, ALTURA + sin(b.idade * 2.4) * 0.12, b.lugar.y)
-	b.no.scale = Vector3.ONE * b.tamanho
+func _flutuar(n: Nuvem, dt: float) -> void:
+	n.idade += dt
+	n.resta -= dt
+	n.rapidez = lerpf(n.rapidez, RAPIDEZ_PARADA, 1.0 - exp(-2.4 * dt))
+	n.lugar += n.rumo * n.rapidez * dt
+	n.tamanho = lerpf(n.tamanho, n.raio, 1.0 - exp(-4.0 * dt))
+	n.no.visible = n.resta > 0.0
+	n.no.position = Vector3(n.lugar.x, ALTURA, n.lugar.y)
+	# A placa é maior que a fumaça desenhada, que não chega até a borda.
+	n.no.scale = Vector3.ONE * n.tamanho * 1.15
+	n.material.set_shader_parameter("forca", minf(1.0, n.resta / 0.7))
 
 
+## Cada nuvem pega pela rajada cresce, corre com o vento e se divide em três.
 func _reagir_ao_vento() -> void:
 	var ventilador := jogo.arma(Ventilador) as Ventilador
 	if ventilador == null or ventilador.rajada_numero == _rajada_vista:
 		return
 	_rajada_vista = ventilador.rajada_numero
-	for b in _bolhas:
-		if not b.viva:
-			continue
-		var sopro := ventilador.rajada_em(b.lugar)
+	for n: Nuvem in _nuvens.filter(func(q: Nuvem) -> bool: return q.resta > 0.0 and not q.soprada):
+		var sopro := ventilador.rajada_em(n.lugar)
 		if sopro == Vector2.ZERO:
 			continue
-		b.rumo = sopro
-		b.rapidez = RAPIDEZ_VENTO
-		if not b.soprada:
-			b.soprada = true
-			b.raio *= FATOR_VENTO
+		n.soprada = true
+		n.rumo = sopro
+		n.rapidez = RAPIDEZ_VENTO
+		n.raio *= FATOR_VENTO
+		n.resta = DURACAO
+		for lado: float in [-0.8, 0.8]:
+			var filha := _nova(n.lugar, sopro.rotated(lado), RAPIDEZ_VENTO, n.raio * 0.8, n.dano)
+			if filha:
+				filha.soprada = true
 
 
-func _estourar(b: Bolha) -> void:
-	b.viva = false
-	b.no.visible = false
-	jogo.sons.tocar("explosao" if b.acesa else "bolha")
-	var raio := b.raio * (FATOR_FOGO if b.acesa else 1.0)
-	jogo.horda.explodir(b.lugar, raio, b.dano * (DANO_FOGO if b.acesa else 1.0), b.acesa)
-	jogo.efeitos.onda(b.lugar, raio, COR_FOGO if b.acesa else COR_SABAO)
-	jogo.fagulhas.estourar(Vector3(b.lugar.x, ALTURA, b.lugar.y), 14 if b.acesa else 9, Fagulhas.FOGO if b.acesa else Fagulhas.VENTO, raio * 2.6, 0.13, 0.5, 5.0)
+func _explodir(n: Nuvem) -> void:
+	n.resta = 0.0
+	n.no.visible = false
+	var raio := n.tamanho * FATOR_FOGO
+	jogo.sons.tocar("explosao")
+	jogo.horda.explodir(n.lugar, raio, n.dano * DANO_FOGO, true)
+	jogo.efeitos.onda(n.lugar, raio, COR_FOGO)
+	jogo.fagulhas.estourar(Vector3(n.lugar.x, 0.8, n.lugar.y), 22, Fagulhas.FOGO, raio * 2.6, 0.2, 0.6, 4.0)
 
 
 func malha_item() -> Mesh:
 	var m := Malha.new()
 	_desenhar_cachimbo(m)
-	for bolha: Array in [[Vector3(-0.27, 0.3, 0), 0.17], [Vector3(0.02, 0.5, 0.04), 0.12], [Vector3(-0.2, 0.66, 0), 0.08]]:
-		_desenhar_bolinha(m, bolha[0], bolha[1])
+	for tufo: Array in [[Vector3(-0.25, 0.34, 0), 0.17], [Vector3(-0.08, 0.52, 0.03), 0.14], [Vector3(-0.26, 0.68, 0), 0.1]]:
+		m.bola(tufo[0], Vector3.ONE * tufo[1], 6, 4, Color("eef2ea"))
 	return m.pronta()
 
 
+## Cachimbo de madeira de detetive: fornilho, anel dourado e haste curva.
 static func _desenhar_cachimbo(m: Malha) -> void:
-	var amarelo := Color("ffd23f")
-	var vermelho := Color("f2545b")
-	m.caixa(Vector3(0.2, -0.27, 0), Vector3(0.62, 0.12, 0.12), vermelho)
-	m.caixa(Vector3(0.54, -0.2, 0), Vector3(0.12, 0.26, 0.16), Color("35b8a6"))
-	m.transformacao = Transform3D(Basis(Vector3.RIGHT, -PI / 2), Vector3(-0.25, -0.36, 0))
-	m.prisma(_roda(0.2), 0.0, 0.34, amarelo, amarelo)
-	m.prisma(_roda(0.26), 0.34, 0.44, Color("bfeaff"), vermelho)
-	m.transformacao = Transform3D.IDENTITY
-
-
-static func _roda(raio: float) -> PackedVector2Array:
-	var pontos := PackedVector2Array()
-	for i in 8:
-		pontos.append(Vector2.from_angle(TAU * i / 8.0) * raio)
-	return pontos
-
-
-## O item no chão usa um material opaco só, então a bolha dele é um cristal claro.
-static func _desenhar_bolinha(m: Malha, centro: Vector3, raio: float) -> void:
-	m.transformacao = Transform3D(Basis.IDENTITY, centro)
-	for i in 6:
-		var a := Vector3(cos(TAU * i / 6), 0, sin(TAU * i / 6)) * raio
-		var b := Vector3(cos(TAU * (i + 1) / 6), 0, sin(TAU * (i + 1) / 6)) * raio
-		for y: float in [-1.0, 1.0]:
-			var polo := Vector3.UP * raio * y
-			m.triangulo(a, b, polo, a + b + polo, Color("a8e6ff") if i % 2 else Color("e3f7ff"))
+	var madeira := Color("9a5230")
+	var escura := Color("5e2f1c")
+	m.bola(Vector3(-0.25, -0.26, 0), Vector3(0.22, 0.16, 0.22), 9, 5, madeira)
+	m.vara(Vector3(-0.25, -0.26, 0), Vector3(-0.25, 0.08, 0), 0.22, 0.25, 9, madeira)
+	m.vara(Vector3(-0.25, 0.06, 0), Vector3(-0.25, 0.14, 0), 0.28, 0.27, 9, Color("c9793f"))
+	m.vara(Vector3(-0.25, 0.13, 0), Vector3(-0.25, 0.15, 0), 0.2, 0.2, 9, Color("3a2320"))
+	m.vara(Vector3(-0.1, -0.27, 0), Vector3(0.22, -0.2, 0), 0.09, 0.075, 7, madeira)
+	m.vara(Vector3(0.2, -0.205, 0), Vector3(0.28, -0.185, 0), 0.095, 0.095, 7, Color("ffd23f"))
+	m.vara(Vector3(0.27, -0.19, 0), Vector3(0.52, -0.02, 0), 0.07, 0.055, 7, escura)
+	m.vara(Vector3(0.51, -0.03, 0), Vector3(0.66, 0.03, 0), 0.055, 0.075, 7, escura)

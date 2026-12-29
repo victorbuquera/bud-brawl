@@ -6,22 +6,26 @@ extends RefCounted
 
 static func lista() -> Array[Dictionary]:
 	return [
-		{ "nome": "Bolha explosiva", "armas": [Cachimbo, Isqueiro] },
-		{ "nome": "Bolha ao vento", "armas": [Cachimbo, Ventilador] },
+		{ "nome": "Nuvem explosiva", "armas": [Cachimbo, Isqueiro] },
+		{ "nome": "Fumacê", "armas": [Cachimbo, Ventilador] },
+		{ "nome": "Bastão em brasa", "armas": [Bastao, Isqueiro] },
 		{ "nome": "Vaso adubado", "armas": [Vaso, Folha] },
 	]
 
 
 ## Armas que somem e viram outra quando todas chegam ao nível máximo.
 static func fusoes() -> Array[Dictionary]:
-	return [{ "armas": [Folha, Isqueiro], "vira": FolhaEmChamas }]
+	return [
+		{ "armas": [Folha, Isqueiro], "vira": FolhaEmChamas },
+		{ "armas": [Folha, Dichavador], "vira": Trituradora },
+	]
 
 
 ## Dica do cartão: com quem esta arma se funde, ou vazio.
 static func dica_de_fusao(tipo: Script) -> String:
 	if tipo == Folha:
-		return "No máximo, junto com o Isqueiro: vira outra arma!"
-	if tipo == Isqueiro:
+		return "No máximo, com o Isqueiro ou o Dichavador: vira outra arma!"
+	if tipo == Isqueiro or tipo == Dichavador:
 		return "No máximo, junto com a Folha: vira outra arma!"
 	return ""
 

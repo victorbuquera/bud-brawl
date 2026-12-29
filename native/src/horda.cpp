@@ -151,6 +151,8 @@ void Horda::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("tiros"), &Horda::tiros);
 	ClassDB::bind_method(D_METHOD("mais_proximo", "centro", "raio"), &Horda::mais_proximo);
 	ClassDB::bind_method(D_METHOD("explodir", "centro", "raio", "dano", "fogo"), &Horda::explodir);
+	ClassDB::bind_method(D_METHOD("enfumacar", "centro", "raio", "dano", "segundos"), &Horda::enfumacar);
+	ClassDB::bind_method(D_METHOD("lentos"), &Horda::lentos);
 	ClassDB::bind_method(D_METHOD("empurrar", "centro", "direcao", "alcance", "meia_abertura", "forca"), &Horda::empurrar);
 	ClassDB::bind_method(D_METHOD("golpear_cone", "centro", "direcao", "alcance", "meia_abertura", "dano", "fogo", "recuo"), &Horda::golpear_cone);
 	ClassDB::bind_method(D_METHOD("cercar", "centro", "raio", "quantos"), &Horda::cercar);

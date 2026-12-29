@@ -302,6 +302,22 @@ int main() {
 		VERIFICAR(h.golpes.size() == (size_t)bud::MAX_GOLPES * bud::FLOATS_POR_GOLPE);
 	}
 	{
+		// A fumaça machuca e segura só quem está dentro dela, e o efeito passa.
+		bud::HordaNucleo h;
+		h.configurar(10, 35);
+		h.definir_vida(10);
+		h.adicionar(10, 0, 0);
+		h.adicionar(-10, 0, 0);
+		VERIFICAR(h.enfumacar(10, 0, 1.5f, 0.5f, 1.0f) == 1);
+		VERIFICAR(h.lentos() == 1 && h.vida_de(0) == 9.5f && h.vida_de(1) == 10);
+		for (int i = 0; i < 48; i++)
+			h.avancar(1.0f / 60, 0, 0);
+		VERIFICAR(10 - h.pos_x(0) < 0.7f * (10 + h.pos_x(1)));
+		for (int i = 0; i < 30; i++)
+			h.avancar(1.0f / 60, 0, 0);
+		VERIFICAR(h.lentos() == 0);
+	}
+	{
 		// O cerco fecha a volta toda e sobrevive ao alvo normal da horda.
 		bud::HordaNucleo h;
 		h.configurar(400, 35);

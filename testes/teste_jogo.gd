@@ -73,15 +73,14 @@ func foto(nome: String) -> void:
 	root.get_texture().get_image().save_png("%s/%s.png" % [PASTA, nome])
 
 
-func _bolha() -> Cachimbo.Bolha:
+func _nuvem() -> Cachimbo.Nuvem:
 	var cachimbo := jogo.arma(Cachimbo) as Cachimbo
-	for b in cachimbo._bolhas:
-		b.viva = false
+	for n in cachimbo._nuvens:
+		n.resta = 0.0
 	cachimbo._soprar()
-	for b in cachimbo._bolhas:
-		if b.viva:
-			return b
-	return null
+	cachimbo._nuvens[0].idade = 1.0
+	cachimbo._nuvens[0].tamanho = 1.5
+	return cachimbo._nuvens[0]
 
 
 ## Chama o avanço das armas à mão, com o jogo parado, para o resultado não
@@ -334,13 +333,13 @@ func _testar_animacoes() -> void:
 
 func _icones_diferentes() -> bool:
 	var vistos := {}
-	for tipo: Script in [Estilingue, Folha, Isqueiro, Cachimbo, Vaso, Ventilador, Bastao, FolhaEmChamas]:
+	for tipo: Script in [Estilingue, Folha, Isqueiro, Cachimbo, Vaso, Ventilador, Bastao, Dichavador, FolhaEmChamas, Trituradora]:
 		var a: Arma = tipo.new()
 		if a.icone() == null:
 			return false
 		vistos[a.icone().resource_path] = true
 		a.free()
-	return vistos.size() == 8
+	return vistos.size() == 10
 
 
 ## Avança a partida um número certo de quadros e tira a foto.
@@ -399,6 +398,117 @@ func _fotografar_novidades() -> void:
 	jogo.tiro_automatico = false
 
 
+func _testar_dichavador() -> void:
+	jogo.reiniciar()
+	jogo.ganhar_arma(Dichavador)
+	var moedor := jogo.arma(Dichavador) as Dichavador
+	var primeiro := moedor._moedores[0]
+	jogo.set_process(false)
+	jogo.horda.definir_alvo(0)
+	jogo.horda.limpar()
+	for i in 60:
+		moedor.avancar(1.0 / 60)
+	verificar("sem inimigo o dichavador fica com o herói", not primeiro.solto and primeiro.no.visible)
+	for n: int in [0, 4]:
+		moedor.nivel = n
+		moedor._espera = 0.0
+		jogo.horda.limpar()
+		jogo.horda.definir_vida(3.0)
+		jogo.horda.cercar(Vector2.ZERO, 4.5, 14)
+		_quadro()
+		jogo.horda.tirar_golpes()
+		var longe := 0.0
+		var soltos := 0
+		var golpes := 0
+		var fora := false
+		for i in 60 * 9:
+			moedor.avancar(1.0 / 60)
+			_quadro()
+			golpes += jogo.horda.tirar_golpes().size() / 4
+			var agora := 0
+			for d in moedor._moedores:
+				if d.solto and d.resta > 0.0:
+					agora += 1
+					longe = maxf(longe, d.lugar.length())
+					fora = fora or not d.lugar.is_finite() or jogo.horda.afastar(d.lugar, 0.3).distance_to(d.lugar) > 0.05
+			soltos = maxi(soltos, agora)
+			if i == 60:
+				await foto("dichavador_%d" % n)
+		verificar("dichavador nível %d sai pelo mapa e tritura" % (n + 1), golpes > 10 and longe > 2.5 and longe < 11.0)
+		verificar("solta %d de uma vez, sem entrar em obstáculo" % Dichavador.NIVEIS[n].unidades, soltos == Dichavador.NIVEIS[n].unidades and not fora)
+		print("      golpes: %d, mais longe: %.1f" % [golpes, longe])
+	jogo.horda.limpar()
+	for i in 60 * 9:
+		moedor.avancar(1.0 / 60)
+	verificar("acabado o tempo, todos voltam", moedor._moedores.all(func(d: Dichavador.Moedor) -> bool: return not d.solto))
+	jogo.set_process(true)
+	jogo.reiniciar()
+
+
+func _testar_poderes_e_fusoes() -> void:
+	jogo.reiniciar()
+	jogo.set_process(false)
+	jogo.morder(1)
+	var normal := Principal.VIDA_MAXIMA - jogo.vida
+	jogo._protegido = 0.0
+	jogo.vida = Principal.VIDA_MAXIMA
+	jogo.usar_item(ItemChao.Tipo.INDICA)
+	jogo.morder(1)
+	verificar("indica deixa mais resistente", Principal.VIDA_MAXIMA - jogo.vida < normal * 0.5)
+	jogo._protegido = 0.0
+	jogo.vida = Principal.VIDA_MAXIMA
+	jogo.usar_item(ItemChao.Tipo.BASEADO)
+	jogo.morder(4)
+	verificar("baseado deixa invencível", jogo.vida == Principal.VIDA_MAXIMA)
+	jogo.usar_item(ItemChao.Tipo.SATIVA)
+	jogo._cuidar_dos_poderes(0.01)
+	verificar("sativa acelera pés e armas", jogo.jogador.pressa > 1.2)
+	jogo._proximo_texto = 0.0
+	jogo._atualizar_textos()
+	verificar("a tela mostra os três poderes", jogo.tela._poderes.visible and jogo.tela._poderes.get_child_count() == 3)
+	await _rodar_quadros(20, "poderes")
+	for i in 1300:
+		jogo._cuidar_dos_poderes(0.01)
+	jogo._protegido = 0.0
+	jogo.morder(1)
+	verificar("os poderes acabam", jogo.jogador.pressa == 1.0 and is_equal_approx(Principal.VIDA_MAXIMA - jogo.vida, normal))
+	jogo._tempo = Principal.PRIMEIRO_PODER
+	jogo._cuidar_dos_eventos()
+	verificar("um poder aparece no mapa aos %d s" % Principal.PRIMEIRO_PODER, jogo.itens_chao.any(func(i: ItemChao) -> bool: return i.tipo >= ItemChao.Tipo.INDICA))
+
+	jogo.reiniciar()
+	jogo.pegar_item(jogo.itens[0])
+	jogo.ganhar_arma(Dichavador)
+	for i in 4:
+		jogo.evoluir_arma(jogo.arma(Folha))
+		jogo.evoluir_arma(jogo.arma(Dichavador))
+	verificar("folha e dichavador viram a trituradora", jogo.tem(Trituradora) and not jogo.tem(Dichavador) and jogo.armas.size() == 2)
+	jogo.ganhar_arma(Isqueiro)
+	for i in 5:
+		jogo.evoluir_arma(jogo.arma(Isqueiro))
+	verificar("a trituradora não se funde de novo", jogo.tem(Trituradora) and jogo.tem(Isqueiro) and not jogo.tem(FolhaEmChamas))
+	jogo.arma(Isqueiro)._espera = 99.0
+	jogo.ganhar_arma(Bastao)
+	jogo.horda.definir_vida(100.0)
+	jogo.horda.cercar(Vector2.ZERO, 1.8, 10)
+	_quadro()
+	jogo.arma(Bastao)._espera = 0.0
+	for i in 12:
+		jogo.arma(Bastao).avancar(1.0 / 60)
+	verificar("com o isqueiro o bastão queima e espirra fogo", jogo.horda.queimando() > 0 and jogo.horda.tiros() > 0)
+	jogo.horda.cercar(Vector2.ZERO, 4.0, 14)
+	await _rodar_quadros(12, "trituradora")
+
+	jogo.reiniciar()
+	jogo.ganhar_arma(Cachimbo)
+	jogo.arma(Cachimbo).nivel = 2
+	jogo.horda.definir_vida(100.0)
+	jogo.horda.cercar(Vector2.ZERO, 4.0, 18)
+	await _rodar_quadros(70, "fumaca")
+	jogo.set_process(true)
+	jogo.reiniciar()
+
+
 func _testar_sons() -> void:
 	jogo.definir_teste(true)
 	jogo.sons.tocados.clear()
@@ -414,7 +524,7 @@ func _testar_sons() -> void:
 	jogo.tiro_automatico = false
 	jogo.definir_teste(false)
 	print("      pico com mil inimigos: %.1f dB; tocados: %s" % [pico, jogo.sons.tocados])
-	for nome: String in ["estilingue", "croc_1", "vento", "bolha", "plantar", "cuspe", "bastao", "pancada", "acerto"]:
+	for nome: String in ["estilingue", "croc_1", "vento", "baforada", "plantar", "cuspe", "bastao", "pancada", "acerto", "triturar"]:
 		verificar("som de %s toca" % nome, jogo.sons.tocados.get(nome, 0) > 0)
 	verificar("a soma dos sons não estoura", pico > -40.0 and pico <= 0.0)
 
@@ -445,23 +555,37 @@ func _testar_armas_e_itens() -> void:
 	verificar("sem combo com uma arma só", Combos.que_completam(Isqueiro, []).is_empty())
 	jogo.ganhar_arma(Isqueiro)
 	jogo.ganhar_arma(Cachimbo)
-	var b := _bolha()
-	verificar("sem ventilador a bolha tem o raio normal", is_equal_approx(b.raio, Cachimbo.NIVEIS[0].raio))
-	jogo.horda.atirar(b.lugar, Vector2(1, 0), 0.1, 1.0, 1.0, Principal.FOGO)
-	jogo.arma(Cachimbo).avancar(0.001)
-	verificar("fogo acende a bolha e é consumido", b.acesa and b.viva and jogo.horda.tiros() == 0)
+	jogo.arma(Isqueiro)._resta = 0.0
 	jogo.horda.definir_vida(100.0)
-	jogo.horda.definir_alvo(60)
-	jogo.horda.avancar(0.001, Vector2.ZERO, Vector2.ZERO, 0.0)
-	b.lugar = jogo.horda.mais_proximo(Vector2.ZERO, 20.0)
+	jogo.horda.definir_alvo(0)
+	jogo.horda.limpar()
+	jogo.horda.cercar(Vector2.ZERO, 5.0, 24)
+	_quadro()
+	var n := _nuvem()
+	n.lugar = jogo.horda.mais_proximo(Vector2.ZERO, 20.0)
+	n.tosse = 0.0
 	jogo.arma(Cachimbo).avancar(0.001)
-	verificar("bolha acesa estoura e incendeia", not b.viva and jogo.horda.queimando() > 0)
+	verificar("a fumaça deixa os inimigos lerdos, sem fogo", n.resta > 0.0 and jogo.horda.lentos() > 0 and jogo.horda.queimando() == 0)
+	jogo.horda.atirar(n.lugar, Vector2(1, 0), 0.1, 1.0, 1.0, Principal.FOGO)
+	jogo.arma(Cachimbo).avancar(0.001)
+	verificar("fogo explode a nuvem e incendeia", n.resta <= 0.0 and jogo.horda.tiros() == 0 and jogo.horda.queimando() > 0)
 	jogo.ganhar_arma(Ventilador)
-	verificar("ventilador aumenta a bolha", _bolha().raio > Cachimbo.NIVEIS[0].raio * 1.1)
+	n = _nuvem()
+	n.lugar = Vector2(0, 1)
+	var vento := jogo.arma(Ventilador) as Ventilador
+	vento._centro = Vector2.ZERO
+	vento._direcao = Vector2(0, 1)
+	vento._alcance = 5.0
+	vento._meia_abertura = 1.0
+	vento.rajada_numero += 1
+	var raio_antes := n.raio
+	jogo.arma(Cachimbo).avancar(0.001)
+	verificar("o ventilador espalha a nuvem em três", n.raio > raio_antes and jogo.arma(Cachimbo)._nuvens.filter(func(q: Cachimbo.Nuvem) -> bool: return q.resta > 0.0).size() == 3)
 	jogo.pegar_item(jogo.itens[0])
 	jogo.ganhar_arma(Vaso)
 	jogo.ganhar_arma(Bastao)
-	verificar("as sete armas ficam ativas juntas", jogo.armas.size() == 7 and jogo.por_achar.is_empty())
+	jogo.ganhar_arma(Dichavador)
+	verificar("as oito armas ficam ativas juntas", jogo.armas.size() == 8 and jogo.por_achar.is_empty())
 
 	var centro := jogo.jogador.plano()
 	var antes := centro.distance_to(jogo.horda.mais_proximo(centro, 20.0))
@@ -501,7 +625,8 @@ func _testar_armas_e_itens() -> void:
 	for i in 2:
 		jogo.evoluir_armas()
 	for tipo in ItemChao.Tipo.values():
-		jogo.soltar_item(tipo, Vector2(-3.0 + 3.0 * tipo, 3.5))
+		jogo.soltar_item(tipo, Vector2(-3.0 + 3.0 * (tipo % 3), 3.2 + 2.6 * (tipo / 3)))
+	verificar("todo item do chão tem desenho", ItemChao._figuras.size() == ItemChao.Tipo.size() and ItemChao._figuras.all(func(m: Mesh) -> bool: return m != null and m.get_surface_count() > 0))
 	jogo.horda.definir_alvo(0)
 	await jogar(6.0)
 	await foto("armas")
@@ -668,6 +793,8 @@ func _rodar() -> void:
 	verificar("voltar reinicia a horda normal", jogo.horda.total() < 30 and jogo.armas.size() == 1)
 	_testar_heroi_e_cidade()
 	_testar_animacoes()
+	await _testar_dichavador()
+	await _testar_poderes_e_fusoes()
 	await _testar_sons()
 	await _testar_novidades()
 	await _testar_armas_e_itens()

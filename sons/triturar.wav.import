@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://bwuh4o5o5wf8d"
-path="res://.godot/imported/sopro.wav-ee0ac17ca71b77b769e782c7f87fcfdd.sample"
+uid="uid://ysrgpv4foqtd"
+path="res://.godot/imported/triturar.wav-837997bb9b90b3ec7c01e669dea14f6b.sample"
 
 [deps]
 
-source_file="res://sons/sopro.wav"
-dest_files=["res://.godot/imported/sopro.wav-ee0ac17ca71b77b769e782c7f87fcfdd.sample"]
+source_file="res://sons/triturar.wav"
+dest_files=["res://.godot/imported/triturar.wav-837997bb9b90b3ec7c01e669dea14f6b.sample"]
 
 [params]
 

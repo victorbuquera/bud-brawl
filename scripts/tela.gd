@@ -33,6 +33,8 @@ var _botao_teste := Button.new()
 var _botao_som := Button.new()
 var _armas := HBoxContainer.new()
 var _armas_vistas := ""
+var _poderes := HBoxContainer.new()
+var _poderes_vistos := ""
 var _linha_chefe := HBoxContainer.new()
 var _nome_chefe := Label.new()
 var _vida_chefe := ProgressBar.new()
@@ -72,6 +74,8 @@ func _ready() -> void:
 	_montar_topo(coluna)
 	_solta(_armas).add_theme_constant_override("separation", 5)
 	coluna.add_child(_armas)
+	_poderes.hide()
+	coluna.add_child(_solta(_poderes))
 	_montar_chefe(coluna)
 	_montar_aviso(coluna)
 
@@ -209,6 +213,29 @@ func mostrar_armas(armas: Array[Arma]) -> void:
 	_esvaziar(_armas)
 	for a in armas:
 		_armas.add_child(Casa.new(a.icone(), a.nivel, a.maximo(), 54))
+
+
+## Ícone e segundos que restam de cada item de poder ativo.
+func mostrar_poderes(poderes: Dictionary) -> void:
+	var ativos := poderes.keys().filter(func(i: Texture2D) -> bool: return poderes[i] > 0.0)
+	var agora := " ".join(ativos.map(func(i: Texture2D) -> String: return "%s %d" % [i.resource_path, ceili(poderes[i])]))
+	if agora == _poderes_vistos:
+		return
+	_poderes_vistos = agora
+	_esvaziar(_poderes)
+	_poderes.visible = not ativos.is_empty()
+	for icone: Texture2D in ativos:
+		var ficha := _solta(PanelContainer.new())
+		ficha.add_theme_stylebox_override("panel", caixa(Color(FUNDO, 0.88), VERDE, 2, 14, 4))
+		var dentro := _solta(HBoxContainer.new())
+		dentro.add_child(_imagem(icone, 32))
+		var segundos := Label.new()
+		_texto(segundos, 20)
+		segundos.text = str(ceili(poderes[icone]))
+		segundos.custom_minimum_size.x = 26
+		dentro.add_child(segundos)
+		ficha.add_child(dentro)
+		_poderes.add_child(ficha)
 
 
 ## Parte negativa esconde a barra.

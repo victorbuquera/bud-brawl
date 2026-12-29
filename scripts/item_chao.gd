@@ -1,10 +1,10 @@
 class_name ItemChao
 extends Node3D
 
-enum Tipo { COMIDA, IMA, BAU }
+enum Tipo { COMIDA, IMA, BAU, INDICA, SATIVA, BASEADO }
 
 const RAIO := 1.1
-const DESTAQUES: Array[Color] = [Color("7ee06a"), Color("ff6b6b"), Color("ffd23f")]
+const DESTAQUES: Array[Color] = [Color("7ee06a"), Color("ff6b6b"), Color("ffd23f"), Color("a26bff"), Color("c8f04a"), Color("fdf6e6")]
 const CHAO := Color("5c6468")
 const SOMBRA := Color("2a2142")
 
@@ -72,13 +72,47 @@ static func moeda() -> ArrayMesh:
 
 static func _preparar() -> void:
 	_material = Malha.material()
-	_figuras.assign([_prato_feito(), _ima(), _bau()])
+	_figuras.assign([_prato_feito(), _ima(), _bau(), _flor(false), _flor(true), _baseado()])
 	for cor in DESTAQUES:
 		var m := Malha.new()
 		m.disco(0.78, 0.03, 14, cor)
 		m.disco(0.62, 0.05, 14, CHAO)
 		m.disco(0.36, 0.07, 10, SOMBRA)
 		_bases.append(m.pronta())
+
+
+## Florzinha gorda e roxa (indica) ou comprida e clara (sativa).
+static func _flor(sativa: bool) -> ArrayMesh:
+	var m := Malha.new()
+	var cores: Array[Color] = [Color("8a5fd0"), Color("5f3fa0")]
+	if sativa:
+		cores = [Color("a5d84a"), Color("7fbf3a")]
+	var andares := 5 if sativa else 3
+	var gorda := 0.2 if sativa else 0.3
+	m.vara(Vector3(0, -0.18, 0), Vector3(0, 0.05, 0), 0.05, 0.06, 5, Color("4f8a3a"))
+	for j in andares:
+		var parte := float(j) / andares
+		var raio := gorda * (1.0 - parte * 0.65)
+		for i in 5:
+			var a := TAU * (i + 0.5 * (j % 2)) / 5.0
+			var onde := Vector3(cos(a) * raio * 0.75, 0.08 + j * 0.15, sin(a) * raio * 0.75)
+			m.bola(onde, Vector3(0.6, 0.75, 0.6) * raio, 5, 3, cores[(i + j) % 2])
+			if (i + j) % 2 == 0:
+				m.vara(onde * 1.1, onde * Vector3(1.9, 1.0, 1.9) + Vector3.UP * 0.12, 0.02, 0.008, 3, Color("ff9a3d"))
+	m.bola(Vector3(0, 0.08 + andares * 0.15, 0), Vector3(0.12, 0.16, 0.12), 5, 3, cores[0])
+	for i in 4:
+		var a := TAU * i / 4.0
+		var p := Vector3(cos(a), 0, sin(a))
+		var q := Vector3(-sin(a), 0, cos(a)) * 0.09
+		m.triangulo(p * 0.1 + q, p * 0.1 - q, p * 0.55 + Vector3.UP * 0.12, Vector3.UP, Color("4fc24a"))
+	return m.pronta()
+
+
+static func _baseado() -> ArrayMesh:
+	var m := Malha.new()
+	m.transformacao = Transform3D(Basis(Vector3.RIGHT, -0.7).scaled(Vector3.ONE * 0.68), Vector3(0, 0, -0.45))
+	Bastao._desenhar(m)
+	return m.pronta()
 
 
 static func _prato_feito() -> ArrayMesh:

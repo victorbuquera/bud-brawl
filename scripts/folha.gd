@@ -84,6 +84,14 @@ func _dados() -> Dictionary:
 	return NIVEIS[nivel]
 
 
+func _rapidez_orbita() -> float:
+	return VELOCIDADE_ORBITA
+
+
+func _rapidez_giro() -> float:
+	return VELOCIDADE_GIRO
+
+
 func _queima() -> bool:
 	return false
 
@@ -125,8 +133,8 @@ func definir_nivel(n: int) -> void:
 
 func avancar(dt: float) -> void:
 	var jogador := jogo.jogador.position
-	_orbita = wrapf(_orbita + VELOCIDADE_ORBITA * dt, 0.0, TAU)
-	rotation.y = wrapf(rotation.y + VELOCIDADE_GIRO * dt, 0.0, TAU)
+	_orbita = wrapf(_orbita + _rapidez_orbita() * dt, 0.0, TAU)
+	rotation.y = wrapf(rotation.y + _rapidez_giro() * dt, 0.0, TAU)
 	var raio: float = _dados().orbita
 	position = Vector3(jogador.x + sin(_orbita) * raio, ALTURA, jogador.z + cos(_orbita) * raio)
 	for i in quantas():

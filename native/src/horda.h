@@ -19,6 +19,8 @@ public:
 	int avancar(float dt, godot::Vector2 jogador, godot::Vector2 folha, float angulo);
 	void atirar(godot::Vector2 origem, godot::Vector2 direcao, float rapidez, float dano, float duracao, int tipo) { nucleo.atirar(origem.x, origem.y, direcao.x, direcao.y, rapidez, dano, duracao, tipo); }
 	int explodir(godot::Vector2 centro, float raio, float dano, bool fogo) { return nucleo.explodir(centro.x, centro.y, raio, dano, fogo); }
+	int enfumacar(godot::Vector2 centro, float raio, float dano, float segundos) { return nucleo.enfumacar(centro.x, centro.y, raio, dano, segundos); }
+	int lentos() const { return nucleo.lentos(); }
 	void empurrar(godot::Vector2 centro, godot::Vector2 direcao, float alcance, float meia_abertura, float forca) { nucleo.empurrar(centro.x, centro.y, direcao.x, direcao.y, alcance, meia_abertura, forca); }
 	int golpear_cone(godot::Vector2 centro, godot::Vector2 direcao, float alcance, float meia_abertura, float dano, bool fogo, float recuo) { return nucleo.golpear_cone(centro.x, centro.y, direcao.x, direcao.y, alcance, meia_abertura, dano, fogo, recuo); }
 	int cercar(godot::Vector2 centro, float raio, int quantos) { return nucleo.cercar(centro.x, centro.y, raio, quantos); }

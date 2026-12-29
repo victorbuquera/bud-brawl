@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://dm7iowpirewbw"
-path="res://.godot/imported/bolha.wav-8265c9f1f73a0decc3fcdb6f598373ed.sample"
+uid="uid://ccwif3qmbalkp"
+path="res://.godot/imported/poder.wav-a8d61a716a8b19f2d75fcec05b08cf91.sample"
 
 [deps]
 
-source_file="res://sons/bolha.wav"
-dest_files=["res://.godot/imported/bolha.wav-8265c9f1f73a0decc3fcdb6f598373ed.sample"]
+source_file="res://sons/poder.wav"
+dest_files=["res://.godot/imported/poder.wav-a8d61a716a8b19f2d75fcec05b08cf91.sample"]
 
 [params]
 
