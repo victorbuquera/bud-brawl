@@ -29,6 +29,8 @@ var _vitrine := Vitrine.new()
 var _aceita_em := 0
 var _porta: Button
 var _grade: GridContainer
+var _cuidado := Cuidado.new()
+var _cuidando := -1
 
 
 func _init(tema: Theme) -> void:
@@ -89,6 +91,10 @@ func _init(tema: Theme) -> void:
 	abrir.add_theme_stylebox_override("normal", Tela.caixa(Color("3f9e3b"), Tela.VERDE, 3, 18))
 	abrir.add_theme_stylebox_override("hover", Tela.caixa(Color("4fb84a"), Tela.VERDE, 3, 18))
 	lado.add_child(abrir)
+	add_child(_cuidado)
+	_cuidado.som.connect(func(qual: String) -> void: mexeu.emit(qual))
+	_cuidado.acabou.connect(func(estrelas: int) -> void:
+		_tentar(progresso.cuidar(_cuidando, estrelas), "plantar", "", _cuidando))
 	resized.connect(_arrumar)
 	visibility_changed.connect(func() -> void:
 		if is_inside_tree():
@@ -119,6 +125,7 @@ func _arrumar() -> void:
 
 func folga_do_topo(quanto: int) -> void:
 	_margem.add_theme_constant_override("margin_top", quanto)
+	_cuidado.folga = quanto
 
 
 func _trocar(estufa: bool) -> void:
@@ -131,8 +138,20 @@ func _trocar(estufa: bool) -> void:
 	_refazer()
 
 
+func cuidando() -> bool:
+	return _cuidado.visible
+
+
+func _cuidar(i: int) -> void:
+	if progresso.pode_cuidar(i) and not cuidando():
+		_cuidando = i
+		_cuidado.comecar(_vitrine, progresso.vasos[i].flor)
+
+
 func _sair() -> void:
-	if visible and Time.get_ticks_msec() >= _aceita_em:
+	if cuidando():
+		_cuidado.desistir()
+	elif visible and Time.get_ticks_msec() >= _aceita_em:
 		hide()
 		porta_aberta.emit()
 
@@ -210,25 +229,46 @@ func _vaso(i: int) -> Control:
 		return _linha(preload("res://icones/vaso.svg"), "Vaso vazio", "", opcoes)
 	var dados := Progresso.FLORES[v.flor]
 	if progresso.pronta(i):
-		return _linha(FLORES[v.flor], dados.nome, "No ponto!", [_botao("Colher +%d" % Progresso.COLHEITA, func() -> void: _tentar(progresso.colher(i), "achou", "", i))])
-	var regar := _botao("Regada" if v.regado else "Regar", func() -> void: _tentar(progresso.regar(i), "agua", "", i))
-	regar.disabled = v.regado
-	return _linha(FLORES[v.flor], dados.nome, "Cresce enquanto você joga", [regar], progresso.crescida(i))
+		return _linha(FLORES[v.flor], dados.nome, "No ponto!", [_botao("Colher +%d" % Progresso.COLHEITA, func() -> void: _tentar(progresso.colher(i), "achou", "", i))], -1.0, v.estrelas)
+	var cuidar := _botao("Cuidada" if v.regado else "Cuidar", _cuidar.bind(i))
+	cuidar.disabled = v.regado
+	return _linha(FLORES[v.flor], dados.nome, "Cresce enquanto você joga", [cuidar], progresso.crescida(i), v.estrelas)
 
 
 func _estoque() -> Control:
 	var caixa := VBoxContainer.new()
-	var texto := _rotulo("Estoque para entregar. Flor da estufa paga mais que\npedido comum, e indica e sativa ainda dão poder na entrega.", 15, Color("d9cdf2"))
+	var texto := _rotulo("Estoque para entregar. Quanto mais estrelas, mais\nouro na entrega e mais tempo de poder.", 15, Color("d9cdf2"))
 	texto.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	caixa.add_child(texto)
 	var linha := HBoxContainer.new()
 	linha.alignment = BoxContainer.ALIGNMENT_CENTER
-	linha.add_theme_constant_override("separation", 10)
+	linha.add_theme_constant_override("separation", 26)
 	caixa.add_child(linha)
 	for flor in FLORES.size():
-		linha.add_child(Tela._imagem(FLORES[flor], 46))
-		linha.add_child(_rotulo(str(progresso.estoque[flor]), 26, Color.WHITE))
+		var coluna := VBoxContainer.new()
+		linha.add_child(coluna)
+		var total := HBoxContainer.new()
+		total.alignment = BoxContainer.ALIGNMENT_CENTER
+		coluna.add_child(total)
+		total.add_child(Tela._imagem(FLORES[flor], 46))
+		total.add_child(_rotulo(str(progresso.estoque[flor]), 26, Color.WHITE))
+		for estrelas in range(Progresso.ESTRELAS, 0, -1):
+			if progresso.quantas(flor, estrelas) > 0:
+				var parte := _estrelas(estrelas)
+				parte.add_child(_rotulo("x%d" % progresso.quantas(flor, estrelas), 16, Tela.OURO))
+				coluna.add_child(parte)
 	return caixa
+
+
+static func _estrelas(quantas: int) -> HBoxContainer:
+	var linha := HBoxContainer.new()
+	linha.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	linha.add_theme_constant_override("separation", 1)
+	for i in Progresso.ESTRELAS:
+		var t := Tela._imagem(preload("res://icones/estrela.svg"), 20)
+		t.modulate = Color.WHITE if i < quantas else Color(0.2, 0.25, 0.3, 0.8)
+		linha.add_child(t)
+	return linha
 
 
 ## Listras de toldo por cima da vitrine.
@@ -256,7 +296,7 @@ func _tentar(deu: bool, som: String, chave := "", vaso := -1) -> void:
 		_vitrine.festejar(chave, vaso)
 
 
-func _linha(icone: Texture2D, titulo: String, texto: String, botoes: Array, crescida := -1.0) -> Control:
+func _linha(icone: Texture2D, titulo: String, texto: String, botoes: Array, crescida := -1.0, estrelas := 0) -> Control:
 	var quadro := PanelContainer.new()
 	# Deixa o dedo que arrasta em cima da linha rolar a lista.
 	quadro.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -270,7 +310,13 @@ func _linha(icone: Texture2D, titulo: String, texto: String, botoes: Array, cres
 	meio.alignment = BoxContainer.ALIGNMENT_CENTER
 	meio.add_theme_constant_override("separation", 0)
 	linha.add_child(meio)
-	meio.add_child(_rotulo(titulo, 20, Color.WHITE))
+	var nome := HBoxContainer.new()
+	nome.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	nome.add_theme_constant_override("separation", 10)
+	nome.add_child(_rotulo(titulo, 20, Color.WHITE))
+	if estrelas > 0:
+		nome.add_child(_estrelas(estrelas))
+	meio.add_child(nome)
 	if texto != "":
 		var l := _rotulo(texto, 15, Color("d9cdf2"))
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

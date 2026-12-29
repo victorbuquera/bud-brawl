@@ -640,7 +640,7 @@ func _notification(aviso: int) -> void:
 	if not is_node_ready():
 		return
 	if aviso == NOTIFICATION_WM_GO_BACK_REQUEST:
-		if pausado and tela.loja.visible:
+		if tela.loja.visible and (pausado or tela.loja.cuidando()):
 			tela.loja._sair()
 		elif pausado:
 			continuar()

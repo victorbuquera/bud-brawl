@@ -17,6 +17,7 @@ var fase := Fase.ESPERA
 var feitas := 0
 ## Flor da estufa que o cliente pediu; -1 quando é um pedido comum.
 var flor := -1
+var estrelas := 1
 var resta := 0.0
 var _espera := PRIMEIRA
 var _idade := 0.0
@@ -77,7 +78,8 @@ func avancar(dt: float) -> void:
 				_cliente.visible = true
 				jogo.sons.tocar("achou")
 				flor = jogo.progresso.sortear_flor()
-				var pedido: String = PEDIDOS.pick_random() if flor < 0 else Progresso.FLORES[flor].nome + " da estufa"
+				estrelas = 1 if flor < 0 else jogo.progresso.melhor(flor)
+				var pedido: String = PEDIDOS.pick_random() if flor < 0 else "%s da estufa,\n%s" % [Progresso.FLORES[flor].nome, ["1 estrela", "2 estrelas", "3 estrelas"][estrelas - 1]]
 				jogo.avisar("Leve até o cliente: %s!" % pedido, 3.0, preload("res://icones/pacote.svg") if flor < 0 else Loja.FLORES[flor])
 		Fase.LEVAR:
 			resta -= dt
@@ -98,7 +100,7 @@ func avancar(dt: float) -> void:
 
 
 func premio() -> int:
-	var preco: float = 1.0 if flor < 0 else Progresso.FLORES[flor].preco
+	var preco: float = 1.0 if flor < 0 else Progresso.FLORES[flor].preco * Progresso.PAGA[estrelas - 1]
 	return roundi(MOEDAS * (2 + mini(feitas, 4)) * preco * (1.0 + 0.15 * jogo.progresso.nivel("entrega")))
 
 
@@ -117,11 +119,13 @@ func _entregar() -> void:
 	jogo.sons.tocar("entregue")
 	jogo.avisar("Entregue! +%d de ouro" % valor, 2.5, preload("res://icones/ouro.svg"))
 	if flor >= 0:
-		jogo.progresso.entregar_flor(flor)
+		jogo.progresso.entregar_flor(flor, estrelas)
 		if flor == Progresso.Flor.INDICA:
 			jogo.usar_item(ItemChao.Tipo.INDICA)
+			jogo.resistente *= Progresso.DURA[estrelas - 1]
 		elif flor == Progresso.Flor.SATIVA:
 			jogo.usar_item(ItemChao.Tipo.SATIVA)
+			jogo.ligeiro *= Progresso.DURA[estrelas - 1]
 	_descansar(INTERVALO)
 
 

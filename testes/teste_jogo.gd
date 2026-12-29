@@ -826,12 +826,12 @@ func _testar_loja() -> void:
 	p.plantar(0, Progresso.Flor.INDICA)
 	p.plantar(1, Progresso.Flor.CASA)
 	verificar("planta ocupada não aceita outra", not p.plantar(0, Progresso.Flor.CASA) and not p.colher(0))
-	verificar("rega uma vez por partida", p.regar(0) and not p.regar(0))
+	verificar("cuida uma vez por partida", p.cuidar(0, 3) and not p.cuidar(0, 1))
 	p.fechar_partida(50, 80.0)
-	verificar("regada cresce mais depressa", p.pronta(0) and p.pronta(1))
-	verificar("colher enche o estoque", p.colher(0) and p.estoque[Progresso.Flor.INDICA] == 3 and p.vasos[0].flor < 0)
+	verificar("bem cuidada cresce mais depressa", p.pronta(0) and p.pronta(1))
+	verificar("colher enche o estoque", p.colher(0) and p.estoque[Progresso.Flor.INDICA] == 3 and p.quantas(Progresso.Flor.INDICA, 3) == 3 and p.vasos[0].flor < 0)
 	var lido := Progresso.new(ARQUIVO)
-	verificar("o progresso volta igual do arquivo", lido.ouro == p.ouro and lido.niveis == p.niveis and lido.estoque == p.estoque and lido.vasos == p.vasos)
+	verificar("o progresso volta igual do arquivo", lido.ouro == p.ouro and lido.niveis == p.niveis and lido.estoque == p.estoque and lido._finas == p._finas and lido.vasos == p.vasos)
 	DirAccess.remove_absolute(ARQUIVO)
 
 	jogo.reiniciar()
@@ -840,6 +840,10 @@ func _testar_loja() -> void:
 	p.niveis["chance"] = 1
 	jogo.reiniciar()
 	verificar("a melhoria de vida vale na partida", jogo.vida == 110.0)
+	verificar("a flor de três estrelas sai primeiro", p.melhor(Progresso.Flor.INDICA) == 3 and p.melhor(Progresso.Flor.CASA) == 1)
+	p.entregar_flor(Progresso.Flor.INDICA, 3)
+	verificar("entregar tira só a flor daquela estrela", p.estoque[1] == 2 and p.quantas(1, 3) == 2 and p.quantas(1, 1) == 0)
+	p._finas.assign([[0, 0], [0, 0], [0, 0]])
 	p.estoque.assign([0, 1, 0])
 	jogo.entregas.avancar(Entregas.PRIMEIRA + 1.0)
 	jogo.jogador.position = jogo.entregas._ponto.position
@@ -847,7 +851,15 @@ func _testar_loja() -> void:
 	verificar("o cliente pede a flor do estoque", jogo.entregas.flor == Progresso.Flor.INDICA and jogo.entregas.premio() == 40)
 	jogo.jogador.position = jogo.entregas._ponto.position
 	jogo.entregas.avancar(0.01)
+	var normal: float = jogo.resistente
 	verificar("entregar gasta a flor e dá o poder", p.estoque[Progresso.Flor.INDICA] == 0 and jogo.resistente > 0.0)
+	p.guardar_flores(Progresso.Flor.INDICA, 3, 1)
+	jogo.entregas.flor = Progresso.Flor.INDICA
+	jogo.entregas.estrelas = 3
+	jogo.entregas.feitas = 0
+	verificar("três estrelas pagam o dobro", jogo.entregas.premio() == 80)
+	jogo.entregas._entregar()
+	verificar("e o poder dura mais", jogo.resistente > normal * 1.5 and p.estoque[1] == 0)
 	jogo.ganhar_bonus("couro")
 	jogo.ganhar_bonus("molas")
 	verificar("os bônus valem na hora", jogo.vida == 125.0 and is_equal_approx(jogo.jogador.recarga_total, 2.7))
@@ -863,7 +875,7 @@ func _testar_loja() -> void:
 	verificar("depois dela a partida acaba e o ouro fica", jogo.acabou and p.ouro == guardado + jogo.horda.ouro())
 	await foto("fim_com_loja")
 	p.plantar(0, Progresso.Flor.SATIVA)
-	p.vasos[1] = { "flor": 0, "falta": 0.0, "regado": false }
+	p.vasos[1] = { "flor": 0, "falta": 0.0, "regado": false, "estrelas": 1 }
 	jogo.tela.loja.abrir(p)
 	for q in 3:
 		await process_frame
@@ -875,8 +887,7 @@ func _testar_loja() -> void:
 	jogo.tela.loja._trocar(true)
 	verificar("a estufa tem um pé por vaso", vitrine._vasos.size() == p.vasos.size())
 	var broto := vitrine._vasos[0].mesh
-	p.regar(0)
-	jogo.tela.loja._refazer()
+	await _testar_cuidado(p)
 	verificar("regar muda o vaso na estufa", vitrine._vasos[0].mesh != broto)
 	for q in 40:
 		await process_frame
@@ -901,6 +912,90 @@ func _testar_loja() -> void:
 	jogo.progresso = Progresso.new()
 	jogo.set_process(true)
 	jogo.reiniciar()
+
+
+func _testar_cuidado(p: Progresso) -> void:
+	var loja := jogo.tela.loja
+	var c := loja._cuidado
+	p.vasos[0].falta = 60.0
+	loja._cuidar(0)
+	c.set_process(false)
+	for q in 3:
+		await process_frame
+	verificar("o cuidado abre na planta tocada, inteira na tela", loja.cuidando() and c.fase == Cuidado.Fase.REGAR and not fora_da_tela(c))
+	c.tocar(Vector2.ZERO)
+	verificar("tocar durante a explicação não vale", c._despejo <= 0.0)
+	c.avancar(Cuidado.LEITURA + 0.01)
+	c.avancar(0.02)
+	await foto("cuidado_regar")
+	for vez in 3:
+		for i in 400:
+			if absf(c.marcador() - c._alvo) < 0.02 and c._despejo <= 0.0:
+				break
+			c.avancar(0.005)
+		c.tocar(Vector2.ZERO)
+		for i in 20:
+			c.avancar(0.02)
+		if vez == 0:
+			await foto("cuidado_agua")
+		for i in 40:
+			c.avancar(0.02)
+	verificar("acertar o verde dá nota cheia na rega", is_equal_approx(c.notas[0], 1.0) and c.fase == Cuidado.Fase.PODAR)
+	for i in 60:
+		c.avancar(0.05) if c._leitura > 0.0 else null
+	await foto("cuidado_podar")
+	for f in c._folhas.duplicate():
+		if f.amarela:
+			mouse(c._na_tela(c._meio(f)), true)
+			mouse(c._na_tela(c._meio(f)), false)
+			await process_frame
+			await process_frame
+	verificar("o toque corta a folha amarela certa", is_equal_approx(c.notas[1], 1.0) and c.fase == Cuidado.Fase.PRAGAS)
+	await esperar(0.8)
+	var visto := false
+	for i in 1200:
+		c.avancar(0.02)
+		if c._pragas.size() == 3 and not visto:
+			visto = true
+			await foto("cuidado_pragas")
+		if not c._pragas.is_empty() and c._pragas[0].idade > 1.9:
+			c.tocar(c._na_tela(c._pragas[0].no.global_position))
+		if c.fase == Cuidado.Fase.FIM:
+			break
+	verificar("espantar todas as pragas fecha com três estrelas", visto and c.estrelas == 3)
+	c.avancar(1.4)
+	await foto("cuidado_fim")
+	loja._sair()
+	await process_frame
+	verificar("o capricho fica na planta e a estufa volta", p.vasos[0].estrelas == 3 and p.vasos[0].regado and not loja.cuidando() and loja.visible and loja._vitrine._vasos[0].visible)
+	verificar("não dá para cuidar duas vezes", not p.pode_cuidar(0))
+	p.plantar(1, Progresso.Flor.CASA) if p.vasos[1].flor < 0 else null
+	p.vasos[1].falta = 30.0
+	loja._cuidar(1)
+	for i in 3000:
+		c.avancar(0.02)
+		if c.fase == Cuidado.Fase.FIM:
+			break
+	verificar("sem tocar em nada o jogo termina sozinho com uma estrela", c.fase == Cuidado.Fase.FIM and c.estrelas == 1)
+	root.size = Vector2i(1280, 720)
+	for q in 3:
+		await process_frame
+	await foto("cuidado_deitado")
+	root.size = Vector2i(540, 960)
+	for q in 3:
+		await process_frame
+	loja._sair()
+	p.vasos[1].falta = 0.0
+	p.vasos[1].estrelas = 2
+	p.guardar_flores(Progresso.Flor.CASA, 2, 3)
+	p.guardar_flores(Progresso.Flor.SATIVA, 3, 3)
+	loja._refazer()
+	c.set_process(true)
+
+
+## A planta do minigame tem de caber inteira na tela.
+func fora_da_tela(c: Cuidado) -> bool:
+	return c._folhas.any(func(f: Cuidado.Ramo) -> bool: return not Rect2(Vector2.ZERO, c.size).has_point(c._na_tela(c._meio(f))))
 
 
 func _testar_pausa() -> void:

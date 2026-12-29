@@ -7,6 +7,10 @@ enum Flor { CASA, INDICA, SATIVA }
 const ARQUIVO := "user://progresso.cfg"
 const COLHEITA := 3
 const VASOS_INICIAIS := 2
+const ESTRELAS := 3
+## Ouro da entrega e duração do poder, por estrela da flor.
+const PAGA: Array[float] = [1.0, 1.5, 2.0]
+const DURA: Array[float] = [1.0, 1.35, 1.7]
 const ADIANTO_DA_REGA := 1.6
 const ADIANTO_DA_LUZ := 0.15
 const FLORES: Array[Dictionary] = [
@@ -27,8 +31,10 @@ const MELHORIAS: Array[Dictionary] = [
 
 var ouro := 0
 var niveis := {}
+## Quantas flores de cada tipo e, em `_finas`, quantas de cada estrela.
 var estoque: Array[int] = [0, 0, 0]
-## Cada vaso: { flor, falta, regado }; flor -1 é vaso vazio.
+var _finas: Array[Array] = [[0, 0], [0, 0], [0, 0]]
+## Cada vaso: { flor, falta, regado, estrelas }; flor -1 é vaso vazio.
 var vasos: Array[Dictionary] = []
 ## Vazio não grava nada: os testes não podem mexer no progresso de verdade.
 var _arquivo := ""
@@ -60,15 +66,21 @@ func comprar(melhoria: Dictionary) -> bool:
 func plantar(i: int, flor: Flor) -> bool:
 	if vasos[i].flor >= 0 or not _pagar(FLORES[flor].custo):
 		return false
-	vasos[i] = { "flor": flor, "falta": FLORES[flor].tempo, "regado": false }
+	vasos[i] = { "flor": flor, "falta": FLORES[flor].tempo, "regado": false, "estrelas": 1 }
 	gravar()
 	return true
 
 
-func regar(i: int) -> bool:
-	if vasos[i].flor < 0 or vasos[i].regado or pronta(i):
+func pode_cuidar(i: int) -> bool:
+	return vasos[i].flor >= 0 and not vasos[i].regado and not pronta(i)
+
+
+## Vale o melhor cuidado que a planta já teve.
+func cuidar(i: int, estrelas: int) -> bool:
+	if not pode_cuidar(i):
 		return false
 	vasos[i].regado = true
+	vasos[i].estrelas = maxi(vasos[i].estrelas, estrelas)
 	gravar()
 	return true
 
@@ -84,7 +96,7 @@ func crescida(i: int) -> float:
 func colher(i: int) -> bool:
 	if not pronta(i):
 		return false
-	estoque[vasos[i].flor] += COLHEITA
+	guardar_flores(vasos[i].flor, vasos[i].estrelas, COLHEITA)
 	vasos[i] = _vazio()
 	gravar()
 	return true
@@ -114,8 +126,27 @@ func sortear_flor() -> int:
 	return -1 if tem.is_empty() else tem.pick_random()
 
 
-func entregar_flor(flor: Flor) -> void:
-	estoque[flor] = maxi(0, estoque[flor] - 1)
+func guardar_flores(flor: Flor, estrelas: int, quantas: int) -> void:
+	estoque[flor] += quantas
+	if estrelas > 1:
+		_finas[flor][estrelas - 2] += quantas
+
+
+## Quantas flores deste tipo têm exatamente estas estrelas.
+func quantas(flor: Flor, estrelas: int) -> int:
+	return _finas[flor][estrelas - 2] if estrelas > 1 else estoque[flor] - _finas[flor][0] - _finas[flor][1]
+
+
+func melhor(flor: Flor) -> int:
+	for estrelas in range(ESTRELAS, 1, -1):
+		if quantas(flor, estrelas) > 0:
+			return estrelas
+	return 1
+
+
+func entregar_flor(flor: Flor, estrelas := 1) -> void:
+	if quantas(flor, estrelas) > 0:
+		guardar_flores(flor, estrelas, -1)
 	gravar()
 
 
@@ -130,6 +161,7 @@ func gravar() -> void:
 	c.set_value("loja", "ouro", ouro)
 	c.set_value("loja", "niveis", niveis)
 	c.set_value("estufa", "estoque", estoque)
+	c.set_value("estufa", "finas", _finas)
 	c.set_value("estufa", "vasos", vasos)
 	var erro := c.save(_arquivo)
 	if erro != OK:
@@ -148,9 +180,15 @@ func _ler() -> void:
 	var guardado: Array = c.get_value("estufa", "estoque", [])
 	for flor in mini(guardado.size(), estoque.size()):
 		estoque[flor] = maxi(0, int(guardado[flor]))
+	var finas: Array = c.get_value("estufa", "finas", [])
+	for flor in mini(finas.size(), _finas.size()):
+		var sobra := estoque[flor]
+		for i in [1, 0]:
+			_finas[flor][i] = clampi(int(finas[flor][i]), 0, sobra)
+			sobra -= _finas[flor][i]
 	for v: Dictionary in c.get_value("estufa", "vasos", []):
 		var flor := int(v.get("flor", -1))
-		vasos.append({ "flor": flor, "falta": float(v.get("falta", 0.0)), "regado": bool(v.get("regado", false)) } if flor in Flor.values() else _vazio())
+		vasos.append({ "flor": flor, "falta": float(v.get("falta", 0.0)), "regado": bool(v.get("regado", false)), "estrelas": clampi(int(v.get("estrelas", 1)), 1, ESTRELAS) } if flor in Flor.values() else _vazio())
 
 
 func _pagar(quanto: int) -> bool:
@@ -166,4 +204,4 @@ func _completar_vasos() -> void:
 
 
 static func _vazio() -> Dictionary:
-	return { "flor": -1, "falta": 0.0, "regado": false }
+	return { "flor": -1, "falta": 0.0, "regado": false, "estrelas": 1 }

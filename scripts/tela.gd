@@ -416,7 +416,7 @@ func fechar_escolha() -> void:
 func _unhandled_key_input(evento: InputEvent) -> void:
 	var apertou: bool = evento.pressed and not evento.echo
 	if loja.visible:
-		if apertou and _pausa.visible and evento.physical_keycode == KEY_ESCAPE:
+		if apertou and (_pausa.visible or loja.cuidando()) and evento.physical_keycode == KEY_ESCAPE:
 			loja._sair()
 		return
 	if apertou and evento.physical_keycode in [KEY_ESCAPE, KEY_P]:

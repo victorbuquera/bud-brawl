@@ -8,6 +8,7 @@ const PECAS := "res://modelos/loja/%s"
 const MIUDO := 3.0
 const ESTUFA := 18.0
 const TERRA := Color("5a3a28")
+const CORES: Array[Color] = [Color("7cc95a"), Color("8f66dc"), Color("c8f04a")]
 const MOLHADA := Color("3a241a")
 ## O que aparece na loja quando a melhoria é comprada: peça, lugar e giro.
 const OBJETOS := {
@@ -31,6 +32,9 @@ var _kenney := _com_textura("res://modelos/loja/Textures/colormap.png")
 var _kaykit := _com_textura("res://modelos/loja/furniturebits_texture.png")
 var _pintado := Malha.material()
 var _na_estufa := false
+## Quando o minigame está aberto, a cena é desenhada no tamanho dele.
+var _palco: Control
+var _planta: Node3D
 var _tempo := 0.0
 
 
@@ -67,6 +71,8 @@ func _process(dt: float) -> void:
 		return
 	_tempo += dt
 	_bud.avancar(dt, 0.0, false)
+	if _palco != null:
+		return
 	var ate := ESTUFA if _na_estufa else 0.0
 	_camera.position.x = lerpf(_camera.position.x, ate, 1.0 - exp(-9.0 * dt))
 	for i in _vasos.size():
@@ -123,6 +129,34 @@ func festejar(chave := "", vaso := -1) -> void:
 		create_tween().tween_property(no, "scale", cheio, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
+## Chega perto da bancada, tira os vasos e devolve o lugar da planta.
+func aproximar(palco: Control) -> Node3D:
+	_palco = palco
+	palco.resized.connect(_medir)
+	for v in _vasos:
+		v.hide()
+	_bud.position = Vector3(ESTUFA - 1.75, 0, 0.7)
+	_bud.rotation.y = 0.35
+	_planta = Node3D.new()
+	_planta.position = Vector3(ESTUFA, 1.0, -0.7)
+	_tela.add_child(_planta)
+	_medir()
+	return _planta
+
+
+func afastar() -> void:
+	_palco.resized.disconnect(_medir)
+	_palco = null
+	_planta.queue_free()
+	mostrar_estufa(true, true)
+	_medir()
+
+
+## De 0 a 1 em cada lado da cena.
+func na_tela(ponto: Vector3) -> Vector2:
+	return _camera.unproject_position(ponto) / Vector2(_tela.size)
+
+
 func _ligar() -> void:
 	_tela.render_target_update_mode = SubViewport.UPDATE_ALWAYS if is_visible_in_tree() else SubViewport.UPDATE_DISABLED
 	_medir()
@@ -130,9 +164,14 @@ func _ligar() -> void:
 
 ## Desenha no tamanho real da tela do aparelho, não no da interface esticada.
 func _medir() -> void:
-	if is_visible_in_tree() and size.x > 1.0:
-		_enquadrar(_camera.position.x)
-		_tela.size = Vector2i((size * get_viewport().get_final_transform().get_scale()).max(Vector2(16, 16)))
+	var lugar := size if _palco == null else _palco.size
+	if is_visible_in_tree() and lugar.x > 1.0:
+		if _palco == null:
+			_enquadrar(_camera.position.x)
+		else:
+			var longe := maxf(4.5, 7.2 * lugar.x / lugar.y) / (2.0 * tan(deg_to_rad(_camera.fov * 0.5)))
+			_camera.look_at_from_position(Vector3(ESTUFA, 3.8, longe), Vector3(ESTUFA, 2.95, -0.7))
+		_tela.size = Vector2i((lugar * get_viewport().get_final_transform().get_scale()).max(Vector2(16, 16)))
 
 
 func _montar_loja() -> void:
@@ -315,7 +354,6 @@ static func _vaso(flor: int, crescida: float, regado: bool) -> ArrayMesh:
 	if flor < 0:
 		return m.pronta()
 	var porte: Vector3 = [Vector3(1.0, 1.0, 1.0), Vector3(1.15, 0.85, 1.15), Vector3(0.85, 1.25, 0.85)][flor]
-	var cor: Color = [Color("7cc95a"), Color("8f66dc"), Color("c8f04a")][flor]
 	m.transformacao = Transform3D(Basis.from_scale(porte * lerpf(0.35, 1.25, crescida)), Vector3(0, 0.62, 0))
 	m.vara(Vector3.ZERO, Vector3(0, 0.95, 0), 0.07, 0.04, 5, Planta.ESCURO)
 	Planta.saia(m, 0.2, 0.62, 5, 0.0)
@@ -324,7 +362,7 @@ static func _vaso(flor: int, crescida: float, regado: bool) -> ArrayMesh:
 	if crescida > 0.6:
 		var antes := m.transformacao
 		m.transformacao = antes * Transform3D(Basis.IDENTITY, Vector3(0, 0.75, 0))
-		Planta.flor(m, 0.17 + 0.1 * crescida, 0.4, cor)
+		Planta.flor(m, 0.17 + 0.1 * crescida, 0.4, CORES[flor])
 		m.transformacao = antes
 	m.transformacao = Transform3D.IDENTITY
 	if regado:
