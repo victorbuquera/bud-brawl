@@ -53,6 +53,10 @@ func proxima_evolucao() -> String:
 	return NIVEIS[nivel + 1].texto if nivel + 1 < NIVEIS.size() else ""
 
 
+func bonus_maximo() -> String:
+	return "Cospe lâminas enquanto tritura."
+
+
 func evoluir() -> void:
 	nivel = mini(nivel + 1, NIVEIS.size() - 1)
 
@@ -155,6 +159,8 @@ func _triturar(d: Moedor, dados: Dictionary) -> void:
 	if jogo.horda.golpear_cone(d.lugar, d.rumo, dados.raio, PI, dados.dano, false, EMPURRAO) == 0:
 		return
 	d.mastiga = 1.0
+	if no_maximo() and randf() < 0.35:
+		estourar(d.lugar, 3, dados.dano, Principal.LAMINA)
 	jogo.sons.tocar("triturar")
 	jogo.fagulhas.jorrar(Vector3(d.lugar.x, 0.5, d.lugar.y), -d.rumo, 0.7, 3, Fagulhas.MIGALHAS, 4.0, 0.13, 0.5, 7.0, 1.0)
 

@@ -1,7 +1,7 @@
 class_name Sementes
 extends Arma
 ## Pacote de sementes: joga no meio da horda e cada uma vira uma mudinha de
-## maconha que atira. Com o regador, crescem depressa e atiram em dobro.
+## maconha que atira. Com o regador ou na chuva, crescem depressa e atiram em dobro.
 
 const NIVEIS: Array[Dictionary] = [
 	{ "mudas": 2, "intervalo": 5.0, "cadencia": 0.8, "dano": 0.8, "texto": "" },
@@ -49,6 +49,10 @@ func proxima_evolucao() -> String:
 	return NIVEIS[nivel + 1].texto if nivel + 1 < NIVEIS.size() else ""
 
 
+func bonus_maximo() -> String:
+	return "Ao murchar, a mudinha explode."
+
+
 func evoluir() -> void:
 	nivel = mini(nivel + 1, NIVEIS.size() - 1)
 
@@ -69,7 +73,7 @@ func equipar() -> void:
 
 
 func avancar(dt: float) -> void:
-	var adubada := jogo.tem(Regador)
+	var adubada := jogo.regando()
 	for m in _mudas:
 		if m.resta > 0.0:
 			_cuidar(m, adubada, dt)
@@ -116,6 +120,10 @@ func _cuidar(m: Muda, adubada: bool, dt: float) -> void:
 	m.resta -= dt
 	if m.resta <= 0.0:
 		m.no.visible = false
+		if no_maximo():
+			var onde := Vector2(m.ate.x, m.ate.z)
+			jogo.horda.explodir(onde, 1.8, NIVEIS[nivel].dano * 2.0, false)
+			jogo.efeitos.onda(onde, 1.8, Color(0.55, 0.9, 0.4, 0.7))
 		return
 	var crescida := minf(1.0, (m.idade - VOO) / (CRESCER * (0.35 if adubada else 1.0)))
 	m.no.scale = Vector3.ONE * clampf(minf(0.25 + 0.85 * crescida, m.resta / 0.3), 0.01, 1.1) * (1.2 if adubada else 1.0)

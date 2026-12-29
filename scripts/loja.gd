@@ -26,11 +26,13 @@ var _corpo := BoxContainer.new()
 var _margem := MarginContainer.new()
 var _vitrine := Vitrine.new()
 var _aceita_em := 0
+var _porta: Button
+var _grade: GridContainer
 
 
 func _init(tema: Theme) -> void:
 	theme = tema
-	color = Color("241a38")
+	color = Color("17302a")
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	hide()
 	_margem.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -42,15 +44,21 @@ func _init(tema: Theme) -> void:
 	_corpo.add_child(frente)
 	var topo := HBoxContainer.new()
 	frente.add_child(topo)
-	var titulo := _rotulo("Dispensário do Bud", 28, Tela.VERDE)
+	var titulo := _rotulo("Dispensário do Bud", 30, Tela.OURO)
 	titulo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	topo.add_child(titulo)
-	topo.add_child(Tela._imagem(preload("res://icones/ouro.svg"), 34))
-	Tela._texto(_ouro, 26)
+	var bolso := PanelContainer.new()
+	bolso.add_theme_stylebox_override("panel", Tela.caixa(Color("0e1f1b"), Tela.OURO, 2, 18, 5))
+	topo.add_child(bolso)
+	var moedas := HBoxContainer.new()
+	bolso.add_child(moedas)
+	moedas.add_child(Tela._imagem(preload("res://icones/ouro.svg"), 32))
+	Tela._texto(_ouro, 25)
 	_ouro.add_theme_color_override("font_color", Tela.OURO)
-	topo.add_child(_ouro)
+	moedas.add_child(_ouro)
 	_vitrine.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	frente.add_child(_vitrine)
+	_vitrine.add_child(Toldo.new())
 	var lado := VBoxContainer.new()
 	lado.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lado.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -61,6 +69,9 @@ func _init(tema: Theme) -> void:
 	for i in 2:
 		var b := _botao(["Loja", "Estufa"][i], func() -> void: _trocar(i == 1))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.icon = [preload("res://icones/ouro.svg"), preload("res://icones/flor.svg")][i]
+		b.add_theme_constant_override("icon_max_width", 28)
+		b.add_theme_font_size_override("font_size", 22)
 		abas.add_child(b)
 		_abas.append(b)
 	_lista.add_theme_constant_override("separation", 8)
@@ -70,8 +81,9 @@ func _init(tema: Theme) -> void:
 	rolagem.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	rolagem.add_child(_lista)
 	lado.add_child(rolagem)
-	var abrir := _botao("Abrir a porta!", _sair)
-	abrir.custom_minimum_size.y = 80
+	_porta = _botao("Abrir a porta!", _sair)
+	var abrir := _porta
+	abrir.custom_minimum_size.y = 72
 	abrir.add_theme_font_size_override("font_size", 28)
 	abrir.add_theme_stylebox_override("normal", Tela.caixa(Color("3f9e3b"), Tela.VERDE, 3, 18))
 	abrir.add_theme_stylebox_override("hover", Tela.caixa(Color("4fb84a"), Tela.VERDE, 3, 18))
@@ -82,7 +94,9 @@ func _init(tema: Theme) -> void:
 			get_viewport().disable_3d = visible)
 
 
-func abrir(dados: Progresso) -> void:
+## `no_meio`: aberta pela pausa, com a partida esperando lá fora.
+func abrir(dados: Progresso, no_meio := false) -> void:
+	_porta.text = "Voltar para a partida" if no_meio else "Abrir a porta!"
 	progresso = dados
 	_aceita_em = Time.get_ticks_msec() + ESPERA
 	show()
@@ -110,7 +124,9 @@ func _trocar(estufa: bool) -> void:
 	na_estufa = estufa
 	_vitrine.mostrar_estufa(estufa)
 	for i in 2:
-		_abas[i].modulate = Color.WHITE if (i == 1) == estufa else Color(1, 1, 1, 0.55)
+		var acesa := (i == 1) == estufa
+		for estado: String in ["normal", "hover"]:
+			_abas[i].add_theme_stylebox_override(estado, Tela.caixa(Color("3f7d55") if acesa else Color("1f4038"), Tela.OURO if acesa else Color("3a6b5a"), 3 if acesa else 2, 14))
 	_refazer()
 
 
@@ -129,19 +145,54 @@ func _refazer() -> void:
 			_lista.add_child(_vaso(i))
 		_lista.add_child(_estoque())
 	else:
+		_grade = GridContainer.new()
+		_grade.columns = 2
+		_grade.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_grade.add_theme_constant_override("h_separation", 8)
+		_grade.add_theme_constant_override("v_separation", 8)
+		_lista.add_child(_grade)
 		for m in Progresso.MELHORIAS:
-			_lista.add_child(_melhoria(m))
+			_grade.add_child(_melhoria(m))
 
 
 func _melhoria(m: Dictionary) -> Control:
 	var nivel := progresso.nivel(m.chave)
 	var cheia: bool = nivel >= m.maximo
 	var custo := progresso.custo(m)
-	var b := _botao("Tudo" if cheia else str(custo), func() -> void: _tentar(progresso.comprar(m), "caixa", m.chave))
+	var b := _botao("No máximo" if cheia else str(custo), func() -> void: _tentar(progresso.comprar(m), "caixa", m.chave))
 	b.disabled = cheia or progresso.ouro < custo
 	if not cheia:
 		_por_moeda(b)
-	return _linha(ICONES[m.chave], "%s  %d/%d" % [m.nome, nivel, m.maximo], m.texto, [b])
+	var da := not cheia and progresso.ouro >= custo
+	if da:
+		b.add_theme_stylebox_override("normal", Tela.caixa(Color("3f9e3b"), Tela.VERDE, 2, 12))
+		b.add_theme_stylebox_override("hover", Tela.caixa(Color("4fb84a"), Tela.VERDE, 2, 12))
+	b.custom_minimum_size.y = 42
+	b.mouse_filter = Control.MOUSE_FILTER_PASS
+	var quadro := PanelContainer.new()
+	quadro.mouse_filter = Control.MOUSE_FILTER_PASS
+	quadro.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	quadro.add_theme_stylebox_override("panel", Tela.caixa(Color("4a3a16") if cheia else Color("24483e"), Tela.OURO if cheia else Color("5f9e7c") if da else Color("35604f"), 2, 16, 8))
+	var coluna := VBoxContainer.new()
+	coluna.add_theme_constant_override("separation", 5)
+	quadro.add_child(coluna)
+	var linha := HBoxContainer.new()
+	linha.add_theme_constant_override("separation", 8)
+	linha.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	coluna.add_child(linha)
+	linha.add_child(Casa.new(ICONES[m.chave], nivel - 1, m.maximo - 1, 62))
+	var meio := VBoxContainer.new()
+	meio.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	meio.alignment = BoxContainer.ALIGNMENT_CENTER
+	meio.add_theme_constant_override("separation", 0)
+	linha.add_child(meio)
+	for par: Array in [[m.nome, 18, Color.WHITE], [m.texto, 14, Color("c9e8d4")]]:
+		var l := _rotulo(par[0], par[1], par[2])
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.add_theme_constant_override("line_spacing", -2)
+		meio.add_child(l)
+	coluna.add_child(b)
+	return quadro
 
 
 func _vaso(i: int) -> Control:
@@ -161,12 +212,12 @@ func _vaso(i: int) -> Control:
 		return _linha(FLORES[v.flor], dados.nome, "No ponto!", [_botao("Colher +%d" % Progresso.COLHEITA, func() -> void: _tentar(progresso.colher(i), "achou", "", i))])
 	var regar := _botao("Regada" if v.regado else "Regar", func() -> void: _tentar(progresso.regar(i), "agua", "", i))
 	regar.disabled = v.regado
-	return _linha(FLORES[v.flor], dados.nome, "Cresce enquanto você joga: %d%%" % int(progresso.crescida(i) * 100.0), [regar])
+	return _linha(FLORES[v.flor], dados.nome, "Cresce enquanto você joga", [regar], progresso.crescida(i))
 
 
 func _estoque() -> Control:
 	var caixa := VBoxContainer.new()
-	var texto := _rotulo("Estoque para entregar. Flor paga mais que lanche,\ne indica e sativa ainda dão poder na entrega.", 15, Color("d9cdf2"))
+	var texto := _rotulo("Estoque para entregar. Flor da estufa paga mais que\npedido comum, e indica e sativa ainda dão poder na entrega.", 15, Color("d9cdf2"))
 	texto.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	caixa.add_child(texto)
 	var linha := HBoxContainer.new()
@@ -179,6 +230,24 @@ func _estoque() -> Control:
 	return caixa
 
 
+## Listras de toldo por cima da vitrine.
+class Toldo:
+	extends Control
+
+	func _init() -> void:
+		set_anchors_preset(Control.PRESET_TOP_WIDE)
+		custom_minimum_size.y = 26
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var quantas := maxi(7, roundi(size.x / 44.0)) | 1
+		var passo := size.x / quantas
+		for i in quantas:
+			var cor := Color("3f9e3b") if i % 2 else Color("fdf6e6")
+			draw_circle(Vector2((i + 0.5) * passo, 14), passo * 0.5, cor.darkened(0.12), true, -1.0, true)
+			draw_rect(Rect2(i * passo, 0, passo + 0.5, 14), cor)
+
+
 func _tentar(deu: bool, som: String, chave := "", vaso := -1) -> void:
 	if deu:
 		mexeu.emit(som)
@@ -186,11 +255,11 @@ func _tentar(deu: bool, som: String, chave := "", vaso := -1) -> void:
 		_vitrine.festejar(chave, vaso)
 
 
-func _linha(icone: Texture2D, titulo: String, texto: String, botoes: Array) -> Control:
+func _linha(icone: Texture2D, titulo: String, texto: String, botoes: Array, crescida := -1.0) -> Control:
 	var quadro := PanelContainer.new()
 	# Deixa o dedo que arrasta em cima da linha rolar a lista.
 	quadro.mouse_filter = Control.MOUSE_FILTER_PASS
-	quadro.add_theme_stylebox_override("panel", Tela.caixa(Tela.FUNDO, Color("7a5cb5"), 2, 16, 6))
+	quadro.add_theme_stylebox_override("panel", Tela.caixa(Color("24483e"), Color("5f9e7c"), 2, 16, 8))
 	var linha := HBoxContainer.new()
 	linha.add_theme_constant_override("separation", 10)
 	quadro.add_child(linha)
@@ -205,6 +274,16 @@ func _linha(icone: Texture2D, titulo: String, texto: String, botoes: Array) -> C
 		var l := _rotulo(texto, 15, Color("d9cdf2"))
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		meio.add_child(l)
+	if crescida >= 0.0:
+		var barra := ProgressBar.new()
+		barra.max_value = 1.0
+		barra.value = crescida
+		barra.show_percentage = false
+		barra.custom_minimum_size.y = 14
+		barra.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		barra.add_theme_stylebox_override("background", Tela.caixa(Color("0e1f1b"), Color("35604f"), 1, 7))
+		barra.add_theme_stylebox_override("fill", Tela.caixa(Tela.VERDE, Tela.VERDE, 0, 7))
+		meio.add_child(barra)
 	for b: Button in botoes:
 		b.custom_minimum_size = Vector2(96, 50)
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER

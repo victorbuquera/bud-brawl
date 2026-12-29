@@ -1,10 +1,10 @@
 class_name ItemChao
 extends Node3D
 
-enum Tipo { COMIDA, IMA, BAU, INDICA, SATIVA, BASEADO }
+enum Tipo { COMIDA, IMA, BAU, INDICA, SATIVA, BASEADO, AVIAO, FUMACA }
 
 const RAIO := 1.1
-const DESTAQUES: Array[Color] = [Color("7ee06a"), Color("ff6b6b"), Color("ffd23f"), Color("a26bff"), Color("c8f04a"), Color("fdf6e6")]
+const DESTAQUES: Array[Color] = [Color("7ee06a"), Color("ff6b6b"), Color("ffd23f"), Color("a26bff"), Color("c8f04a"), Color("fdf6e6"), Color("ff7a1f"), Color("8fe3b0")]
 const CHAO := Color("5c6468")
 const SOMBRA := Color("2a2142")
 
@@ -72,7 +72,7 @@ static func moeda() -> ArrayMesh:
 
 static func _preparar() -> void:
 	_material = Malha.material()
-	_figuras.assign([_prato_feito(), _ima(), _bau(), _flor(false), _flor(true), _baseado()])
+	_figuras.assign([_prato_feito(), _ima(), _bau(), _flor(false), _flor(true), _baseado(), _aviao(), _lata()])
 	for cor in DESTAQUES:
 		var m := Malha.new()
 		m.disco(0.78, 0.03, 14, cor)
@@ -112,6 +112,25 @@ static func _baseado() -> ArrayMesh:
 	var m := Malha.new()
 	m.transformacao = Transform3D(Basis(Vector3.RIGHT, -0.7).scaled(Vector3.ONE * 0.68), Vector3(0, 0, -0.45))
 	Bastao._desenhar(m)
+	return m.pronta()
+
+
+static func _aviao() -> ArrayMesh:
+	var m := Malha.new()
+	m.transformacao = Transform3D(Basis(Vector3.RIGHT, -0.5).scaled(Vector3.ONE * 0.75), Vector3(0, 0.25, 0))
+	Socorro.desenhar_aviao(m)
+	return m.pronta()
+
+
+## Lata de fumaça, com a folha no rótulo.
+static func _lata() -> ArrayMesh:
+	var m := Malha.new()
+	m.vara(Vector3(0, -0.15, 0), Vector3(0, 0.55, 0), 0.3, 0.3, 10, Color("4fa84a"))
+	for y: float in [-0.05, 0.42]:
+		m.vara(Vector3(0, y, 0), Vector3(0, y + 0.07, 0), 0.32, 0.32, 10, Color("ffd23f"))
+	m.vara(Vector3(0, 0.55, 0), Vector3(0, 0.68, 0), 0.16, 0.12, 8, Color("b9c4c4"))
+	for p: Vector3 in [Vector3(0, 0.85, 0), Vector3(0.18, 1.0, 0.05), Vector3(-0.12, 1.08, -0.05)]:
+		m.bola(p, Vector3(0.18, 0.15, 0.18), 6, 4, Color("eef2ea"))
 	return m.pronta()
 
 

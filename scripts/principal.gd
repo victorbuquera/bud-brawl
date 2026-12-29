@@ -50,14 +50,22 @@ var itens_chao: Array[ItemChao] = []
 var por_achar: Array[Script] = []
 var vida := VIDA_MAXIMA
 var acabou := false
+var pausado := false
+## Pausa sozinho ao sair do jogo; testes e medições rodam sem isso.
+var pausa_ao_sair := false
+var _pausou_em := 0
+var _antes_da_loja: Array[int] = [0, 0]
 var progresso: Progresso
 ## Níveis das cartas de bônus desta partida.
 var bonus := {}
 var _segundas_chances := 0
+## Parte do ouro desta partida que já foi para a loja.
+var _ouro_guardado := 0
 var chefes := 0
 var cercos := 0
 var entregas := Entregas.new()
 var clima := Clima.new()
+var socorro := Socorro.new()
 var desafio := Desafio.new()
 var especiais := Especiais.new()
 var efeitos := Efeitos.new()
@@ -105,6 +113,8 @@ func _ready() -> void:
 	# Teste, robô e medição rodam sem arquivo, para não mexer no progresso real.
 	var de_verdade: bool = get_tree().get_script() == null and "--medir" not in OS.get_cmdline_user_args()
 	progresso = Progresso.new(Progresso.ARQUIVO if de_verdade else "")
+	pausa_ao_sair = de_verdade
+	get_tree().quit_on_go_back = false
 	add_child(mapa)
 	jogador.limite = Mapa.MEIA_ARENA
 	add_child(jogador)
@@ -116,9 +126,11 @@ func _ready() -> void:
 	entregas.jogo = self
 	add_child(entregas)
 	clima.jogo = self
+	socorro.jogo = self
 	desafio.jogo = self
 	especiais.jogo = self
 	add_child(clima)
+	add_child(socorro)
 	add_child(desafio)
 	add_child(especiais)
 	_coroa.mesh = Salgadinhos.coroa()
@@ -141,15 +153,22 @@ func _ready() -> void:
 	tela.medicao_pedida.connect(medir_tudo)
 	tela.evolucao_escolhida.connect(escolher)
 	tela.recomeco_pedido.connect(recomecar)
+	tela.pausa_pedida.connect(pausar)
+	tela.volta_pedida.connect(continuar)
+	tela.encerrar_pedido.connect(encerrar)
 	tela.som_pedido.connect(func() -> void:
 		sons.alternar()
 		tela.mostrar_som(sons.ligado)
 		sons.tocar("toque"))
 	tela.mostrar_som(sons.ligado)
+	tela.loja_na_pausa_pedida.connect(_abrir_loja_na_pausa)
 	tela.loja_pedida.connect(func() -> void: tela.loja.abrir(progresso))
 	tela.loja.mexeu.connect(func(som: String) -> void: sons.tocar(som))
 	tela.loja.porta_aberta.connect(func() -> void:
 		sons.tocar("porta")
+		if pausado:
+			_voltar_da_loja()
+			return
 		reiniciar()
 		_ensinar())
 	reiniciar()
@@ -205,6 +224,7 @@ func reiniciar() -> void:
 	_protegido = 0.0
 	acabou = false
 	bonus.clear()
+	_ouro_guardado = 0
 	_segundas_chances = progresso.nivel("chance")
 	_aplicar_melhorias()
 	vida = vida_maxima()
@@ -234,6 +254,7 @@ func reiniciar() -> void:
 	horda.limpar()
 	horda.definir_vida(vida_do_inimigo(1))
 	clima.limpar()
+	socorro.limpar()
 	desafio.limpar()
 	especiais.limpar()
 	efeitos.limpar()
@@ -300,6 +321,11 @@ func tem(tipo: Script) -> bool:
 	return arma(tipo) != null
 
 
+## As plantas estão molhadas, pelo regador ou pela chuva.
+func regando() -> bool:
+	return tem(Regador) or clima.tipo == Clima.Tipo.CHUVA
+
+
 func ganhar_arma(tipo: Script) -> void:
 	por_achar.erase(tipo)
 	var nova: Arma = tipo.new()
@@ -336,6 +362,10 @@ func usar_item(tipo: ItemChao.Tipo) -> void:
 			avisar("Ímã! Vem tudo para você.", 1.8, preload("res://icones/ima.svg"))
 		ItemChao.Tipo.BAU:
 			_abrir_bau()
+		ItemChao.Tipo.AVIAO:
+			socorro.chamar_aviao()
+		ItemChao.Tipo.FUMACA:
+			socorro.soltar_fumaca()
 		ItemChao.Tipo.INDICA:
 			resistente = DURA_INDICA
 			_ganhar_poder("Indica! Couro grosso:\nmordida dói bem menos.", preload("res://icones/indica.svg"), Fagulhas.INDICA)
@@ -376,8 +406,9 @@ func _abrir_bau() -> void:
 		avisar("Tudo no máximo: +50 de ouro!", 2.5, bau, Tela.OURO)
 		return
 	var sorteada: Arma = evoluiveis.pick_random()
+	var ganhos := sorteada.bonus_maximo() if sorteada.nivel + 1 == sorteada.maximo() else sorteada.melhora().replace("  ·  ", "\n")
 	efeitos.onda(jogador.plano(), 3.5, Color(1.0, 0.82, 0.25, 0.8))
-	avisar("O baú evoluiu: %s!" % sorteada.descricao(), 3.0, sorteada.icone(), Tela.OURO)
+	avisar("O baú evoluiu: %s!\n%s" % [sorteada.nome(), ganhos], 4.5, sorteada.icone(), Tela.OURO)
 	festejar(26)
 	evoluir_arma(sorteada)
 
@@ -465,7 +496,7 @@ func _cuidar_dos_eventos() -> void:
 func _oferecer_poder() -> void:
 	const FLORES: Array[ItemChao.Tipo] = [ItemChao.Tipo.INDICA, ItemChao.Tipo.SATIVA]
 	_proximo_poder = _tempo + ENTRE_PODERES
-	if not itens_chao.any(func(i: ItemChao) -> bool: return i.tipo >= ItemChao.Tipo.INDICA):
+	if not itens_chao.any(func(i: ItemChao) -> bool: return i.tipo in [ItemChao.Tipo.INDICA, ItemChao.Tipo.SATIVA, ItemChao.Tipo.BASEADO]):
 		soltar_item(ItemChao.Tipo.BASEADO if randf() < 0.2 else FLORES.pick_random(), ponto_livre(6.0, 9.0))
 
 
@@ -523,12 +554,75 @@ func morder(quantos: int) -> void:
 		sons.tocar("conquista")
 		avisar("Segunda chance!\nLevanta que tem entrega.", 2.5, preload("res://icones/coracao.svg"), Tela.VERDE)
 	elif vida <= 0.0:
-		acabou = true
-		progresso.fechar_partida(horda.ouro(), _tempo)
 		jogador.cair()
 		sons.tocar("fim")
-		controle.soltar()
-		tela.mostrar_fim(nivel, abates(), horda.ouro(), entregas.feitas, int(_tempo))
+		_acabar("A larica venceu!")
+
+
+func _acabar(titulo: String) -> void:
+	acabou = true
+	progresso.fechar_partida(horda.ouro() - _ouro_guardado, _tempo)
+	controle.soltar()
+	tela.mostrar_fim(nivel, abates(), horda.ouro(), entregas.feitas, int(_tempo), titulo)
+
+
+func pausar() -> void:
+	if pausado or acabou or medindo or not opcoes.is_empty() or tela.loja.visible:
+		return
+	pausado = true
+	_pausou_em = Time.get_ticks_msec()
+	controle.soltar()
+	tela.mostrar_pausa(true, not modo_teste)
+
+
+func continuar() -> void:
+	if not pausado:
+		return
+	pausado = false
+	if _aviso_ate > 0.0:
+		_aviso_ate += (Time.get_ticks_msec() - _pausou_em) / 1000.0
+	controle.soltar()
+	tela.mostrar_pausa(false)
+
+
+## O ouro juntado até aqui já vale na loja, sem precisar perder antes.
+func _abrir_loja_na_pausa() -> void:
+	if not pausado or modo_teste:
+		return
+	progresso.guardar(horda.ouro() - _ouro_guardado)
+	_ouro_guardado = horda.ouro()
+	_antes_da_loja = [progresso.nivel("vida"), progresso.nivel("chance")]
+	tela.loja.abrir(progresso, true)
+
+
+## O que foi comprado passa a valer nesta mesma partida.
+func _voltar_da_loja() -> void:
+	_aplicar_melhorias()
+	vida = minf(vida_maxima(), vida + 10.0 * (progresso.nivel("vida") - _antes_da_loja[0]))
+	_segundas_chances += progresso.nivel("chance") - _antes_da_loja[1]
+
+
+## Fecha a partida pela pausa: o ouro juntado fica, como na derrota.
+func encerrar() -> void:
+	if pausado and not modo_teste:
+		continuar()
+		_acabar("Fim do expediente!")
+
+
+func _notification(aviso: int) -> void:
+	if not is_node_ready():
+		return
+	if aviso == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if pausado and tela.loja.visible:
+			tela.loja._sair()
+		elif pausado:
+			continuar()
+		elif acabou or tela.loja.visible:
+			get_tree().quit()
+		else:
+			pausar()
+	elif pausa_ao_sair and (aviso == NOTIFICATION_APPLICATION_FOCUS_OUT or aviso == NOTIFICATION_APPLICATION_PAUSED):
+		pausar()
 
 
 func recomecar() -> void:
@@ -580,7 +674,7 @@ func _montar_opcoes() -> Array[Dictionary]:
 	for a in armas:
 		var texto := a.proxima_evolucao()
 		if texto != "":
-			lista.append({ "titulo": a.nome(), "texto": texto, "icone": a.icone(), "nivel": a.nivel, "maximo": a.maximo(), "nova": false, "dica": Combos.dica_de_fusao(a.get_script()), "aplicar": evoluir_arma.bind(a) })
+			lista.append({ "titulo": a.nome(), "texto": texto.get_slice("\n", 1), "numeros": a.melhora(), "premio": a.bonus_maximo() if a.nivel + 1 == a.maximo() else "", "icone": a.icone(), "nivel": a.nivel, "maximo": a.maximo(), "nova": false, "dica": Combos.dica_de_fusao(a.get_script()), "aplicar": evoluir_arma.bind(a) })
 	for tipo in por_achar:
 		var nova: Arma = tipo.new()
 		var dicas := PackedStringArray()
@@ -728,8 +822,8 @@ func _process(dt: float) -> void:
 	var quadro_ms := (agora - _ultimo_quadro) / 1000.0
 	var primeiro := _ultimo_quadro == 0
 	_ultimo_quadro = agora
-	musica.baixinho = acabou or not opcoes.is_empty() or tela.loja.visible
-	if tela.loja.visible:
+	musica.baixinho = pausado or acabou or not opcoes.is_empty() or tela.loja.visible
+	if tela.loja.visible or pausado:
 		controle.soltar()
 		return
 	if not opcoes.is_empty():
@@ -764,11 +858,12 @@ func _process(dt: float) -> void:
 		_cuidar_dos_eventos()
 		entregas.avancar(dt)
 		clima.avancar(dt)
+		socorro.avancar(dt)
 		desafio.avancar(dt)
 		especiais.avancar(dt)
 	_cuidar_dos_poderes(dt)
 	for a in armas:
-		a.avancar(dt * jogador.pressa * (1.0 + 0.06 * bonus.get("cafe", 0)))
+		a.avancar(dt * jogador.pressa * clima.ajuda(a) * (1.0 + 0.06 * bonus.get("cafe", 0)))
 	if not modo_teste:
 		horda.definir_alvo(mini(HORDA_MAXIMA, HORDA_INICIAL + int(_tempo * 0.8 + _tempo * _tempo * 0.009)))
 	var folha := _folha()
@@ -803,8 +898,11 @@ func _atualizar_textos() -> void:
 		return
 	_proximo_texto = Time.get_ticks_msec() / 1000.0 + 0.2
 	tela.placar(nivel, abates(), horda.ouro(), int(_tempo))
-	tela.mostrar_armas(armas)
-	tela.mostrar_poderes({ preload("res://icones/indica.svg"): resistente, preload("res://icones/sativa.svg"): ligeiro, preload("res://icones/baseado.svg"): invencivel, preload("res://icones/bau.svg"): desafio.resta, preload("res://icones/chuva.svg"): clima.resta if clima.tipo == Clima.Tipo.CHUVA else 0.0 })
+	tela.mostrar_armas(armas, armas.filter(func(a: Arma) -> bool: return clima.ajuda(a) > 1.0))
+	var poderes := { preload("res://icones/indica.svg"): resistente, preload("res://icones/sativa.svg"): ligeiro, preload("res://icones/baseado.svg"): invencivel, preload("res://icones/bau.svg"): desafio.resta, }
+	if clima.tipo != Clima.Tipo.NADA:
+		poderes[clima.icone()] = clima.resta
+	tela.mostrar_poderes(poderes)
 	if not modo_teste:
 		tela.numeros("FPS: %d" % Engine.get_frames_per_second())
 		return

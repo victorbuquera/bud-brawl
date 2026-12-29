@@ -44,6 +44,10 @@ func proxima_evolucao() -> String:
 	return NIVEIS[nivel + 1].texto if nivel + 1 < NIVEIS.size() else ""
 
 
+func bonus_maximo() -> String:
+	return "O último jato sopra em toda a volta."
+
+
 func evoluir() -> void:
 	nivel = mini(nivel + 1, NIVEIS.size() - 1)
 
@@ -86,11 +90,12 @@ func _soprar(centro: Vector2, dados: Dictionary) -> void:
 		_frente = centro.direction_to(alvo)
 	var aceso := jogo.tem(Isqueiro) or jogo.tem(FolhaEmChamas)
 	var alcance: float = dados.alcance * (FATOR_CHAMA if aceso else 1.0)
-	jogo.horda.golpear_cone(centro, _frente, alcance, dados.meia_abertura, dados.dano * (DANO_CHAMA if aceso else 1.0), aceso, 3.5)
-	jogo.efeitos.leque(centro, _frente, alcance, dados.meia_abertura, CHAMA if aceso else VAPOR)
+	var abertura: float = PI if no_maximo() and _faltam == 0 else dados.meia_abertura
+	jogo.horda.golpear_cone(centro, _frente, alcance, abertura, dados.dano * (DANO_CHAMA if aceso else 1.0), aceso, 3.5)
+	jogo.efeitos.leque(centro, _frente, alcance, abertura, CHAMA if aceso else VAPOR)
 	jogo.sons.tocar("fogo" if aceso else "vapor")
 	var bico := centro + _frente * 0.9
-	jogo.fagulhas.jorrar(Vector3(bico.x, 0.9, bico.y), _frente, dados.meia_abertura, 12, Fagulhas.FOGO if aceso else Fagulhas.FUMACA, alcance * 2.2, 0.2, 0.5, -1.0)
+	jogo.fagulhas.jorrar(Vector3(bico.x, 0.9, bico.y), _frente, abertura, 12, Fagulhas.FOGO if aceso else Fagulhas.FUMACA, alcance * 2.2, 0.2, 0.5, -1.0)
 
 
 ## Em pé, com o bico para cima.

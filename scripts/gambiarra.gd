@@ -45,6 +45,10 @@ func proxima_evolucao() -> String:
 	return NIVEIS[nivel + 1].texto if nivel + 1 < NIVEIS.size() else ""
 
 
+func bonus_maximo() -> String:
+	return "O último alvo do raio explode."
+
+
 func evoluir() -> void:
 	nivel = mini(nivel + 1, NIVEIS.size() - 1)
 
@@ -74,6 +78,10 @@ func avancar(dt: float) -> void:
 	caminho.insert(0, Vector2(_aparelho.position.x, _aparelho.position.z))
 	_caminhos.append(caminho)
 	_carregar_nuvens(dados)
+	if no_maximo():
+		var fim := caminho[-1]
+		jogo.horda.explodir(fim, 2.0, dados.dano, false)
+		jogo.efeitos.onda(fim, 2.0, Color(0.6, 0.85, 1.0, 0.8))
 	jogo.sons.tocar("raio")
 	for c in _caminhos:
 		for i in range(1, c.size()):

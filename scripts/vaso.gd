@@ -52,6 +52,10 @@ func proxima_evolucao() -> String:
 	return NIVEIS[nivel + 1].texto if nivel + 1 < NIVEIS.size() else ""
 
 
+func bonus_maximo() -> String:
+	return "Ao murchar, o vaso estoura em sementes."
+
+
 func evoluir() -> void:
 	nivel = mini(nivel + 1, NIVEIS.size() - 1)
 
@@ -142,6 +146,8 @@ func _cuidar(v: Plantado, dados: Dictionary, dt: float) -> void:
 	v.resta -= dt
 	if v.resta <= 0.0:
 		v.no.visible = false
+		if no_maximo():
+			estourar(_plano(v), 12, dados.dano * 2.0, Principal.SEMENTE)
 		return
 	var adubado := _adubado(v)
 	var idade := DURACAO - v.resta
@@ -152,7 +158,7 @@ func _cuidar(v: Plantado, dados: Dictionary, dt: float) -> void:
 	v.planta.rotation.x = sin(idade * 2.3 + 1.0) * 0.06
 	v.tamanho = lerpf(v.tamanho, TAMANHO_ADUBADO if adubado else 1.0, 1.0 - exp(-6.0 * dt))
 	v.planta.rotation.y = lerp_angle(v.planta.rotation.y, v.rumo, 1.0 - exp(-20.0 * dt))
-	v.espera -= dt * (2.0 if adubado else 1.0) * (1.4 if jogo.tem(Regador) else 1.0)
+	v.espera -= dt * (2.0 if adubado else 1.0) * (1.4 if jogo.regando() else 1.0)
 	# Encolhe na hora do tiro e volta: um coice barato, sem animação à parte.
 	var coice := clampf(v.espera / dados.intervalo, 0.0, 1.0) * 0.2
 	v.planta.scale = Vector3(1.0 + coice, 1.0 - coice, 1.0 + coice) * v.tamanho

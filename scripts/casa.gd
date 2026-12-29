@@ -7,6 +7,8 @@ var nivel := 0
 var maximo := 0
 ## Mostra a próxima bolinha em destaque, como prévia da evolução.
 var previa := false
+## Borda e seta azuis: o clima está ajudando esta arma.
+var em_alta := false
 
 
 func _init(novo_icone: Texture2D, novo_nivel: int, novo_maximo: int, lado: float, com_previa := false) -> void:
@@ -23,11 +25,14 @@ func _init(novo_icone: Texture2D, novo_nivel: int, novo_maximo: int, lado: float
 func _draw() -> void:
 	var lado := custom_minimum_size.x
 	var cheia := nivel >= maximo and not previa
-	draw_style_box(Tela.caixa(Color("2a1d42", 0.92), Tela.OURO if cheia else Color("7a5cb5"), 3, int(lado * 0.2)), Rect2(0, 0, lado, lado))
+	draw_style_box(Tela.caixa(Color("1f3f5e" if em_alta else "2a1d42", 0.92), Tela.AZUL if em_alta else Tela.OURO if cheia else Color("7a5cb5"), 3, int(lado * 0.2)), Rect2(0, 0, lado, lado))
 	var bolinhas := maximo > 0
 	var margem := lado * 0.1
 	var desenho := lado - margem * 2.0 - (lado * 0.1 if bolinhas else 0.0)
 	draw_texture_rect(icone, Rect2((lado - desenho) * 0.5, margem, desenho, desenho), false)
+	if em_alta:
+		var p := Vector2(lado * 0.8, lado * 0.2)
+		draw_colored_polygon(PackedVector2Array([p + Vector2(0, -0.17) * lado, p + Vector2(0.17, 0.08) * lado, p + Vector2(-0.17, 0.08) * lado]), Tela.AZUL)
 	if not bolinhas:
 		return
 	var passo := lado * 0.155

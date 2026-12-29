@@ -10,12 +10,12 @@ const PRAZO := 40.0
 const RAIO := 1.5
 const MOEDAS := 10
 const MARGEM := 3.0
-const PEDIDOS: Array[String] = ["pizza sem borda", "salada (é trote?)", "açaí com tudo", "dogão prensado", "marmita da vó", "pastel de vento"]
+const PEDIDOS: Array[String] = ["potinho de flor", "beque pré-enrolado", "óleo pro joelho da vó", "seda e piteira, de novo", "dichavador novo", "cinzeiro em forma de pé"]
 
 var jogo: Principal
 var fase := Fase.ESPERA
 var feitas := 0
-## Flor da estufa que o cliente pediu; -1 quando é lanche.
+## Flor da estufa que o cliente pediu; -1 quando é um pedido comum.
 var flor := -1
 var resta := 0.0
 var _espera := PRIMEIRA
@@ -91,7 +91,7 @@ func avancar(dt: float) -> void:
 				_entregar()
 			elif resta <= 0.0:
 				jogo.sons.tocar("desistiu")
-				jogo.avisar("O cliente desistiu e fez um miojo.", 3.0, preload("res://icones/pacote.svg"))
+				jogo.avisar("O cliente cansou de esperar e dormiu.", 3.0, preload("res://icones/pacote.svg"))
 				_descansar(INTERVALO)
 	_seta.position.y = 2.1 + absf(sin(_idade * 4.0)) * 0.35
 	_seta.rotation.y = 0.0
@@ -144,8 +144,10 @@ static func _desenhar_pacote() -> ArrayMesh:
 	var m := Malha.new()
 	m.caixa(Vector3(0, 0.3, 0), Vector3(0.62, 0.6, 0.4), Color("e8a55b"))
 	m.caixa(Vector3(0, 0.62, 0), Vector3(0.66, 0.08, 0.44), Color("c47a3c"))
-	for lado: float in [-1.0, 1.0]:
-		m.prisma(PackedVector2Array([Vector2(-0.17, 0.44), Vector2(0.17, 0.44), Vector2(0, 0.12)]), lado * 0.215 - 0.01, lado * 0.215 + 0.01, Color("ffd23f"), Color("ffd23f"))
+	for giro: float in [0.0, PI]:
+		m.transformacao = Transform3D(Basis(Vector3.UP, giro) * Basis(Vector3.RIGHT, -PI / 2), Basis(Vector3.UP, giro) * Vector3(0, 0.12, 0.24))
+		Planta.folha(m, 0.4)
+	m.transformacao = Transform3D.IDENTITY
 	return m.pronta()
 
 

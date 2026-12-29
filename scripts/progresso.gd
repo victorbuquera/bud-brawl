@@ -98,6 +98,11 @@ func fechar_partida(ganho: int, segundos: float) -> void:
 	gravar()
 
 
+func guardar(ganho: int) -> void:
+	ouro += ganho
+	gravar()
+
+
 ## Uma das flores em estoque, ou -1.
 func sortear_flor() -> int:
 	var tem := []

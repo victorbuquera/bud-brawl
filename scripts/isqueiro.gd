@@ -59,6 +59,10 @@ func proxima_evolucao() -> String:
 	return NIVEIS[nivel + 1].texto if nivel + 1 < NIVEIS.size() else ""
 
 
+func bonus_maximo() -> String:
+	return "Cada chama termina numa explosão."
+
+
 func evoluir() -> void:
 	nivel = mini(nivel + 1, NIVEIS.size() - 1)
 	_chama.mesh = _leque(NIVEIS[nivel])
@@ -98,6 +102,10 @@ func avancar(dt: float) -> void:
 	_frente = Vector2(sin(_giro), cos(_giro))
 	if _resta > 0.0:
 		_resta = maxf(0.0, _resta - dt)
+		if _resta <= 0.0 and no_maximo():
+			var ponta := jogo.jogador.plano() + _frente * float(dados.alcance) * 0.8
+			jogo.horda.explodir(ponta, 2.2, dados.dano * 2.0, true)
+			jogo.efeitos.onda(ponta, 2.2, Color(1.0, 0.55, 0.15, 0.8))
 		_golpe -= dt
 		if _golpe <= 0.0:
 			_golpe += ENTRE_GOLPES

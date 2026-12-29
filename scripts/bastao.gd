@@ -54,6 +54,10 @@ func proxima_evolucao() -> String:
 	return NIVEIS[nivel + 1].texto if nivel + 1 < NIVEIS.size() else ""
 
 
+func bonus_maximo() -> String:
+	return "A pancada solta uma onda que vai além do bastão."
+
+
 func evoluir() -> void:
 	nivel = mini(nivel + 1, NIVEIS.size() - 1)
 
@@ -126,6 +130,10 @@ func _bater(dados: Dictionary) -> void:
 	var brasa := em_brasa()
 	var quantos: int = jogo.horda.golpear_cone(centro, _frente(), dados.alcance, dados.meia_abertura, dados.dano, brasa, dados.recuo)
 	jogo.efeitos.leque(centro, _frente(), dados.alcance, dados.meia_abertura, COR_BRASA if brasa else COR)
+	if no_maximo():
+		var longe: float = dados.alcance * 1.5
+		jogo.horda.golpear_cone(centro, _frente(), longe, PI, dados.dano * 0.5, false, dados.recuo)
+		jogo.efeitos.onda(centro, longe, Color(1.0, 0.93, 0.7, 0.6))
 	if brasa:
 		for i in LABAREDAS:
 			var rumo := _frente().rotated(dados.meia_abertura * (2.0 * (i + 0.5) / LABAREDAS - 1.0))

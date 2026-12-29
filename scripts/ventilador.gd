@@ -9,6 +9,7 @@ const NIVEIS: Array[Dictionary] = [
 	{ "alcance": 7.0, "forca": 34.0, "meia_abertura": PI, "intervalo": 1.7, "texto": "Sopra para todos os lados.\nFuracão de 110 volts." },
 ]
 const COR := Color(0.75, 0.93, 1.0, 0.5)
+const DANO_MAXIMO := 3.0
 const TAMANHO := 0.85
 const EIXO := Vector3(0, 0.12, 0.0)
 
@@ -46,6 +47,10 @@ func apresentacao() -> String:
 
 func proxima_evolucao() -> String:
 	return NIVEIS[nivel + 1].texto if nivel + 1 < NIVEIS.size() else ""
+
+
+func bonus_maximo() -> String:
+	return "O vento também machuca."
 
 
 func evoluir() -> void:
@@ -90,6 +95,8 @@ func avancar(dt: float) -> void:
 	jogo.sons.tocar("vento")
 	_sopro = 1.0
 	jogo.horda.empurrar(_centro, _direcao, _alcance, _meia_abertura, dados.forca)
+	if no_maximo():
+		jogo.horda.golpear_cone(_centro, _direcao, _alcance, _meia_abertura, DANO_MAXIMO, false, 0.0)
 	jogo.efeitos.leque(_centro, _direcao, _alcance, _meia_abertura, COR)
 	var bico := _centro + _direcao * 0.8
 	jogo.fagulhas.jorrar(Vector3(bico.x, 0.7, bico.y), _direcao, _meia_abertura, 10 + nivel * 3, Fagulhas.VENTO, _alcance * 2.4, 0.16, 0.5, 0.0, 0.3)

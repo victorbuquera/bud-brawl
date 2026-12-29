@@ -60,6 +60,10 @@ func proxima_evolucao() -> String:
 	return NIVEIS[nivel + 1].texto if nivel + 1 < NIVEIS.size() else ""
 
 
+func bonus_maximo() -> String:
+	return "O jato termina com um banho em toda a volta."
+
+
 func evoluir() -> void:
 	nivel = mini(nivel + 1, NIVEIS.size() - 1)
 
@@ -89,6 +93,9 @@ func avancar(dt: float) -> void:
 	if _resta > 0.0:
 		_resta = maxf(0.0, _resta - dt)
 		if _resta <= 0.0:
+			if no_maximo():
+				jogo.horda.molhar(centro, _frente, dados.alcance * 0.75, PI, dados.dano * 3.0, RECUO)
+				jogo.efeitos.onda(centro, dados.alcance * 0.75, COR)
 			_empocar(centro + _frente * float(dados.alcance) * 0.65, dados)
 		_golpe -= dt
 		if _golpe <= 0.0:

@@ -318,7 +318,7 @@ func _testar_animacoes() -> void:
 		if n == 0:
 			verificar("o bastão começa batendo só na frente", golpes.size() > 0 and atras == 0 and fogo == 0.0)
 		else:
-			verificar("no máximo ele bate em toda a volta, duas vezes", golpes.size() / 4 == 24 and atras > 0)
+			verificar("no máximo ele bate em toda a volta, duas vezes, com a onda", golpes.size() / 4 == 48 and atras > 0)
 
 	jogo.fagulhas.limpar()
 	jogo.fagulhas.avancar(0.01)
@@ -535,11 +535,13 @@ func _testar_eventos_novos() -> void:
 	jogo.desafio.avancar(0.01)
 	verificar("entrar na zona começa o desafio", jogo.desafio.fase == Desafio.Fase.VALENDO)
 	jogo.desafio.avancar(0.01)
-	verificar("o desafio chama a horda", jogo.horda.total() >= 14)
+	verificar("o desafio chama a horda", jogo.horda.total() >= 10)
+	verificar("o primeiro desafio é curto e conta na zona", jogo.desafio.aguentar() == 12.0 and jogo.desafio._contador.visible and jogo.desafio._contador.text == "12")
 	await _rodar_quadros(20, "desafio")
-	for i in 310:
+	for i in 130:
 		jogo.desafio.avancar(0.1)
 	verificar("aguentar abre o baú", jogo.desafio.feitos == 1 and jogo.itens_chao.any(func(i: ItemChao) -> bool: return i.tipo == ItemChao.Tipo.BAU))
+	verificar("o seguinte é mais longo", jogo.desafio.aguentar() == 16.0)
 	jogo.desafio.trancar(Vector2.ZERO)
 	jogo.desafio.avancar(0.01)
 	jogo.jogador.position = Vector3(20, 0, 0)
@@ -548,7 +550,7 @@ func _testar_eventos_novos() -> void:
 	verificar("sair da zona perde o desafio", jogo.desafio.fase == Desafio.Fase.ESPERA and jogo.desafio.feitos == 1)
 
 	jogo.reiniciar()
-	for tipo: Clima.Tipo in [Clima.Tipo.CHUVA, Clima.Tipo.VENTANIA, Clima.Tipo.MOEDAS]:
+	for tipo: Clima.Tipo in [Clima.Tipo.CHUVA, Clima.Tipo.VENTANIA, Clima.Tipo.MOEDAS, Clima.Tipo.SOL]:
 		jogo.clima.comecar(tipo)
 		await _rodar_quadros(70, "clima_%d" % tipo)
 		for i in 240:
@@ -556,6 +558,11 @@ func _testar_eventos_novos() -> void:
 			if jogo.clima.tipo == Clima.Tipo.NADA:
 				break
 		verificar("o clima %d começa e termina" % tipo, jogo.clima.tipo == Clima.Tipo.NADA)
+	var nunca := []
+	for a: Script in [Estilingue, Folha, Isqueiro, Cachimbo, Ventilador, Vaso, Bastao, Dichavador, Gambiarra, Regador, Tesoura, Vaporizador, Trepadeira, Sementes, FolhaEmChamas, Trituradora]:
+		if not jogo.clima._ajuda.values().any(func(d: Dictionary) -> bool: return a in d):
+			nunca.append(a.get_global_name())
+	verificar("toda arma tem um clima que ajuda %s" % [nunca], nunca.is_empty())
 	verificar("choveu moeda", jogo.horda.gemas() + jogo.horda.ouro() > 10)
 
 	jogo.reiniciar()
@@ -586,7 +593,153 @@ func _testar_eventos_novos() -> void:
 	jogo.reiniciar()
 
 
+func _tiros_das_sementes(chovendo: bool) -> int:
+	jogo.reiniciar()
+	jogo.set_process(false)
+	jogo.horda.definir_vida(5000.0)
+	jogo.ganhar_arma(Sementes)
+	if chovendo:
+		jogo.clima.comecar(Clima.Tipo.CHUVA)
+	jogo.horda.cercar(Vector2.ZERO, 4.0, 20)
+	var antes: int = jogo.sons.tocados.get("cuspe", 0)
+	var s := jogo.arma(Sementes) as Sementes
+	var brotos := 0
+	for i in 240:
+		s.avancar(jogo.clima.ajuda(s) / 60.0)
+		for m in s._mudas:
+			brotos += int(m.resta > 0.0 and m.no.scale.x > 1.0)
+	return brotos + jogo.sons.tocados.get("cuspe", 0) - antes
+
+
+func _testar_tesoura() -> void:
+	jogo.reiniciar()
+	jogo.set_process(false)
+	jogo.ganhar_arma(Tesoura)
+	jogo.horda.limpar()
+	jogo.horda.cercar(Vector2.ZERO, 2.4, 14)
+	var antes: int = jogo.horda.total()
+	var tesoura := jogo.arma(Tesoura) as Tesoura
+	var abriu := 0.0
+	var fotos := 0
+	for i in 240:
+		tesoura.avancar(1.0 / 60)
+		jogo.fagulhas.avancar(1.0 / 60)
+		_quadro()
+		abriu = maxf(abriu, absf(tesoura._metades[0].rotation.y))
+		var t := tesoura._corte / Tesoura.DURACAO
+		if fotos == 0 and t > 0.6 and t < 0.8 or fotos == 1 and tesoura._cortou:
+			await foto("tesoura_%d" % fotos)
+			fotos += 1
+	verificar("a tesoura abre e corta quem está perto (%d de %d)" % [antes - jogo.horda.total(), antes], abriu > 0.5 and jogo.horda.total() <= antes - 5)
+	jogo.set_process(true)
+	jogo.reiniciar()
+
+
+func _testar_socorro() -> void:
+	jogo.reiniciar()
+	jogo.set_process(false)
+	jogo.horda.limpar()
+	for raio: float in [3.0, 5.0, 7.0, 9.0]:
+		jogo.horda.cercar(Vector2.ZERO, raio, 30)
+	var antes: int = jogo.horda.total()
+	var vida := jogo.vida
+	jogo.usar_item(ItemChao.Tipo.AVIAO)
+	for i in 200:
+		jogo.socorro.avancar(1.0 / 60)
+		_quadro()
+		jogo.camera.position = jogo.jogador.position + Principal.CAMERA_BASE
+		jogo._atualizar_textos()
+		if i in [45, 60]:
+			await foto("aviao_%d" % i)
+	verificar("o avião limpa a tela (%d de %d)" % [jogo.horda.total(), antes], jogo.horda.total() < antes * 0.1 and jogo.vida == vida and not jogo.socorro.voando)
+	jogo.horda.cercar(Vector2.ZERO, 6.0, 30)
+	jogo.usar_item(ItemChao.Tipo.FUMACA)
+	verificar("a bomba de fumaça trava a horda", jogo.horda.presos() >= 30)
+	for i in 40:
+		jogo.socorro.avancar(1.0 / 60)
+		_quadro()
+	await foto("fumaca")
+	jogo.reiniciar()
+	jogo.itens_chao.clear()
+	jogo.socorro._espera = 0.0
+	jogo.socorro.avancar(0.01)
+	verificar("um especial aparece no mapa", jogo.itens_chao.any(func(i: ItemChao) -> bool: return i.tipo >= ItemChao.Tipo.AVIAO))
+	jogo.set_process(true)
+	jogo.reiniciar()
+
+
+func _testar_melhorias() -> void:
+	var todas: Array[Script] = [Estilingue, Folha, Isqueiro, Cachimbo, Ventilador, Vaso, Bastao, Dichavador, Gambiarra, Regador, Tesoura, Vaporizador, Trepadeira, Sementes]
+	var piores := []
+	for tipo in todas:
+		var a: Arma = tipo.new()
+		var tabela: Array = tipo.get_script_constant_map().NIVEIS
+		if a.bonus_maximo() == "" or a.no_maximo():
+			piores.append(a.nome())
+		for n in a.maximo():
+			a.nivel = n
+			var texto := a.melhora()
+			if texto == "" or "-" in texto or tabela[n + 1].keys().any(func(c: String) -> bool: return c != "texto" and c not in Arma.CONTAGENS and c not in Arma.MEDIDAS and c not in Arma.ESPERAS):
+				piores.append("%s %d: %s" % [a.nome(), n, texto])
+		a.free()
+	verificar("todo nível melhora algo e nada piora %s" % [piores], piores.is_empty())
+	for tipo in todas:
+		var dano := [0.0, 0.0]
+		jogo.reiniciar()
+		jogo.set_process(false)
+		if not jogo.tem(tipo):
+			jogo.ganhar_arma(tipo)
+		var a := jogo.arma(tipo)
+		while not a.no_maximo():
+			a.evoluir()
+		jogo.horda.definir_vida(9000.0)
+		jogo.horda.cercar(Vector2.ZERO, 2.5, 14)
+		jogo.horda.cercar(Vector2.ZERO, 4.0, 18)
+		jogo.controle.atirando = true
+		for i in 700:
+			a.avancar(1.0 / 60)
+			jogo.vida = 100.0
+			var folha := jogo._folha()
+			jogo.horda.avancar(1.0 / 60, Vector2.ZERO, Vector2(folha.position.x, folha.position.z) if folha else Vector2.ZERO, 0.0)
+			var golpes: PackedFloat32Array = jogo.horda.tirar_golpes()
+			dano[0] += golpes.size() / 4
+		verificar("%s no máximo funciona (%d golpes)" % [a.nome(), dano[0]], dano[0] > 0)
+	jogo.controle.soltar()
+	jogo.reiniciar()
+	jogo.set_process(false)
+	jogo.opcoes.clear()
+	for tipo: Script in [Dichavador, Bastao, Vaporizador]:
+		jogo.ganhar_arma(tipo)
+		jogo.arma(tipo).nivel = 3
+	jogo.por_achar.clear()
+	for i in 40:
+		jogo.opcoes = jogo._montar_opcoes()
+		if jogo.opcoes.all(func(o: Dictionary) -> bool: return o.get("premio", "") != ""):
+			break
+	jogo.tela.oferecer(jogo.opcoes)
+	await esperar(0.3)
+	var cabe := root.get_visible_rect().encloses(jogo.tela._cartoes.get_global_rect())
+	for c in jogo.tela._cartoes.get_children().slice(1):
+		cabe = cabe and c.get_global_rect().grow(1.0).encloses(c.get_child(0).get_child(0).get_child(1).get_global_rect())
+	verificar("as cartas com números cabem na tela", cabe)
+	await foto("cartas_maximo")
+	jogo.opcoes.clear()
+	jogo.tela.fechar_escolha()
+	jogo.set_process(true)
+	jogo.reiniciar()
+	var praca := Vector2(-3 * Mapa.QUADRA, -3 * Mapa.QUADRA)
+	var solido := jogo.mapa.obstaculos.any(func(r: Rect2) -> bool: return r.size.is_equal_approx(Vector2.ONE * 0.8) and r.position.distance_to(praca) < 5.0)
+	verificar("os pés das praças não travam o caminho", not solido)
+
+
 func _testar_jardinagem() -> void:
+	var no_seco := _tiros_das_sementes(false)
+	var na_chuva := _tiros_das_sementes(true)
+	verificar("na chuva as sementes rendem mais (%d contra %d)" % [na_chuva, no_seco], na_chuva > no_seco * 1.2)
+	jogo._proximo_texto = 0.0
+	jogo._atualizar_textos()
+	verificar("a tela marca a arma em alta", jogo.tela._armas.get_children().any(func(c: Casa) -> bool: return c.em_alta))
+	await foto("em_alta")
 	for a: Script in [Tesoura, Vaporizador, Trepadeira, Sementes, Regador]:
 		jogo.reiniciar()
 		jogo.set_process(false)
@@ -750,7 +903,66 @@ func _testar_loja() -> void:
 	jogo.reiniciar()
 
 
+func _testar_pausa() -> void:
+	jogo.reiniciar()
+	await esperar(0.4)
+	tecla(KEY_ESCAPE, true)
+	tecla(KEY_ESCAPE, false)
+	await process_frame
+	await process_frame
+	var tempo := jogo._tempo
+	var onde: Vector2 = jogo.horda.posicoes()[0]
+	var tudo := jogo.tela._pausa.visible and jogo.pausado
+	await esperar(0.4)
+	verificar("Esc para o relógio e a horda", tudo and jogo._tempo == tempo and jogo.horda.posicoes()[0] == onde)
+	await foto("pausa")
+	jogo.pausar()
+	tecla(KEY_ESCAPE, true)
+	tecla(KEY_ESCAPE, false)
+	await esperar(0.2)
+	verificar("Esc de novo continua de onde parou", not jogo.pausado and not jogo.tela._pausa.visible and jogo._tempo > tempo and jogo._tempo < tempo + 1.0)
+	jogo.tela._botao_pausa.pressed.emit()
+	verificar("o botão da tela pausa", jogo.pausado)
+	jogo.tela._botao_encerrar.pressed.emit()
+	verificar("encerrar pede um segundo toque", jogo.pausado and not jogo.acabou)
+	jogo.tela._botao_encerrar.pressed.emit()
+	verificar("encerrar mostra o fim da partida", jogo.acabou and not jogo.pausado and jogo.tela._fim.visible)
+	jogo.pausar()
+	verificar("não pausa depois do fim", not jogo.pausado)
+	jogo.reiniciar()
+	jogo.pausa_ao_sair = true
+	jogo.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	verificar("sair do jogo pausa sozinho", jogo.pausado)
+	jogo.pausa_ao_sair = false
+	jogo.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	verificar("o botão voltar do celular continua", not jogo.pausado)
+	jogo.reiniciar()
+
+
+func _testar_loja_na_pausa() -> void:
+	jogo.progresso = Progresso.new()
+	jogo.reiniciar()
+	jogo.horda.soltar_ouro(Vector2.ZERO, 200)
+	await esperar(0.5)
+	var juntou: int = jogo.horda.ouro()
+	jogo.pausar()
+	jogo.tela._botao_da_loja.pressed.emit()
+	verificar("a loja abre na pausa com o ouro da partida", jogo.tela.loja.visible and juntou >= 200 and jogo.progresso.ouro == juntou)
+	await esperar(0.5)
+	await foto("loja_na_pausa")
+	jogo.tela.loja._tentar(jogo.progresso.comprar(Progresso.MELHORIAS[0]), "caixa", "vida")
+	jogo.tela.loja._sair()
+	verificar("fechar volta para a mesma partida", jogo.pausado and not jogo.tela.loja.visible and jogo.tela._pausa.visible and jogo.horda.ouro() == juntou)
+	verificar("a compra vale na hora", jogo.vida_maxima() == 110.0 and jogo.vida > 100.0)
+	jogo.encerrar()
+	verificar("o ouro não conta duas vezes", jogo.progresso.ouro == juntou - 60)
+	jogo.progresso = Progresso.new()
+	jogo.reiniciar()
+
+
 func _testar_sons() -> void:
+	# O mudo escolhido no jogo de verdade também vale aqui; não gravar por cima.
+	jogo.sons._ligar(true)
 	jogo.definir_teste(true)
 	jogo.sons.tocados.clear()
 	var pico := -200.0
@@ -1068,6 +1280,11 @@ func _rodar() -> void:
 	await _testar_eventos_novos()
 	await _testar_jardinagem()
 	await _testar_loja()
+	await _testar_pausa()
+	await _testar_loja_na_pausa()
+	await _testar_melhorias()
+	await _testar_tesoura()
+	await _testar_socorro()
 	await _testar_sons()
 	await _testar_novidades()
 	await _testar_armas_e_itens()

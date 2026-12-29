@@ -9,6 +9,10 @@ signal evolucao_escolhida(indice: int)
 signal recomeco_pedido
 signal som_pedido
 signal loja_pedida
+signal loja_na_pausa_pedida
+signal pausa_pedida
+signal volta_pedida
+signal encerrar_pedido
 
 const QUANTIDADES: Array[int] = [500, 1000, 2000, 4000]
 const ESPERA_ESCOLHA := 400
@@ -51,6 +55,11 @@ var _fim := ColorRect.new()
 var _resumo := GridContainer.new()
 var _botao_de_novo := Button.new()
 var _aceita_recomeco_em := 0
+var _pausa := ColorRect.new()
+var _botao_pausa := Button.new()
+var _botao_encerrar := Button.new()
+var _botao_da_loja := Button.new()
+var _titulo_fim := Label.new()
 var loja: Loja
 
 
@@ -91,6 +100,7 @@ func _ready() -> void:
 	_montar_teste(coluna)
 	_montar_escolha()
 	_montar_fim()
+	_montar_pausa()
 	loja = Loja.new(_tema)
 	add_child(loja)
 	get_viewport().size_changed.connect(_ajustar_margens)
@@ -146,6 +156,13 @@ func _montar_topo(coluna: Control) -> void:
 	_botao_som.pressed.connect(func() -> void: som_pedido.emit())
 	var botoes := _solta(HBoxContainer.new())
 	botoes.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_botao(_botao_pausa, "")
+	_botao_pausa.icon = preload("res://icones/pausa.svg")
+	_botao_pausa.custom_minimum_size = Vector2(52, 40)
+	_botao_pausa.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_botao_pausa.add_theme_constant_override("icon_max_width", 26)
+	_botao_pausa.pressed.connect(func() -> void: pausa_pedida.emit())
+	botoes.add_child(_botao_pausa)
 	botoes.add_child(_botao_som)
 	botoes.add_child(_botao_teste)
 	direita.add_child(botoes)
@@ -213,8 +230,9 @@ func placar(nivel: int, abates: int, ouro: int, segundos: int) -> void:
 	_relogio.text = _tempo(segundos)
 
 
-func mostrar_armas(armas: Array[Arma]) -> void:
-	var agora := " ".join(armas.map(func(a: Arma) -> String: return a.descricao()))
+## `em_alta` são as armas que o clima está ajudando agora.
+func mostrar_armas(armas: Array[Arma], em_alta: Array[Arma] = []) -> void:
+	var agora := " ".join(armas.map(func(a: Arma) -> String: return a.descricao() + ("+" if a in em_alta else "")))
 	if agora == _armas_vistas:
 		return
 	_armas_vistas = agora
@@ -222,7 +240,9 @@ func mostrar_armas(armas: Array[Arma]) -> void:
 	var largura := get_viewport().get_visible_rect().size.x - 24.0
 	var lado := minf(54.0, floorf((largura + 5.0) / clampi(armas.size(), 1, 10) - 5.0))
 	for a in armas:
-		_armas.add_child(Casa.new(a.icone(), a.nivel, a.maximo(), lado))
+		var casa := Casa.new(a.icone(), a.nivel, a.maximo(), lado)
+		casa.em_alta = a in em_alta
+		_armas.add_child(casa)
 
 
 ## Ícone e segundos que restam de cada item de poder ativo.
@@ -281,7 +301,8 @@ func mostrar_teste(ligado: bool) -> void:
 	_botao_teste.text = "Voltar" if ligado else "Teste"
 
 
-func mostrar_fim(nivel: int, derrotados: int, ouro: int, entregas: int, segundos: int) -> void:
+func mostrar_fim(nivel: int, derrotados: int, ouro: int, entregas: int, segundos: int, titulo := "A larica venceu!") -> void:
+	_titulo_fim.text = titulo
 	_esvaziar(_resumo)
 	for par: Array in [
 		[null, "Você aguentou", _tempo(segundos)],
@@ -332,7 +353,7 @@ func _cartao(i: int, opcao: Dictionary) -> Button:
 	var cor := OURO if nova else VERDE
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(0, 158)
+	b.custom_minimum_size = Vector2(0, 132)
 	# Um clique que começou antes da espera não pode escolher ao soltar.
 	b.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
 	b.add_theme_stylebox_override("normal", caixa(FUNDO, cor.darkened(0.25), 3, 20))
@@ -354,7 +375,7 @@ func _cartao(i: int, opcao: Dictionary) -> Button:
 	coluna.add_theme_constant_override("separation", 2)
 	linha.add_child(coluna)
 	var etiqueta: String = opcao.etiqueta if opcao.has("etiqueta") else "ARMA NOVA" if nova else "NÍVEL %d" % (opcao.nivel + 2)
-	for par: Array in [[etiqueta, 14, cor], [opcao.titulo, 24, Color.WHITE], [opcao.texto, 17, Color("d9cdf2")], [opcao.dica, 15, Color("ffa63d")]]:
+	for par: Array in [[etiqueta, 14, cor], [opcao.titulo, 24, Color.WHITE], [opcao.get("numeros", ""), 17, VERDE], ["Bônus máximo: " + opcao.premio if opcao.get("premio", "") != "" else "", 17, OURO], [opcao.texto, 16, Color("d9cdf2")], [opcao.dica, 15, Color("ffa63d")]]:
 		if par[0] == "":
 			continue
 		var l := Label.new()
@@ -364,6 +385,8 @@ func _cartao(i: int, opcao: Dictionary) -> Button:
 		l.add_theme_color_override("font_color", par[2])
 		l.add_theme_constant_override("line_spacing", 0)
 		coluna.add_child(l)
+	# Botão não cresce com o que tem dentro.
+	coluna.minimum_size_changed.connect(func() -> void: b.custom_minimum_size.y = maxf(132, coluna.get_combined_minimum_size().y + 26))
 	return b
 
 
@@ -372,7 +395,20 @@ func fechar_escolha() -> void:
 
 
 func _unhandled_key_input(evento: InputEvent) -> void:
+	var apertou: bool = evento.pressed and not evento.echo
 	if loja.visible:
+		if apertou and _pausa.visible and evento.physical_keycode == KEY_ESCAPE:
+			loja._sair()
+		return
+	if apertou and evento.physical_keycode in [KEY_ESCAPE, KEY_P]:
+		if _pausa.visible:
+			volta_pedida.emit()
+		else:
+			pausa_pedida.emit()
+		return
+	if _pausa.visible:
+		if apertou and evento.physical_keycode in [KEY_ENTER, KEY_KP_ENTER]:
+			volta_pedida.emit()
 		return
 	if _fim.visible:
 		if evento.pressed and not evento.echo and evento.physical_keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
@@ -410,12 +446,10 @@ func _montar_fim() -> void:
 	coluna.custom_minimum_size.x = 400
 	coluna.add_theme_constant_override("separation", 20)
 	quadro.add_child(coluna)
-	var titulo := Label.new()
-	_texto(titulo, 42)
-	titulo.text = "A larica venceu!"
-	titulo.add_theme_color_override("font_color", OURO)
-	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	coluna.add_child(titulo)
+	_texto(_titulo_fim, 42)
+	_titulo_fim.add_theme_color_override("font_color", OURO)
+	_titulo_fim.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	coluna.add_child(_titulo_fim)
 	_resumo.columns = 3
 	_resumo.add_theme_constant_override("h_separation", 12)
 	_resumo.add_theme_constant_override("v_separation", 8)
@@ -440,6 +474,58 @@ func _montar_fim() -> void:
 		if Time.get_ticks_msec() >= _aceita_recomeco_em:
 			loja_pedida.emit())
 	coluna.add_child(ir)
+
+
+func _montar_pausa() -> void:
+	var meio := _cobrir(_pausa)
+	var quadro := PanelContainer.new()
+	quadro.add_theme_stylebox_override("panel", caixa(FUNDO, OURO, 4, 26, 26))
+	meio.add_child(quadro)
+	var coluna := VBoxContainer.new()
+	coluna.custom_minimum_size.x = 360
+	coluna.add_theme_constant_override("separation", 18)
+	quadro.add_child(coluna)
+	var titulo := Label.new()
+	_texto(titulo, 42)
+	titulo.text = "Pausa pro café"
+	titulo.add_theme_color_override("font_color", OURO)
+	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	coluna.add_child(titulo)
+	var voltar := Button.new()
+	_botao(voltar, "Continuar")
+	voltar.custom_minimum_size.y = 88
+	voltar.add_theme_font_size_override("font_size", 32)
+	voltar.add_theme_stylebox_override("normal", caixa(Color("3f9e3b"), VERDE, 3, 18))
+	voltar.add_theme_stylebox_override("hover", caixa(Color("4fb84a"), VERDE, 3, 18))
+	voltar.pressed.connect(func() -> void: volta_pedida.emit())
+	coluna.add_child(voltar)
+	_botao(_botao_da_loja, "Loja e estufa")
+	_botao_da_loja.icon = preload("res://icones/flor.svg")
+	_botao_da_loja.add_theme_constant_override("icon_max_width", 34)
+	_botao_da_loja.custom_minimum_size.y = 68
+	_botao_da_loja.add_theme_font_size_override("font_size", 24)
+	_botao_da_loja.pressed.connect(func() -> void: loja_na_pausa_pedida.emit())
+	coluna.add_child(_botao_da_loja)
+	_botao(_botao_encerrar, "")
+	_botao_encerrar.custom_minimum_size.y = 64
+	_botao_encerrar.add_theme_font_size_override("font_size", 22)
+	_botao_encerrar.pressed.connect(_encerrar)
+	coluna.add_child(_botao_encerrar)
+
+
+func mostrar_pausa(sim: bool, pode_encerrar := true) -> void:
+	_botao_encerrar.text = "Encerrar a partida"
+	_botao_encerrar.visible = pode_encerrar
+	_botao_da_loja.visible = pode_encerrar
+	_pausa.visible = sim
+
+
+## Pede o segundo toque, para ninguém perder a partida por engano.
+func _encerrar() -> void:
+	if _botao_encerrar.text == "Encerrar a partida":
+		_botao_encerrar.text = "Toque de novo para encerrar"
+	else:
+		encerrar_pedido.emit()
 
 
 func _cobrir(fundo: ColorRect) -> CenterContainer:

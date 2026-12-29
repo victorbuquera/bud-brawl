@@ -4,13 +4,13 @@ extends Arma
 ## trepadeira espalha folhas afiadas para todo lado.
 
 const NIVEIS: Array[Dictionary] = [
-	{ "alcance": 2.6, "meia_abertura": 0.4, "intervalo": 1.5, "dano": 2.5, "cortes": 1, "texto": "" },
-	{ "alcance": 3.0, "meia_abertura": 0.45, "intervalo": 1.35, "dano": 3.0, "cortes": 1, "texto": "Maior e mais rápida.\nPassou no amolador." },
-	{ "alcance": 3.3, "meia_abertura": 0.5, "intervalo": 1.35, "dano": 3.2, "cortes": 2, "texto": "Dois cortes seguidos.\nTchic, tchic." },
-	{ "alcance": 3.8, "meia_abertura": 0.55, "intervalo": 1.25, "dano": 4.5, "cortes": 2, "texto": "Corta bem mais fundo.\nPoda radical." },
-	{ "alcance": 4.4, "meia_abertura": 0.65, "intervalo": 1.1, "dano": 5.5, "cortes": 3, "texto": "Três cortes enormes.\nEdward ficou com inveja." },
+	{ "alcance": 2.6, "meia_abertura": 0.6, "intervalo": 1.2, "dano": 2.5, "cortes": 1, "texto": "" },
+	{ "alcance": 3.0, "meia_abertura": 0.66, "intervalo": 1.05, "dano": 3.0, "cortes": 1, "texto": "Maior e mais rápida.\nPassou no amolador." },
+	{ "alcance": 3.3, "meia_abertura": 0.72, "intervalo": 1.05, "dano": 3.2, "cortes": 2, "texto": "Dois cortes seguidos.\nTchic, tchic." },
+	{ "alcance": 3.8, "meia_abertura": 0.8, "intervalo": 0.95, "dano": 4.5, "cortes": 2, "texto": "Corta bem mais fundo.\nPoda radical." },
+	{ "alcance": 4.4, "meia_abertura": 0.9, "intervalo": 0.85, "dano": 5.5, "cortes": 3, "texto": "Três cortes enormes.\nEdward ficou com inveja." },
 ]
-const DURACAO := 0.26
+const DURACAO := 0.36
 const COR := Color(0.9, 0.97, 1.0, 0.6)
 const LAMINAS := 10
 const DANO_LAMINA := 2.0
@@ -43,6 +43,10 @@ func apresentacao() -> String:
 
 func proxima_evolucao() -> String:
 	return NIVEIS[nivel + 1].texto if nivel + 1 < NIVEIS.size() else ""
+
+
+func bonus_maximo() -> String:
+	return "Cada corte lança três lâminas."
 
 
 func evoluir() -> void:
@@ -93,8 +97,18 @@ func _abrir(centro: Vector2, dados: Dictionary) -> void:
 func _cortar(centro: Vector2, dados: Dictionary) -> void:
 	_cortou = true
 	jogo.sons.tocar("tesoura")
-	jogo.horda.golpear_cone(centro, _frente, dados.alcance, dados.meia_abertura, dados.dano, false, 4.0)
+	var quantos: int = jogo.horda.golpear_cone(centro, _frente, dados.alcance, dados.meia_abertura, dados.dano, false, 4.0)
+	var meio := centro + _frente * float(dados.alcance) * 0.6
+	# Um risco branco para cada lado do fio, no instante em que as lâminas fecham.
+	for lado: float in [-1.0, 1.0]:
+		jogo.fagulhas.jorrar(Vector3(meio.x, 0.9, meio.y), _frente.rotated(lado * PI * 0.5), 0.25, 5, Fagulhas.VENTO, 9.0, 0.16, 0.3, 0.0)
+	if quantos > 0:
+		jogo.sons.tocar("pancada", 1.5)
+		jogo.fagulhas.estourar(Vector3(meio.x, 0.7, meio.y), 8, Fagulhas.MIGALHAS, 5.0, 0.18, 0.5, 6.0, 0.6)
 	jogo.efeitos.leque(centro, _frente, dados.alcance, dados.meia_abertura, COR)
+	if no_maximo():
+		for desvio: float in [-0.3, 0.0, 0.3]:
+			jogo.horda.atirar(centro + _frente, _frente.rotated(desvio), 13.0, dados.dano * 0.6, 0.6, Principal.LAMINA)
 	var trepadeira := jogo.arma(Trepadeira) as Trepadeira
 	if trepadeira == null:
 		return
@@ -110,15 +124,16 @@ func _animar(dt: float, dados: Dictionary) -> void:
 	var agindo := _corte > 0.0
 	var giro := jogo.jogador.rotation.y
 	if agindo:
-		var onde := jogo.jogador.position + Vector3(_frente.x, 0, _frente.y) * (0.5 + 0.5 * sin(t * PI))
-		acompanhar(_aparelho, onde + Vector3.UP * 0.8, 30.0, dt)
+		var onde := jogo.jogador.position + Vector3(_frente.x, 0, _frente.y) * 0.55
+		acompanhar(_aparelho, onde + Vector3.UP * 1.7, 30.0, dt)
 		giro = atan2(_frente.x, _frente.y)
 	else:
 		boiar(_aparelho, 2.2, 1.6, dt)
 	_giro = lerp_angle(_giro, giro, 1.0 - exp(-(30.0 if agindo else 5.0) * dt))
 	_aparelho.rotation = Vector3(0.0 if agindo else -0.7, _giro, 0)
-	_aparelho.scale = Vector3.ONE * lerpf(_aparelho.scale.x, float(dados.alcance) * 0.42 if agindo else 0.6, 1.0 - exp(-20.0 * dt))
-	var aberta := 0.12 + (0.55 * sin(t * PI) if agindo else 0.08 * sin(Time.get_ticks_msec() * 0.003))
+	_aparelho.scale = Vector3.ONE * lerpf(_aparelho.scale.x, float(dados.alcance) * 0.68 if agindo else 0.6, 1.0 - exp(-30.0 * dt))
+	# Abre até as bordas do golpe, fecha de uma vez no corte e segura fechada.
+	var aberta := 0.04 + float(dados.meia_abertura) * smoothstep(1.0, 0.8, t) * smoothstep(0.48, 0.62, t) if agindo else 0.12 + 0.08 * sin(Time.get_ticks_msec() * 0.003)
 	for i in 2:
 		_metades[i].rotation.y = aberta * (1.0 if i else -1.0)
 
@@ -135,7 +150,7 @@ func malha_item() -> Mesh:
 static func _desenhar_metade(m: Malha, lado: float) -> void:
 	var de_pe := m.transformacao
 	m.transformacao = de_pe * Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0, 0.03 * lado, 0))
-	m.prisma(PackedVector2Array([Vector2(-0.09, -0.1), Vector2(0.09, -0.1), Vector2(0.02 + 0.14 * lado, 0.55), Vector2(-0.03 * lado, 1.15), Vector2(-0.06 * lado, 0.5)]), -0.03, 0.03, Color("dfe8f2"), Color("9fb0c4"))
+	m.prisma(PackedVector2Array([Vector2(-0.09, -0.1), Vector2(0.09, -0.1), Vector2(0.02 + 0.14 * lado, 0.55), Vector2(-0.03 * lado, 1.15), Vector2(-0.06 * lado, 0.5)]), -0.03, 0.03, Color("ffffff"), Color("dfeaf7"))
 	m.transformacao = de_pe
 	m.vara(Vector3(0, 0, -0.05), Vector3(-0.22 * lado, 0, -0.45), 0.07, 0.07, 6, Color("ff7a3d"))
 	m.vara(Vector3(-0.22 * lado, 0, -0.45), Vector3(-0.16 * lado, 0, -0.85), 0.075, 0.06, 6, Color("e85a1f"))

@@ -49,6 +49,10 @@ func proxima_evolucao() -> String:
 	return NIVEIS[nivel + 1].texto if nivel + 1 < NIVEIS.size() else ""
 
 
+func bonus_maximo() -> String:
+	return "Ao murchar, estoura em espinhos."
+
+
 func evoluir() -> void:
 	nivel = mini(nivel + 1, NIVEIS.size() - 1)
 
@@ -109,6 +113,8 @@ func _apertar(g: Galho, cachimbo: Cachimbo, dt: float) -> void:
 	g.resta -= dt * (0.45 if na_fumaca else 1.0)
 	if g.resta <= 0.0:
 		g.no.visible = false
+		if no_maximo():
+			estourar(g.lugar, 8, g.dano * 1.5, Principal.LAMINA)
 		return
 	var brota := 1.0 - exp(-10.0 * g.idade) * cos(g.idade * 14.0)
 	var largo := g.raio / RAIO_DESENHO

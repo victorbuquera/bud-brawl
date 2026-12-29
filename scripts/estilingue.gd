@@ -8,6 +8,8 @@ const NIVEIS: Array[Dictionary] = [
 	{ "sementes": 2, "intervalo": 0.21, "dano": 2.0, "texto": "Dobro do dano.\nSemente torrada dói mais." },
 	{ "sementes": 3, "intervalo": 0.17, "dano": 2.0, "texto": "Tiro triplo e mais rápido.\nVirou agronegócio." },
 ]
+var _tiros := 0
+
 const ABERTURA := 0.16
 const ENTRE_SEMENTES := 0.24
 const RAPIDEZ := 18.0
@@ -33,6 +35,10 @@ func proxima_evolucao() -> String:
 	return NIVEIS[nivel + 1].texto if nivel + 1 < NIVEIS.size() else ""
 
 
+func bonus_maximo() -> String:
+	return "A cada 5 tiros, sementes para todo lado."
+
+
 func evoluir() -> void:
 	nivel = mini(nivel + 1, NIVEIS.size() - 1)
 
@@ -49,6 +55,9 @@ func avancar(dt: float) -> void:
 	_espera = dados.intervalo
 	jogo.jogador.atirou(dados.intervalo)
 	jogo.sons.tocar("estilingue")
+	_tiros += 1
+	if no_maximo() and _tiros % 5 == 0:
+		estourar(jogo.jogador.plano(), 10, dados.dano, Principal.SEMENTE)
 	var garfo := jogo.jogador.plano() + direcao * SAIDA * 1.6
 	jogo.fagulhas.jorrar(Vector3(garfo.x, 1.3, garfo.y), direcao, 0.5, 2, Fagulhas.POEIRA, 3.0, 0.08, 0.25, 3.0)
 	for i: int in dados.sementes:

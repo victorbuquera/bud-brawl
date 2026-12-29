@@ -164,10 +164,10 @@ func _montar_pracas(pintura: Malha) -> void:
 			n += 1
 
 
+## Não bloqueia: parece com as mudas do jogador, que também são atravessáveis.
 func _pe(pintura: Malha, onde: Vector3) -> void:
 	pintura.transformacao = Transform3D(Basis(Vector3.UP, onde.x * 1.7 + onde.z), onde)
 	Planta.pe(pintura)
-	obstaculos.append(Rect2(Vector2(onde.x, onde.z) - Vector2.ONE * 0.4, Vector2.ONE * 0.8))
 
 
 func _caixa_de_pizza(pintura: Malha, onde: Vector3) -> void:

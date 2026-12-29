@@ -10,7 +10,7 @@ const NIVEIS: Array[Dictionary] = [
 	{ "nuvens": 2, "intervalo": 2.3, "raio": 2.4, "dano": 1.3, "texto": "Maiores e bem mais fortes.\nTem nacho pedindo água." },
 	{ "nuvens": 3, "intervalo": 2.1, "raio": 2.8, "dano": 1.6, "texto": "Três nuvens enormes.\nChamaram os bombeiros." },
 ]
-const MAXIMO := 12
+const MAXIMO := 16
 const DURACAO := 3.8
 const ENTRE_TOSSES := 0.45
 const LERDEZA := 0.7
@@ -81,6 +81,10 @@ func apresentacao() -> String:
 
 func proxima_evolucao() -> String:
 	return NIVEIS[nivel + 1].texto if nivel + 1 < NIVEIS.size() else ""
+
+
+func bonus_maximo() -> String:
+	return "As nuvens duram 60% mais."
 
 
 func evoluir() -> void:
@@ -165,7 +169,7 @@ func _nova(onde: Vector2, rumo: Vector2, rapidez: float, raio: float, dano: floa
 		n.rapidez = rapidez
 		n.raio = raio
 		n.dano = dano
-		n.resta = DURACAO
+		n.resta = DURACAO * (1.6 if no_maximo() else 1.0)
 		n.idade = 0.0
 		n.tamanho = 0.3
 		n.tosse = 0.2

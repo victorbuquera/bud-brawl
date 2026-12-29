@@ -6,7 +6,10 @@ enum Fase { ESPERA, TRANCADO, VALENDO }
 
 const PRIMEIRO := 75.0
 const INTERVALO := 80.0
-const AGUENTAR := 30.0
+## O primeiro é curto; cada baú aberto deixa o seguinte mais longo.
+const AGUENTAR := 12.0
+const MAIS_A_CADA := 4.0
+const AGUENTAR_MAXIMO := 28.0
 const RAIO := 4.5
 const TOLERANCIA := 3.0
 const ENTRE_ONDAS := 9.0
@@ -23,6 +26,7 @@ var _onda := 0.0
 var _idade := 0.0
 var _zona := MeshInstance3D.new()
 var _bau := MeshInstance3D.new()
+var _contador := Label3D.new()
 
 
 func _ready() -> void:
@@ -43,6 +47,18 @@ func _ready() -> void:
 		no.material_override = material
 		no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(no)
+	_contador.font_size = 150
+	_contador.outline_size = 44
+	_contador.pixel_size = 0.011
+	_contador.outline_modulate = Tela.ESCURO
+	_contador.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	# Sempre por cima da horda, que se amontoa em volta do baú.
+	_contador.no_depth_test = true
+	_contador.render_priority = 2
+	_contador.outline_render_priority = 1
+	# No chão, à frente do baú: em cima brigaria com a barra de vida e os avisos.
+	_contador.position = Vector3(0, 0.4, 2.9)
+	add_child(_contador)
 	limpar()
 
 
@@ -55,6 +71,7 @@ func avancar(dt: float) -> void:
 	_idade += dt
 	_bau.rotation.y = sin(_idade * 2.0) * 0.25
 	_zona.rotation.y = _idade * (0.8 if fase == Fase.VALENDO else 0.2)
+	_contador.visible = fase == Fase.VALENDO
 	var dentro := jogo.jogador.position.distance_to(position) <= RAIO
 	match fase:
 		Fase.ESPERA:
@@ -65,14 +82,25 @@ func avancar(dt: float) -> void:
 			_espera -= dt
 			if dentro:
 				fase = Fase.VALENDO
-				resta = AGUENTAR
+				resta = aguentar()
 				_fora = 0.0
 				_onda = 0.0
-				jogo.avisar("Aguente %d segundos\nna zona do baú!" % AGUENTAR, 3.0, preload("res://icones/bau.svg"), Tela.PERIGO)
+				jogo.avisar("Aguente %d segundos\nna zona do baú!" % aguentar(), 3.0, preload("res://icones/bau.svg"), Tela.PERIGO)
 			elif _espera <= 0.0:
 				_descansar(INTERVALO)
 		Fase.VALENDO:
 			_valer(dentro, dt)
+			_contar(dentro)
+
+
+func aguentar() -> float:
+	return minf(AGUENTAR_MAXIMO, AGUENTAR + MAIS_A_CADA * feitos)
+
+
+## Segundos que faltam, à frente do baú; fora da zona, quanto resta para voltar.
+func _contar(dentro: bool) -> void:
+	_contador.text = str(ceili(resta)) if dentro else "VOLTE! %d" % ceili(TOLERANCIA - _fora)
+	_contador.modulate = Tela.PERIGO if not dentro else Tela.VERDE if resta <= 3.0 else Tela.OURO
 
 
 func _valer(dentro: bool, dt: float) -> void:
@@ -91,7 +119,7 @@ func _valer(dentro: bool, dt: float) -> void:
 	if _onda <= 0.0:
 		_onda = ENTRE_ONDAS
 		jogo.sons.tocar("cerco")
-		jogo.horda.cercar(Vector2(position.x, position.z), RAIO + 3.5, 14 + 3 * feitos)
+		jogo.horda.cercar(Vector2(position.x, position.z), RAIO + 3.5, 10 + 4 * feitos)
 	if resta <= 0.0:
 		feitos += 1
 		var onde := Vector2(position.x, position.z)

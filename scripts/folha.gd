@@ -24,11 +24,13 @@ const MAXIMO_DE_FOLHAS := 3
 ## Dentes da serra em cada lado de uma ponta.
 const DENTES := 5
 const ENTRE_LASCAS := 0.07
+const ENTRE_LAMINAS := 0.35
 const VELOCIDADE_ORBITA := 2.6
 const VELOCIDADE_GIRO := 6.0
 
 var _orbita := 0.0
 var _lasca := 0.0
+var _lamina := 0.0
 var _material := Malha.material()
 var _figuras: Array[MeshInstance3D] = []
 
@@ -73,6 +75,10 @@ func equipar() -> void:
 
 func desequipar() -> void:
 	jogo.horda.definir_folha(PackedVector2Array(), Vector2.ZERO, 0.0, 0.0, false, 1)
+
+
+func bonus_maximo() -> String:
+	return "As folhas soltam lâminas pelas pontas."
 
 
 func evoluir() -> void:
@@ -145,6 +151,12 @@ func avancar(dt: float) -> void:
 	if _lasca <= 0.0:
 		_lasca = ENTRE_LASCAS
 		_soltar_lasca()
+	_lamina -= dt
+	if no_maximo() and _lamina <= 0.0:
+		_lamina = ENTRE_LAMINAS
+		for i in quantas():
+			var ponta := pontas(_dados())[0].rotated(-rotation.y)
+			jogo.horda.atirar(lugar(i) + ponta, ponta.normalized(), 12.0, _dados().dano, 0.4, Principal.LAMINA)
 
 
 func quantas() -> int:

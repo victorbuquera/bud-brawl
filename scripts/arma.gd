@@ -3,6 +3,18 @@ extends Node3D
 ## Base das armas do personagem. Para criar outra, estenda esta classe e
 ## coloque um ItemArma dela no mapa.
 
+## Nome de cada número da tabela NIVEIS na carta; contagens viram "1 → 2".
+const CONTAGENS := {
+	"sementes": "Sementes", "mudas": "Mudas", "folhas": "Folhas", "pontas": "Pontas", "nuvens": "Nuvens", "vasos": "Vasos",
+	"galhos": "Galhos", "unidades": "Moedores", "saltos": "Alvos", "cortes": "Cortes", "jatos": "Jatos", "batidas": "Batidas",
+}
+const MEDIDAS := {
+	"dano": "Dano", "alcance": "Alcance", "raio": "Tamanho", "tamanho": "Tamanho", "orbita": "Órbita", "meia_abertura": "Largura",
+	"forca": "Empurrão", "recuo": "Empurrão", "rapidez": "Velocidade", "tempo": "Duração",
+}
+## Segundos de espera: quanto menor, mais rápido.
+const ESPERAS := { "intervalo": "Ritmo", "recarga": "Ritmo", "cadencia": "Tiro das mudas" }
+
 var jogo: Principal
 var nivel := 0
 
@@ -32,6 +44,47 @@ func apresentacao() -> String:
 ## Texto do cartão de evolução; vazio quando a arma já está no máximo.
 func proxima_evolucao() -> String:
 	return ""
+
+
+## O que o próximo nível melhora, tirado da tabela da arma para a carta não
+## prometer nada diferente do que acontece.
+func melhora() -> String:
+	var niveis: Array = get_script().get_script_constant_map().get("NIVEIS", [])
+	if nivel + 1 >= niveis.size():
+		return ""
+	var antes: Dictionary = niveis[nivel]
+	var depois: Dictionary = niveis[nivel + 1]
+	var partes := PackedStringArray()
+	for chave: String in depois:
+		if chave == "texto" or antes[chave] == depois[chave]:
+			continue
+		if chave in CONTAGENS:
+			partes.append("%s %d → %d" % [CONTAGENS[chave], antes[chave], depois[chave]])
+		elif chave == "meia_abertura" and depois[chave] >= PI:
+			partes.append("Acerta em toda a volta")
+		else:
+			var razao: float = float(antes[chave]) / depois[chave] if chave in ESPERAS else float(depois[chave]) / antes[chave]
+			partes.append("%s %+d%%" % [ESPERAS.get(chave, MEDIDAS.get(chave, chave)), roundi((razao - 1.0) * 100.0)])
+	# Espaço que não quebra: cada ganho fica inteiro na mesma linha.
+	return "  · ".join(Array(partes).map(func(p: String) -> String: return p.replace(" ", "\u00a0")))
+
+
+## Efeito que só existe no último nível, escrito na carta que leva até ele.
+func bonus_maximo() -> String:
+	return ""
+
+
+## As fusões, sem níveis, ficam de fora: já são o prêmio.
+func no_maximo() -> bool:
+	return maximo() > 0 and nivel >= maximo()
+
+
+## Tiros em roda, para os estouros de nível máximo.
+func estourar(onde: Vector2, quantos: int, dano: float, tipo: int, duracao := 0.45) -> void:
+	var inicio := randf() * TAU
+	for i in quantos:
+		var rumo := Vector2.from_angle(inicio + TAU * i / quantos)
+		jogo.horda.atirar(onde + rumo * 0.3, rumo, 12.0, dano, duracao, tipo)
 
 
 ## Malha mostrada enquanto a arma está no chão, esperando ser achada.

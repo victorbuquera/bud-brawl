@@ -12,8 +12,8 @@ const MOLHADA := Color("3a241a")
 ## O que aparece na loja quando a melhoria é comprada: peça, lugar e giro.
 const OBJETOS := {
 	"vida": ["display-bread", Vector3(-4.9, 0, 1.0), 0.35],
-	"dano": ["mannequin", Vector3(-2.75, 0, 1.3), 0.3],
-	"passo": ["clothing-table", Vector3(2.9, 0, 1.3), -0.2],
+	"dano": ["mannequin", Vector3(-3.2, 0, 1.3), 0.3],
+	"passo": ["clothing-table", Vector3(3.5, 0, 1.6), -0.2],
 	"esquiva": ["clothing-rack", Vector3(4.7, 0, -1.7), 0.0],
 	"entrega": ["shelf-boxes", Vector3(-4.7, 0, -1.7), 0.0],
 	"chance": ["gacha-machine", Vector3(5.2, 0, 1.0), -0.3],
@@ -75,10 +75,17 @@ func _process(dt: float) -> void:
 
 func mostrar_estufa(sim: bool, ja := false) -> void:
 	_na_estufa = sim
-	_bud.position = Vector3(ESTUFA - 5.0, 0, 0.9) if sim else Vector3(0, 0, -1.4)
+	_bud.position = Vector3(ESTUFA - 5.0, 0, 0.9) if sim else Vector3(0, 0.25, -0.7)
 	_bud.rotation.y = 0.5 if sim else 0.0
 	if ja:
-		_camera.look_at_from_position(Vector3(ESTUFA if sim else 0.0, 7.6, 20.5), Vector3(ESTUFA if sim else 0.0, 1.35, -0.6))
+		_enquadrar(ESTUFA if sim else 0.0)
+
+
+## Deitada, a vitrine é quase quadrada: a câmera desce e olha para as prateleiras
+## altas, em vez de encher o quadro de chão.
+func _enquadrar(x: float) -> void:
+	var larga := clampf((size.x / maxf(size.y, 1.0) - 1.0) / 1.1, 0.0, 1.0)
+	_camera.look_at_from_position(Vector3(x, lerpf(5.6, 7.0, larga), 20.5), Vector3(x, lerpf(3.9, 1.85, larga), -0.6))
 
 
 func atualizar(progresso: Progresso) -> void:
@@ -122,24 +129,27 @@ func _ligar() -> void:
 ## Desenha no tamanho real da tela do aparelho, não no da interface esticada.
 func _medir() -> void:
 	if is_visible_in_tree() and size.x > 1.0:
+		_enquadrar(_camera.position.x)
 		_tela.size = Vector2i((size * get_viewport().get_final_transform().get_scale()).max(Vector2(16, 16)))
 
 
 func _montar_loja() -> void:
-	var miudas := SurfaceTool.new()
 	var moveis := SurfaceTool.new()
-	_comodo(miudas, "floor.glb", 0.0)
-	_por(miudas, "shelf-bags.glb", Vector3(-2.3, 0, -1.8), 0.0, MIUDO)
-	_por(miudas, "shelf-end.glb", Vector3(2.4, 0, -1.8), 0.0, MIUDO)
-	_por(miudas, "cash-register.glb", Vector3(0, 0, 0.5), 0.0, MIUDO)
-	_por(moveis, "rug_oval_B.gltf", Vector3(0, 0, 2.6), 0.0, 1.1)
-	_figura(miudas.commit(), _kenney)
+	_por(moveis, "rug_oval_B.gltf", Vector3(0, 0, 3.0), 0.0, 1.25)
 	_figura(moveis.commit(), _kaykit)
-	var pintura := Malha.new()
-	placa(pintura, Transform3D(Basis.IDENTITY, Vector3(0, 3.35, -2.0)), 1.0)
-	# Fundo alto, que só aparece com o aparelho deitado.
-	pintura.caixa(Vector3(ESTUFA * 0.5, 6.0, -3.6), Vector3(40, 12, 0.2), Color("3a3352"))
-	_figura(pintura.pronta(), _pintado)
+	var m := Malha.new()
+	_piso(m, 0.0, Color("a8683c"))
+	_parede(m, 0.0, Color("2f6b50"), Color("7c4a2c"))
+	placa(m, Transform3D(Basis.IDENTITY, Vector3(0, 3.5, -2.8)), 0.95)
+	for lado: float in [-1.0, 1.0]:
+		for andar: float in [2.75, 5.0, 7.0]:
+			_prateleira(m, Vector3(lado * 3.35, andar, -2.6), int(andar * 4.0 + lado))
+	_luzinhas(m, 0.0, 4.55)
+	_luzinhas(m, 0.0, 8.6)
+	_balcao(m)
+	_figura(m.pronta(), _pintado)
+	_letreiro("DISPENSÁRIO", Vector3(0, 6.6, -2.7), Color("8cf07a"), Color("14532d"))
+	_letreiro("DO BUD", Vector3(0, 5.6, -2.7), Color("ffd23f"), Color("8a4b10"))
 	for chave: String in OBJETOS:
 		var dados: Array = OBJETOS[chave]
 		var st := SurfaceTool.new()
@@ -152,32 +162,131 @@ func _montar_loja() -> void:
 
 
 func _montar_estufa() -> void:
-	var miudas := SurfaceTool.new()
 	var moveis := SurfaceTool.new()
-	_comodo(miudas, "floor-wood.glb", ESTUFA)
 	for i in 3:
 		_por(moveis, "table_medium_long.gltf", Vector3(ESTUFA + (i - 1) * 3.0, 0, -0.7), 0.0, 1.0)
-	_figura(miudas.commit(), _kenney)
 	_figura(moveis.commit(), _kaykit)
-	var pintura := Malha.new()
+	var m := Malha.new()
+	_piso(m, ESTUFA, Color("8a7a5c"))
+	_vidraca(m)
 	for lado: float in [-1.0, 1.0]:
-		# Lâmpadas de cultivo penduradas em cima da bancada.
+		# Placas de cultivo penduradas em cima da bancada.
 		var x := ESTUFA + lado * 2.4
-		pintura.caixa(Vector3(x, 3.55, -0.9), Vector3(3.6, 0.16, 0.5), Color("e9e4f5"))
-		pintura.caixa(Vector3(x, 3.45, -0.9), Vector3(3.4, 0.08, 0.4), Color("f08bff"))
+		m.caixa(Vector3(x, 3.75, -0.9), Vector3(3.7, 0.16, 0.6), Color("4a4260"))
+		m.caixa(Vector3(x, 3.65, -0.9), Vector3(3.5, 0.08, 0.5), Color("fff3c4"))
 		for ponta: float in [-1.4, 1.4]:
-			pintura.vara(Vector3(x + ponta, 3.6, -0.9), Vector3(x + ponta, 12.0, -0.9), 0.02, 0.02, 4, Color("8b84a0"))
-		pintura.transformacao = Transform3D(Basis.from_scale(Vector3.ONE * 1.3), Vector3(ESTUFA + 5.2, 0, 1.4 if lado > 0.0 else -1.7))
-		Planta.pe(pintura)
-		pintura.transformacao = Transform3D.IDENTITY
-	_figura(pintura.pronta(), _pintado)
+			m.vara(Vector3(x + ponta, 3.8, -0.9), Vector3(x + ponta, 14.0, -0.9), 0.02, 0.02, 4, Color("4a4260"))
+		for z: float in [-1.9, 1.5]:
+			m.transformacao = Transform3D(Basis.from_scale(Vector3.ONE * 1.35), Vector3(ESTUFA + lado * 5.6, 0, z))
+			if lado > 0.0 or z < 0.0:
+				Planta.pe(m)
+		for y: float in [4.7, 7.2]:
+			_pendurada(m, Vector3(ESTUFA + lado * (4.9 if y < 5.0 else 2.2), y, -2.3))
+	m.transformacao = Transform3D.IDENTITY
+	_figura(m.pronta(), _pintado)
 
 
-func _comodo(st: SurfaceTool, piso: String, x: float) -> void:
-	for i in 6:
-		for j in 5:
-			_por(st, piso, Vector3(x - 7.5 + i * 3.0, 0, -1.5 + j * 3.0), 0.0, MIUDO)
-		_por(st, "wall.glb", Vector3(x - 7.5 + i * 3.0, 0, -3.0), 0.0, MIUDO)
+## Tábuas mais claras perto do meio, como se a luz do teto caísse ali.
+static func _piso(m: Malha, x: float, cor: Color) -> void:
+	for i in 12:
+		for j in 7:
+			var onde := Vector3(x - 8.25 + i * 1.5, -0.05, -2.0 + j * 2.0)
+			var tom := cor.darkened(0.08 * ((i * 5 + j * 3) % 3))
+			m.caixa(onde, Vector3(1.44, 0.1, 1.94), _iluminar(tom, Vector2(onde.x - x, onde.z - 1.0).length() / 9.0))
+	m.caixa(Vector3(x, -0.12, 4.0), Vector3(18, 0.1, 15), cor.darkened(0.6))
+
+
+static func _iluminar(cor: Color, longe: float) -> Color:
+	return cor.lightened(0.22).lerp(cor.darkened(0.5), clampf(longe, 0.0, 1.0))
+
+
+static func _parede(m: Malha, x: float, cor: Color, madeira: Color) -> void:
+	for i in 18:
+		var k := x - 8.5 + i
+		var longe := absf(k - x) / 9.0
+		m.caixa(Vector3(k, 0.8, -3.0), Vector3(0.95, 1.6, 0.16), _iluminar(madeira.darkened(0.1 * (i % 2)), longe))
+		for j in 6:
+			var y := 2.6 + j * 2.0
+			m.caixa(Vector3(k, y, -3.1), Vector3(1.0, 2.0, 0.1), _iluminar(cor.darkened(0.05 * (i % 2)), Vector2(k - x, (y - 4.0) * 0.8).length() / 9.0))
+	m.caixa(Vector3(x, 1.65, -2.95), Vector3(18, 0.14, 0.24), madeira.lightened(0.25))
+
+
+## Parede de vidro com mato do lado de fora.
+static func _vidraca(m: Malha) -> void:
+	for i in 9:
+		var x := ESTUFA - 8.0 + i * 2.0
+		for j in 6:
+			var y := 1.7 + j * 2.1
+			m.caixa(Vector3(x, y, -3.2), Vector3(2.0, 2.1, 0.05), _iluminar(Color("8fd3c4"), Vector2(x - ESTUFA, y - 4.0).length() / 14.0))
+			m.caixa(Vector3(x, y - 1.05, -3.0), Vector3(2.0, 0.12, 0.12), Color("f4f1ea"))
+		m.caixa(Vector3(x - 1.0, 6.0, -3.0), Vector3(0.12, 13.0, 0.14), Color("f4f1ea"))
+		m.transformacao = Transform3D(Basis.from_scale(Vector3(1.5, 1.2 + 0.4 * (i % 3), 0.3)), Vector3(x, 0.6, -3.1))
+		Planta.saia(m, 0.7, 0.9, 5, 0.3, i)
+		m.transformacao = Transform3D.IDENTITY
+	m.caixa(Vector3(ESTUFA, 0.35, -2.95), Vector3(18, 0.7, 0.3), Color("b5623c"))
+
+
+## Tábua com potes de flor de várias cores.
+static func _prateleira(m: Malha, onde: Vector3, sorte: int) -> void:
+	m.caixa(onde, Vector3(3.3, 0.12, 0.6), Color("c98a52"))
+	for lado: float in [-1.3, 1.3]:
+		m.caixa(onde + Vector3(lado, -0.18, 0.05), Vector3(0.1, 0.3, 0.4), Color("6b3f25"))
+	for i in 5:
+		_pote(m, onde + Vector3((i - 2) * 0.62, 0.06, 0.05), [Color("7cc95a"), Color("8f66dc"), Color("c8f04a"), Color("4fa84a")][(i * 3 + sorte) % 4], 0.8 + 0.2 * ((i + sorte) % 2))
+
+
+static func _pote(m: Malha, onde: Vector3, cor: Color, alto: float) -> void:
+	m.vara(onde, onde + Vector3.UP * 0.5 * alto, 0.22, 0.22, 8, Color("d5eee6"))
+	m.vara(onde + Vector3.UP * 0.06, onde + Vector3.UP * 0.4 * alto, 0.232, 0.232, 8, cor)
+	m.vara(onde + Vector3.UP * 0.5 * alto, onde + Vector3.UP * (0.5 * alto + 0.1), 0.2, 0.2, 8, Color("e8b04a"))
+	m.caixa(onde + Vector3(0, 0.23 * alto, 0.225), Vector3(0.2, 0.15, 0.03), Color("fdf6e6"))
+
+
+static func _balcao(m: Malha) -> void:
+	m.caixa(Vector3(0, 0.6, 0.7), Vector3(4.4, 1.2, 0.9), Color("8a5230"))
+	for i in 5:
+		m.caixa(Vector3((i - 2) * 0.86, 0.62, 1.17), Vector3(0.74, 0.86, 0.06), Color("3f9e5b") if i % 2 else Color("f4e6c4"))
+	m.caixa(Vector3(0, 1.26, 0.72), Vector3(4.7, 0.14, 1.15), Color("e0a566"))
+	for i in 3:
+		_pote(m, Vector3(-1.95 + i * 0.52, 1.33, 0.8), [Color("8f66dc"), Color("7cc95a"), Color("c8f04a")][i], 1.0)
+	# Balança e caixa registradora.
+	m.caixa(Vector3(1.6, 1.5, 0.7), Vector3(0.9, 0.36, 0.7), Color("e8505b"))
+	m.caixa(Vector3(1.6, 1.82, 0.5), Vector3(0.7, 0.34, 0.16), Color("2c3a4f"))
+	m.caixa(Vector3(1.6, 1.84, 0.59), Vector3(0.54, 0.2, 0.02), Color("8cf07a"))
+	m.caixa(Vector3(1.6, 1.6, 1.04), Vector3(0.7, 0.08, 0.05), Color("ffd23f"))
+
+
+## Fio de lâmpadas em barriga, de ponta a ponta da parede.
+static func _luzinhas(m: Malha, x: float, altura: float) -> void:
+	var antes := Vector3(x - 8.0, altura, -2.7)
+	for i in range(1, 33):
+		var parte := i / 8.0
+		var p := Vector3(x - 8.0 + i * 0.5, altura - 0.45 * sin(fmod(parte, 1.0) * PI), -2.7)
+		m.vara(antes, p, 0.02, 0.02, 3, Color("21182f"))
+		if i % 2:
+			m.bola(p + Vector3.DOWN * 0.12, Vector3(0.1, 0.13, 0.1), 6, 4, [Color("ffe58a"), Color("ff9a5c"), Color("8cf07a")][i / 2 % 3])
+		antes = p
+
+
+static func _pendurada(m: Malha, onde: Vector3) -> void:
+	m.transformacao = Transform3D(Basis.IDENTITY, onde)
+	m.vara(Vector3(0, 0.3, 0), Vector3(0, 8, 0), 0.02, 0.02, 3, Color("4a4260"))
+	m.vara(Vector3.ZERO, Vector3(0, 0.4, 0), 0.25, 0.42, 9, Color("f59a66"))
+	Planta.saia(m, 0.4, 0.8, 6, -0.5)
+	Planta.saia(m, 0.5, 0.6, 5, 0.2, 0.5)
+	m.transformacao = Transform3D.IDENTITY
+
+
+func _letreiro(texto: String, onde: Vector3, cor: Color, borda: Color) -> void:
+	var l := Label3D.new()
+	l.text = texto
+	l.font_size = 110
+	l.outline_size = 34
+	l.pixel_size = 0.0082
+	l.modulate = cor
+	l.outline_modulate = borda
+	l.position = onde
+	_tela.add_child(l)
 
 
 ## Letreiro com a folha, usado dentro da loja e na fachada.
