@@ -713,7 +713,8 @@ func _soltar_fagulhas(golpes: PackedFloat32Array, dt: float) -> void:
 		fagulhas.estourar(Vector3(golpes[i * 4], 0.8, golpes[i * 4 + 1]), 2, Fagulhas.FOGO if fogo else Fagulhas.MIGALHAS, 2.6, 0.09, 0.3, -1.0 if fogo else 7.0)
 	if horda.ouro() > _ouro_visto:
 		sons.tocar("ouro")
-		fagulhas.estourar(jogador.position + Vector3.UP * 0.9, 5, Fagulhas.OURO, 2.4, 0.1, 0.45, 3.0)
+		tela.marcas.ganhar_ouro(horda.ouro() - _ouro_visto)
+		fagulhas.estourar(jogador.position + Vector3.UP * 0.9, 9, Fagulhas.OURO, 3.2, 0.14, 0.55, 3.0)
 	elif horda.experiencia() > _experiencia_vista:
 		sons.gema()
 		fagulhas.estourar(jogador.position + Vector3.UP * 0.7, 3, Fagulhas.BRILHO, 2.0, 0.09, 0.4, 2.0)

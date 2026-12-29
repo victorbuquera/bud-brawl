@@ -939,6 +939,21 @@ func _testar_pausa() -> void:
 	jogo.reiniciar()
 
 
+func _testar_ouro_visivel() -> void:
+	jogo.reiniciar()
+	for i in 6:
+		jogo.horda.soltar_ouro(Vector2.from_angle(i) * 5.0, 1 + i % 2)
+	await esperar(0.2)
+	jogo.horda.soltar_ouro(Vector2.ZERO, 5)
+	jogo.horda.soltar_ouro(Vector2(0.2, 0), 7)
+	await esperar(0.15)
+	var marcas: Marcas = jogo.tela.marcas
+	verificar("o ouro pego aparece somado em cima do herói", marcas._idade_ganho < 1.0 and marcas._ganho == jogo.horda.ouro() and marcas._ganho >= 12)
+	await foto("ouro")
+	await esperar(1.6)
+	verificar("o aviso de ouro some sozinho", marcas._idade_ganho >= 1.0 and jogo.tela._ficha_ouro.scale.is_equal_approx(Vector2.ONE))
+
+
 func _testar_loja_na_pausa() -> void:
 	jogo.progresso = Progresso.new()
 	jogo.reiniciar()
@@ -1281,6 +1296,7 @@ func _rodar() -> void:
 	await _testar_jardinagem()
 	await _testar_loja()
 	await _testar_pausa()
+	await _testar_ouro_visivel()
 	await _testar_loja_na_pausa()
 	await _testar_melhorias()
 	await _testar_tesoura()

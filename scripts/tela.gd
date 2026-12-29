@@ -31,6 +31,9 @@ var _margem := MarginContainer.new()
 var _nivel := Label.new()
 var _experiencia := ProgressBar.new()
 var _ouro := Label.new()
+var _ficha_ouro: PanelContainer
+var _ouro_na_tela := 0
+var _pulo_ouro: Tween
 var _abates := Label.new()
 var _relogio := Label.new()
 var _numeros := Label.new()
@@ -131,12 +134,16 @@ func _montar_topo(coluna: Control) -> void:
 		var ficha := _solta(PanelContainer.new())
 		ficha.add_theme_stylebox_override("panel", caixa(Color(FUNDO, 0.88), Color("7a5cb5"), 2, 14, 4))
 		contas.add_child(ficha)
+		if par[1] == _ouro:
+			_ficha_ouro = ficha
+			ficha.add_theme_stylebox_override("panel", caixa(Color(Color("4a3a16"), 0.94), OURO, 3, 16, 5))
 		var dentro := _solta(HBoxContainer.new())
 		ficha.add_child(dentro)
-		dentro.add_child(_imagem(load("res://icones/%s.svg" % par[0]), 28))
-		_texto(par[1], 19)
+		dentro.add_child(_imagem(load("res://icones/%s.svg" % par[0]), 32 if par[1] == _ouro else 28))
+		_texto(par[1], 24 if par[1] == _ouro else 19)
 		par[1].custom_minimum_size.x = 34
 		dentro.add_child(par[1])
+	_ouro.add_theme_color_override("font_color", OURO)
 	_texto(_relogio, 32)
 	_relogio.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	topo.add_child(_relogio)
@@ -223,10 +230,22 @@ func _botao_do_painel(linha: Control, texto: String, ao_clicar: Callable) -> voi
 	linha.add_child(b)
 
 
+func _pular_ouro() -> void:
+	if _pulo_ouro != null and _pulo_ouro.is_running():
+		return
+	_ficha_ouro.pivot_offset = _ficha_ouro.size * Vector2(0, 0.5)
+	_pulo_ouro = create_tween()
+	_pulo_ouro.tween_property(_ficha_ouro, "scale", Vector2.ONE * 1.16, 0.07)
+	_pulo_ouro.tween_property(_ficha_ouro, "scale", Vector2.ONE, 0.16)
+
+
 func placar(nivel: int, abates: int, ouro: int, segundos: int) -> void:
 	_nivel.text = "Nível %d" % nivel
 	_abates.text = str(abates)
 	_ouro.text = str(ouro)
+	if ouro > _ouro_na_tela:
+		_pular_ouro()
+	_ouro_na_tela = ouro
 	_relogio.text = _tempo(segundos)
 
 

@@ -12,6 +12,8 @@ const ALTURA_VIDA := 2.6
 const ESCURO := Color("21182f")
 ## O dano de 1 aparece como 10: números maiores dão mais gosto de ver.
 const ESCALA_DANO := 10.0
+const OURO := Color("ffd23f")
+const DURACAO_OURO := 1.3
 
 var fonte: Font
 var _onde := PackedVector3Array()
@@ -26,6 +28,9 @@ var _vida := 1.0
 var _vida_atrasada := 1.0
 var _alvo: Variant = null
 var _prazo := 0.0
+var _ganho := 0
+var _idade_ganho := 1.0
+var _pulo_ganho := 0.0
 
 
 func _init() -> void:
@@ -37,6 +42,8 @@ func limpar() -> void:
 	for lista: Variant in [_onde, _textos, _cores, _idades, _tamanhos, _larguras]:
 		lista.clear()
 	_vida_atrasada = 1.0
+	_ganho = 0
+	_idade_ganho = 1.0
 
 
 func total() -> int:
@@ -57,6 +64,13 @@ func golpear(golpes: PackedFloat32Array) -> void:
 		_idades.append(0.0)
 
 
+## Moedas pegas em seguida somam num número só, em vez de uma pilha de "+1".
+func ganhar_ouro(quanto: int) -> void:
+	_ganho = quanto + (_ganho if _idade_ganho < 0.7 else 0)
+	_idade_ganho = 0.0
+	_pulo_ganho = 1.0
+
+
 func atualizar(dt: float, camera: Camera3D, jogador: Vector3, vida: float, alvo: Variant, prazo: float) -> void:
 	_camera = camera
 	_jogador = jogador
@@ -64,6 +78,8 @@ func atualizar(dt: float, camera: Camera3D, jogador: Vector3, vida: float, alvo:
 	_vida_atrasada = maxf(vida, _vida_atrasada - dt * 0.35)
 	_alvo = alvo
 	_prazo = prazo
+	_idade_ganho = minf(1.0, _idade_ganho + dt / DURACAO_OURO)
+	_pulo_ganho = maxf(0.0, _pulo_ganho - dt * 6.0)
 	for i in range(_idades.size() - 1, -1, -1):
 		_idades[i] += dt / DURACAO
 		if _idades[i] >= 1.0:
@@ -85,6 +101,8 @@ func _draw() -> void:
 		return
 	_desenhar_numeros()
 	_desenhar_vida()
+	if _idade_ganho < 1.0:
+		_desenhar_ganho()
 	if _alvo != null:
 		_desenhar_seta(_alvo)
 
@@ -120,6 +138,20 @@ func _desenhar_vida() -> void:
 	draw_rect(Rect2(canto, VIDA * Vector2(_vida_atrasada, 1)), Color("fff3d0"))
 	draw_rect(Rect2(canto, VIDA * Vector2(_vida, 1)), cor)
 	draw_rect(Rect2(canto, VIDA * Vector2(_vida, 0.35)), Color(1, 1, 1, 0.35))
+
+
+func _desenhar_ganho() -> void:
+	var texto := "+%d" % _ganho
+	var largura := fonte.get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, CORPO).x
+	var some := clampf((1.0 - _idade_ganho) * 3.0, 0.0, 1.0)
+	var escala := minf(1.6, 1.0 + _ganho * 0.012) + 0.35 * _pulo_ganho
+	var p := _camera.unproject_position(_jogador + Vector3.UP * ALTURA_VIDA) - Vector2(0, 34 + 26 * maxf(0.0, _idade_ganho - 0.6))
+	draw_set_transform(p, 0.0, Vector2.ONE * escala)
+	var lugar := Vector2(18 - largura * 0.5, 0)
+	draw_texture_rect(preload("res://icones/ouro.svg"), Rect2(lugar + Vector2(-38, -27), Vector2(34, 34)), false, Color(1, 1, 1, some))
+	draw_string_outline(fonte, lugar, texto, HORIZONTAL_ALIGNMENT_LEFT, -1, CORPO, 11, Color(ESCURO, some))
+	draw_string(fonte, lugar, texto, HORIZONTAL_ALIGNMENT_LEFT, -1, CORPO, Color(OURO, some))
+	draw_set_transform(Vector2.ZERO)
 
 
 func _desenhar_seta(alvo: Vector3) -> void:

@@ -62,7 +62,7 @@ static func moeda() -> ArrayMesh:
 	var m := Malha.new()
 	var uv := Vector2(0, 0.6)
 	m.transformacao = Transform3D(Basis(Vector3.RIGHT, -0.75), Vector3.ZERO)
-	for anel: Array in [[0.2, 0.045, Color("ffc42e"), Color("d98a12")], [0.12, 0.06, Color("fff0a0"), Color("ffd23f")]]:
+	for anel: Array in [[0.34, 0.03, Color("5a3208"), Color("5a3208")], [0.29, 0.06, Color("ffc42e"), Color("d98a12")], [0.17, 0.085, Color("fff6c2"), Color("ffd23f")]]:
 		var roda := PackedVector2Array()
 		for i in 8:
 			roda.append(Vector2.from_angle(TAU * (i + 0.5) / 8) * anel[0])
