@@ -17,6 +17,8 @@ constexpr float RAIO_TIRO = 0.14f;
 constexpr float DURACAO_FOGO = 2.5f;
 constexpr float DANO_FOGO = 0.7f;
 constexpr float RECUO_TIRO = 4.0f;
+// Uma gema colada ao obstáculo ficaria escondida atrás dele na tela.
+constexpr float RAIO_GEMA = 0.9f;
 constexpr float RAIO_ATRACAO = 2.4f;
 constexpr float RAIO_COLETA = 0.55f;
 // Limita o custo quando muitos inimigos se espremem no mesmo canto.
@@ -28,6 +30,8 @@ void HordaNucleo::configurar(int nova_capacidade, float nova_meia_arena) {
 	meia_arena = nova_meia_arena;
 	lado = (int)std::ceil(meia_arena * 2 / TAMANHO_CELULA) + 1;
 	inicio.assign((size_t)lado * lado + 1, 0);
+	obstaculos.clear();
+	obstaculos_da_celula.assign((size_t)lado * lado, {});
 	for (auto *v : { &x, &z, &dir_x, &dir_z, &recuo_x, &recuo_z, &vida, &brilho, &espera, &fase, &velocidade, &fogo })
 		v->reserve(capacidade);
 	tipo.reserve(capacidade);
@@ -115,6 +119,94 @@ void HordaNucleo::remover(int i) {
 
 int HordaNucleo::celula(float v) const {
 	return std::clamp((int)((v + meia_arena) / TAMANHO_CELULA), 0, lado - 1);
+}
+
+void HordaNucleo::definir_obstaculos(const std::vector<Obstaculo> &novos) {
+	obstaculos.assign(novos.begin(), novos.begin() + std::min<size_t>(novos.size(), 255));
+	for (auto &c : obstaculos_da_celula)
+		c.clear();
+	for (size_t k = 0; k < obstaculos.size(); k++) {
+		const Obstaculo &o = obstaculos[k];
+		constexpr float folga = std::max(RAIO_JOGADOR + 0.1f, RAIO_GEMA);
+		for (int gz = celula(o.z - o.meio_z - folga); gz <= celula(o.z + o.meio_z + folga); gz++)
+			for (int gx = celula(o.x - o.meio_x - folga); gx <= celula(o.x + o.meio_x + folga); gx++)
+				obstaculos_da_celula[(size_t)gz * lado + gx].push_back((uint8_t)k);
+	}
+}
+
+int HordaNucleo::afastar(float &px, float &pz, float raio) const {
+	int tocado = -1;
+	for (const uint8_t k : obstaculos_da_celula[(size_t)celula(pz) * lado + celula(px)]) {
+		const Obstaculo &o = obstaculos[k];
+		const float rx = px - o.x, rz = pz - o.z;
+		const float fora_x = std::fabs(rx) - o.meio_x, fora_z = std::fabs(rz) - o.meio_z;
+		if (fora_x >= raio || fora_z >= raio)
+			continue;
+		const float sx = rx < 0 ? -1.0f : 1.0f, sz = rz < 0 ? -1.0f : 1.0f;
+		if (fora_x > 0 && fora_z > 0) {
+			const float d = std::sqrt(fora_x * fora_x + fora_z * fora_z);
+			if (d >= raio)
+				continue;
+			px = o.x + sx * (o.meio_x + fora_x / d * raio);
+			pz = o.z + sz * (o.meio_z + fora_z / d * raio);
+		} else if (fora_x > fora_z) {
+			px = o.x + sx * (o.meio_x + raio);
+		} else {
+			pz = o.z + sz * (o.meio_z + raio);
+		}
+		tocado = k;
+	}
+	return tocado;
+}
+
+static bool cruza(const Obstaculo &o, float folga, float ax, float az, float bx, float bz) {
+	float entra = 0, sai = 1;
+	const float eixos[2][4] = { { ax - o.x, bx - ax, o.meio_x + folga }, { az - o.z, bz - az, o.meio_z + folga } };
+	for (const auto &e : eixos) {
+		if (std::fabs(e[1]) < 1e-6f) {
+			if (std::fabs(e[0]) >= e[2])
+				return false;
+			continue;
+		}
+		const float t1 = (-e[2] - e[0]) / e[1], t2 = (e[2] - e[0]) / e[1];
+		entra = std::max(entra, std::min(t1, t2));
+		sai = std::min(sai, std::max(t1, t2));
+	}
+	return entra < sai;
+}
+
+// Anda rente ao obstáculo até a quina que dá o caminho mais curto. Só escorregar
+// deixaria a horda presa atrás de um carro com o jogador bem do outro lado.
+void HordaNucleo::contornar(int i, const Obstaculo &o, float jogador_x, float jogador_z, float dt) {
+	const float folga = RAIO_INIMIGO + 0.05f;
+	const float fora_x = std::fabs(x[i] - o.x) - o.meio_x, fora_z = std::fabs(z[i] - o.z) - o.meio_z;
+	const bool na_face_x = fora_x > fora_z;
+	const float normal = na_face_x ? (x[i] < o.x ? -1.0f : 1.0f) : (z[i] < o.z ? -1.0f : 1.0f);
+	if ((na_face_x ? dir_x[i] : dir_z[i]) * normal >= 0)
+		return;
+	float melhor = 1e9f, sentido = 0;
+	for (const float s : { -1.0f, 1.0f }) {
+		float lx = na_face_x ? normal : s, lz = na_face_x ? s : normal;
+		float qx = o.x + lx * (o.meio_x + folga), qz = o.z + lz * (o.meio_z + folga);
+		float caminho = std::hypot(qx - x[i], qz - z[i]);
+		// Se da quina ainda não se vê o jogador, segue para a próxima. Medir a reta por
+		// dentro do obstáculo faria as duas faces de uma quina discordarem e prenderia o inimigo.
+		bool anda_em_x = na_face_x;
+		for (int k = 0; k < 2 && cruza(o, RAIO_INIMIGO, qx, qz, jogador_x, jogador_z); k++) {
+			(anda_em_x ? lx : lz) *= -1;
+			anda_em_x = !anda_em_x;
+			const float nx = o.x + lx * (o.meio_x + folga), nz = o.z + lz * (o.meio_z + folga);
+			caminho += std::hypot(nx - qx, nz - qz);
+			qx = nx;
+			qz = nz;
+		}
+		caminho += std::hypot(jogador_x - qx, jogador_z - qz);
+		if (caminho < melhor) {
+			melhor = caminho;
+			sentido = s;
+		}
+	}
+	(na_face_x ? z[i] : x[i]) += sentido * velocidade[i] * dt;
 }
 
 void HordaNucleo::montar_grade() {
@@ -246,6 +338,9 @@ int HordaNucleo::avancar(float dt, float jogador_x, float jogador_z) {
 		}
 		x[i] = std::clamp(nx, -meia_arena, meia_arena);
 		z[i] = std::clamp(nz, -meia_arena, meia_arena);
+		const int tocado = afastar(x[i], z[i], RAIO_INIMIGO);
+		if (tocado >= 0)
+			contornar(i, obstaculos[tocado], jogador_x, jogador_z, dt);
 
 		brilho[i] = std::max(0.0f, brilho[i] - dt * 6.0f);
 		if (fogo[i] > 0) {
@@ -375,6 +470,7 @@ bool HordaNucleo::apagar_fogo_em(float px, float pz, float raio) {
 }
 
 void HordaNucleo::soltar_gema(float px, float pz, int valor) {
+	afastar(px, pz, RAIO_GEMA);
 	if (gemas() < MAX_GEMAS) {
 		chao.push_back({ px, pz, 0, valor });
 		return;

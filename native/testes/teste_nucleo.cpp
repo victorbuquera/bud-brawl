@@ -1,5 +1,6 @@
 #include "../src/horda_nucleo.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -238,6 +239,50 @@ int main() {
 		for (int i = 0; i < 24; i++)
 			h.avancar(1 / 60.f, 0, 0);
 		VERIFICAR(h.pos_x(0) > 4.5f);
+	}
+	{
+		// Um muro entre a horda e o jogador: ninguém entra nele e todos dão a volta.
+		bud::HordaNucleo h;
+		h.configurar(200, 35);
+		h.definir_obstaculos({ { 0, 5, 2.4f, 1.0f } });
+		for (int i = 0; i < 40; i++)
+			h.adicionar(-2.0f + 0.1f * i, 9 + 0.7f * (i % 4));
+		h.definir_alvo(40);
+		bool entrou = false;
+		for (int q = 0; q < 900; q++) {
+			h.avancar(1 / 60.f, 0, 0);
+			for (int i = 0; i < h.total(); i++)
+				entrou = entrou || (std::fabs(h.pos_x(i)) < 2.4f && std::fabs(h.pos_z(i) - 5) < 1.0f);
+		}
+		int atras = 0;
+		for (int i = 0; i < h.total(); i++)
+			atras += h.pos_z(i) > 5;
+		VERIFICAR(!entrou);
+		VERIFICAR(atras == 0);
+	}
+	{
+		// De qualquer lado do obstáculo, ninguém fica preso numa quina.
+		int presos = 0;
+		for (const bud::Obstaculo &o : { bud::Obstaculo{ -28.96f, 2, 2.3f, 1.05f }, { 4, 3, 1.05f, 2.3f }, { 0, 0, 1.4f, 0.9f }, { 0, 0, 0.45f, 0.45f } })
+			for (int a = 0; a < 16; a++)
+				for (int b = 0; b < 16; b++) {
+					const float ta = a * 0.3927f, tb = b * 0.3927f + 0.05f;
+					const auto borda = [](float t, float meio, float folga) { return std::clamp(1.5f * t, -1.0f, 1.0f) * (meio + folga); };
+					const float jx = o.x + borda(std::cos(ta), o.meio_x, 0.43f), jz = o.z + borda(std::sin(ta), o.meio_z, 0.43f);
+					bud::HordaNucleo h;
+					h.configurar(1, 35);
+					h.definir_obstaculos({ o });
+					h.adicionar(o.x + borda(std::cos(tb), o.meio_x, 1.5f), o.z + borda(std::sin(tb), o.meio_z, 1.5f));
+					h.definir_alvo(1);
+					bool chegou = false;
+					for (int q = 0; q < 900 && !chegou; q++) {
+						h.avancar(1 / 60.f, jx, jz);
+						chegou = std::hypot(h.pos_x(0) - jx, h.pos_z(0) - jz) < 1.2f;
+					}
+					presos += !chegou;
+				}
+		printf("presos em quinas: %d de 1024\n", presos);
+		VERIFICAR(presos == 0);
 	}
 	for (int n : { 500, 1000, 2000, 4000 }) {
 		bud::HordaNucleo h;

@@ -83,6 +83,22 @@ Variant Horda::mais_proximo(Vector2 centro, float raio) const {
 	return i < 0 ? Variant() : Variant(Vector2(nucleo.pos_x(i), nucleo.pos_z(i)));
 }
 
+void Horda::definir_obstaculos(const Array &retangulos) {
+	std::vector<bud::Obstaculo> lista;
+	for (int i = 0; i < retangulos.size(); i++) {
+		const Rect2 r = retangulos[i];
+		const Vector2 meio = r.size * 0.5f, centro = r.position + meio;
+		lista.push_back({ (float)centro.x, (float)centro.y, (float)meio.x, (float)meio.y });
+	}
+	nucleo.definir_obstaculos(lista);
+}
+
+Vector2 Horda::afastar(Vector2 onde, float raio) const {
+	float px = onde.x, pz = onde.y;
+	nucleo.afastar(px, pz, raio);
+	return Vector2(px, pz);
+}
+
 PackedVector2Array Horda::tirar_mortes() {
 	PackedVector2Array r;
 	for (size_t i = 0; i + 1 < nucleo.mortes.size(); i += 2)
@@ -117,6 +133,8 @@ void Horda::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("soltar_gema", "onde", "valor"), &Horda::soltar_gema);
 	ClassDB::bind_method(D_METHOD("atrair_gemas"), &Horda::atrair_gemas);
 	ClassDB::bind_method(D_METHOD("tirar_mortes"), &Horda::tirar_mortes);
+	ClassDB::bind_method(D_METHOD("definir_obstaculos", "retangulos"), &Horda::definir_obstaculos);
+	ClassDB::bind_method(D_METHOD("afastar", "onde", "raio"), &Horda::afastar);
 	ClassDB::bind_method(D_METHOD("queimando"), &Horda::queimando);
 	ClassDB::bind_method(D_METHOD("limpar"), &Horda::limpar);
 	ClassDB::bind_method(D_METHOD("total"), &Horda::total);

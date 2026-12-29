@@ -28,6 +28,7 @@ var controle := Controle.new()
 ## No celular uma mão só basta: o dedo anda e o estilingue mira sozinho.
 var tiro_automatico := OS.has_feature("mobile")
 var tela := Tela.new()
+var mapa := Mapa.new()
 var camera := Camera3D.new()
 var medidor := Medidor.new()
 var horda: Horda
@@ -48,13 +49,14 @@ var _ultimo_quadro := 0
 
 
 func _ready() -> void:
-	add_child(Mapa.new())
+	add_child(mapa)
 	jogador.limite = Mapa.MEIA_ARENA
 	add_child(jogador)
 	add_child(controle)
 	add_child(efeitos)
 	add_child(tela)
 	camera.fov = 50
+	camera.near = 1.0
 	camera.far = 160
 	camera.current = true
 	add_child(camera)
@@ -87,6 +89,7 @@ func _criar_horda() -> void:
 	]
 	var gemas := _novo_lote(ItemChao.gema(), Malha.material(0.6))
 	horda.configurar(multis, tiros, gemas, CAPACIDADE, Mapa.MEIA_ARENA)
+	horda.definir_obstaculos(mapa.obstaculos)
 
 
 func _novo_lote(malha: Mesh, material: Material) -> MultiMesh:
@@ -119,6 +122,7 @@ func reiniciar() -> void:
 	tela.fechar_escolha()
 	jogador.chinelo = 0
 	jogador.position = Vector3.ZERO
+	jogador.levantar()
 	controle.soltar()
 	horda.limpar()
 	horda.definir_vida(vida_do_inimigo(1))
@@ -241,6 +245,7 @@ func morder(quantos: int) -> void:
 	jogador.mordido()
 	if vida <= 0.0:
 		acabou = true
+		jogador.cair()
 		controle.soltar()
 		tela.mostrar_fim(nivel, abates(), int(_tempo))
 
@@ -406,15 +411,20 @@ func _process(dt: float) -> void:
 	var quadro_ms := (agora - _ultimo_quadro) / 1000.0
 	var primeiro := _ultimo_quadro == 0
 	_ultimo_quadro = agora
-	if acabou or not opcoes.is_empty():
+	if not opcoes.is_empty():
 		return
 	dt = minf(dt, 0.05)
+	if acabou:
+		jogador.avancar_queda(dt)
+		return
 	_tempo += dt
 	_protegido = maxf(0.0, _protegido - dt)
 
 	controle.atualizar()
 	jogador.direcao = controle.direcao
 	jogador.avancar(dt)
+	var livre := horda.afastar(jogador.plano(), Jogador.RAIO)
+	jogador.position = Vector3(livre.x, 0, livre.y)
 	for item in itens.duplicate():
 		if jogador.position.distance_to(item.position) < ItemArma.RAIO:
 			pegar_item(item)

@@ -86,6 +86,51 @@ func _bolha() -> Cachimbo.Bolha:
 
 ## Chama o avanço das armas à mão, com o jogo parado, para o resultado não
 ## depender do FPS nem de onde a horda nasceu.
+func _altura_do_osso(nome: String) -> float:
+	var ossos: Skeleton3D = jogo.jogador.find_children("*", "Skeleton3D", true, false)[0]
+	return (ossos.global_transform * ossos.get_bone_global_pose(ossos.find_bone(nome)).origin).y
+
+
+func _testar_heroi_e_cidade() -> void:
+	jogo.set_process(false)
+	var heroi := jogo.jogador
+	var alturas: Array[float] = []
+	for i in 60:
+		heroi.direcao = Vector2(0, 1)
+		heroi.avancar(1.0 / 60)
+		alturas.append(_altura_do_osso("Foot.L"))
+	verificar("correndo, o pé sobe e desce", alturas.max() - alturas.min() > 0.2)
+	heroi.direcao = Vector2.ZERO
+	heroi.cair()
+	for i in 180:
+		heroi.avancar_queda(1.0 / 60)
+	verificar("no fim da partida o herói cai", _altura_do_osso("Head") < 0.8)
+	jogo.reiniciar()
+	for i in 15:
+		heroi.avancar(1.0 / 60)
+	verificar("ao recomeçar ele está de pé", _altura_do_osso("Head") > 1.2)
+
+	var livre := true
+	for bloco in jogo.mapa.obstaculos:
+		for k in 16:
+			heroi.position = Vector3(bloco.get_center().x, 0, bloco.get_center().y) + Vector3(cos(k * TAU / 16), 0, sin(k * TAU / 16)) * 4.0
+			heroi.direcao = (bloco.get_center() - heroi.plano()).normalized()
+			for i in 90:
+				heroi.avancar(1.0 / 60)
+				var onde: Vector2 = jogo.horda.afastar(heroi.plano(), Jogador.RAIO)
+				heroi.position = Vector3(onde.x, 0, onde.y)
+			livre = livre and not bloco.grow(Jogador.RAIO - 0.02).has_point(heroi.plano()) or _na_quina(bloco, heroi.plano())
+	verificar("ninguém atravessa os %d obstáculos" % jogo.mapa.obstaculos.size(), livre)
+	heroi.direcao = Vector2.ZERO
+	jogo.reiniciar()
+	jogo.set_process(true)
+
+
+## O personagem é redondo: na quina ele chega mais perto que o retângulo crescido.
+func _na_quina(bloco: Rect2, onde: Vector2) -> bool:
+	return onde.distance_to(onde.clamp(bloco.position, bloco.end)) > Jogador.RAIO - 0.02
+
+
 func _testar_armas_e_itens() -> void:
 	jogo.reiniciar()
 	jogo.set_process(false)
@@ -315,6 +360,7 @@ func _rodar() -> void:
 	jogo.definir_teste(false)
 	await esperar(0.5)
 	verificar("voltar reinicia a horda normal", jogo.horda.total() < 30 and jogo.armas.size() == 1)
+	_testar_heroi_e_cidade()
 	await _testar_armas_e_itens()
 	jogo.reiniciar()
 	jogo._pegar_tudo()

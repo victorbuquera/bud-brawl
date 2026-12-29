@@ -15,7 +15,7 @@ func _init(nova: Arma) -> void:
 	add_child(_figura)
 	var base := Malha.new()
 	base.disco(0.75, 0.04, 12, Color("ffe27a"))
-	base.disco(0.6, 0.05, 12, Color("55467d"))
+	base.disco(0.6, 0.05, 12, Color("5c6468"))
 	var chao := MeshInstance3D.new()
 	chao.mesh = base.pronta()
 	chao.material_override = Malha.material()

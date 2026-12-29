@@ -22,6 +22,10 @@ struct Folha {
 	float ponta_x[MAX_PONTAS] = {}, ponta_z[MAX_PONTAS] = {};
 };
 
+struct Obstaculo {
+	float x, z, meio_x, meio_z;
+};
+
 struct Projetil {
 	float x, z, dx, dz, rapidez, dano, resta;
 	int tipo;
@@ -37,6 +41,9 @@ public:
 	void configurar(int capacidade, float meia_arena);
 	void definir_anel(float minimo, float maximo);
 	void definir_alvo(int alvo);
+	void definir_obstaculos(const std::vector<Obstaculo> &novos);
+	// Tira um círculo de dentro dos obstáculos; devolve o último que ele tocou, ou -1.
+	int afastar(float &px, float &pz, float raio) const;
 	void limpar();
 	int avancar(float dt, float jogador_x, float jogador_z);
 	int escrever(int tipo, float *saida) const;
@@ -73,6 +80,7 @@ private:
 	void remover(int i);
 	void montar_grade();
 	int celula(float v) const;
+	void contornar(int i, const Obstaculo &o, float jogador_x, float jogador_z, float dt);
 	void avancar_tiros(float dt);
 	void avancar_gemas(float dt, float jogador_x, float jogador_z);
 	bool folha_acerta(float px, float pz) const;
@@ -80,6 +88,8 @@ private:
 	std::vector<float> x, z, dir_x, dir_z, recuo_x, recuo_z, vida, brilho, espera, fase, velocidade, fogo;
 	std::vector<Projetil> projeteis;
 	std::vector<Gema> chao;
+	std::vector<Obstaculo> obstaculos;
+	std::vector<std::vector<uint8_t>> obstaculos_da_celula;
 	int total_experiencia = 0;
 	std::vector<uint8_t> tipo;
 	std::vector<int> inicio, ordem, celula_de;

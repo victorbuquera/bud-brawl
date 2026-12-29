@@ -99,7 +99,7 @@ func avancar(dt: float) -> void:
 
 func _plantar(v: Plantado) -> void:
 	_espera = ESPERA_PLANTIO
-	var onde := _lugar_livre()
+	var onde: Vector2 = jogo.horda.afastar(_lugar_livre(), Jogador.RAIO)
 	v.no.position = Vector3(onde.x, 0, onde.y)
 	v.no.scale = Vector3.ONE * 0.01
 	v.no.visible = true

@@ -5,7 +5,7 @@ enum Tipo { COMIDA, IMA, BAU }
 
 const RAIO := 1.1
 const DESTAQUES: Array[Color] = [Color("7ee06a"), Color("ff6b6b"), Color("ffd23f")]
-const CHAO := Color("55467d")
+const CHAO := Color("5c6468")
 const SOMBRA := Color("2a2142")
 
 static var _figuras: Array[Mesh] = []

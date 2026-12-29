@@ -27,6 +27,8 @@ public:
 	void soltar_gema(godot::Vector2 onde, int valor) { nucleo.soltar_gema(onde.x, onde.y, valor); }
 	void atrair_gemas() { nucleo.atrair_gemas(); }
 	godot::PackedVector2Array tirar_mortes();
+	void definir_obstaculos(const godot::Array &retangulos);
+	godot::Vector2 afastar(godot::Vector2 onde, float raio) const;
 	int queimando() const { return nucleo.queimando(); }
 	int tiros() const { return nucleo.tiros(); }
 	godot::Variant mais_proximo(godot::Vector2 centro, float raio) const;

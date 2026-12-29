@@ -43,6 +43,7 @@ func avancar(dt: float) -> void:
 		return
 	var dados := NIVEIS[nivel]
 	_espera = dados.intervalo
+	jogo.jogador.atirou()
 	for i: int in dados.sementes:
 		var lugar: float = i - (dados.sementes - 1) * 0.5
 		var rumo := direcao
