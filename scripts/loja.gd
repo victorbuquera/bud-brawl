@@ -3,6 +3,7 @@ extends ColorRect
 ## O dispensário entre as partidas: melhorias de um lado, estufa do outro.
 
 signal porta_aberta
+signal passeio_pedido
 signal mexeu(som: String)
 
 const ESPERA := 400
@@ -30,6 +31,7 @@ var _margem := MarginContainer.new()
 var _vitrine := Vitrine.new()
 var _aceita_em := 0
 var _porta: Button
+var _passear: Button
 var _grade: GridContainer
 var _cuidado := Cuidado.new()
 var _cuidando := -1
@@ -92,7 +94,17 @@ func _init(tema: Theme) -> void:
 	abrir.add_theme_font_size_override("font_size", 28)
 	abrir.add_theme_stylebox_override("normal", Tela.caixa(Color("3f9e3b"), Tela.VERDE, 3, 18))
 	abrir.add_theme_stylebox_override("hover", Tela.caixa(Color("4fb84a"), Tela.VERDE, 3, 18))
-	lado.add_child(abrir)
+	abrir.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_passear = _botao("Passear", func() -> void:
+		if Time.get_ticks_msec() >= _aceita_em:
+			hide()
+			passeio_pedido.emit())
+	_passear.custom_minimum_size = Vector2(170, 72)
+	_passear.add_theme_font_size_override("font_size", 24)
+	var saidas := HBoxContainer.new()
+	saidas.add_child(_passear)
+	saidas.add_child(abrir)
+	lado.add_child(saidas)
 	add_child(_cuidado)
 	_cuidado.som.connect(func(qual: String) -> void: mexeu.emit(qual))
 	_cuidado.acabou.connect(func(estrelas: int) -> void:
@@ -110,6 +122,7 @@ func _init(tema: Theme) -> void:
 func abrir(dados: Progresso, no_meio := false) -> void:
 	_porta.text = "Voltar para a partida" if no_meio else "Abrir a porta!"
 	progresso = dados
+	_passear.visible = not no_meio and progresso.estufa_aberta()
 	_aceita_em = Time.get_ticks_msec() + ESPERA
 	show()
 	_arrumar()

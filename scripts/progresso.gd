@@ -27,6 +27,12 @@ const RECEITAS := {
 	Flor.COLO_DE_VO: { "pais": [Flor.CASA, Flor.INDICA], "efeito": "Na entrega: cura e resistência" },
 	Flor.PUXA_PAPO: { "pais": [Flor.CASA, Flor.SATIVA], "efeito": "Na entrega: velocidade e ímã" },
 }
+## Ouro por flor vendida na cidade: menos que na entrega, que tem horda.
+const VENDA := 25.0
+const AGRADO := 0.1
+const AGRADO_MAXIMO := 0.5
+const FLORES_DA_TROCA := 2
+const TROCAS_DE_PARCEIRO := 3
 const MELHORIAS: Array[Dictionary] = [
 	{ "chave": "vida", "nome": "Café da manhã", "texto": "+10 de vida máxima", "custo": 60, "maximo": 5 },
 	{ "chave": "dano", "nome": "Muque", "texto": "+5% de dano em tudo", "custo": 80, "maximo": 5 },
@@ -47,6 +53,8 @@ var hibridas: Array[int] = []
 ## O que já se fez pela primeira vez: partida, plantou, cuidou, exposicao.
 ## É o que vai abrindo a estufa aos poucos.
 var marcos := {}
+## O que cada vizinho lembra. duelo: "", valendo, ganhou ou perdeu.
+var cidade := { "pedido": {}, "atendidos": 0, "troca": {}, "trocas": 0, "duelo": "", "vencidos": 0 }
 ## Cada vaso: { flor, falta, regado, estrelas }; flor -1 é vaso vazio.
 var vasos: Array[Dictionary] = []
 ## Vazio não grava nada: os testes não podem mexer no progresso de verdade.
@@ -127,7 +135,102 @@ func fechar_partida(ganho: int, segundos: float) -> void:
 		if v.flor >= 0:
 			v.falta = maxf(0.0, v.falta - segundos * (ADIANTO_DA_REGA if v.regado else 1.0) * (1.0 + ADIANTO_DA_LUZ * nivel("quantum")))
 			v.regado = false
+	# Vizinho atendido volta com assunto novo depois de cada partida.
+	if cidade.pedido.get("feito", false):
+		cidade.pedido = {}
+	if cidade.troca.get("feita", false):
+		cidade.troca = {}
+	if cidade.duelo == "valendo":
+		cidade.duelo = "ganhou" if segundos >= alvo_do_duelo() else "perdeu"
 	gravar()
+
+
+func visitar() -> void:
+	var minhas := range(FLORES.size()).filter(liberada)
+	if cidade.pedido.is_empty():
+		@warning_ignore("integer_division")
+		cidade.pedido = { "flor": minhas.pick_random(), "quantas": mini(5, 2 + cidade.atendidos / 3), "feito": false }
+	if cidade.troca.is_empty():
+		minhas.shuffle()
+		cidade.troca = { "quer": minhas[0], "da": minhas[1], "feita": false }
+	gravar()
+
+
+func agrado() -> float:
+	return minf(AGRADO_MAXIMO, AGRADO * cidade.atendidos)
+
+
+func paga_do_pedido() -> int:
+	return roundi(cidade.pedido.quantas * VENDA * FLORES[cidade.pedido.flor].preco * (1.0 + agrado()))
+
+
+func pode_atender() -> bool:
+	return not cidade.pedido.feito and estoque[cidade.pedido.flor] >= cidade.pedido.quantas
+
+
+func atender() -> bool:
+	if not pode_atender():
+		return false
+	ouro += paga_do_pedido()
+	_tirar_flores(cidade.pedido.flor, cidade.pedido.quantas)
+	cidade.pedido.feito = true
+	cidade.atendidos += 1
+	gravar()
+	return true
+
+
+func flores_do_ze() -> int:
+	return FLORES_DA_TROCA + int(cidade.trocas >= TROCAS_DE_PARCEIRO)
+
+
+func pode_trocar() -> bool:
+	return not cidade.troca.feita and estoque[cidade.troca.quer] >= FLORES_DA_TROCA
+
+
+func trocar() -> bool:
+	if not pode_trocar():
+		return false
+	_tirar_flores(cidade.troca.quer, FLORES_DA_TROCA)
+	guardar_flores(cidade.troca.da, 2, flores_do_ze())
+	cidade.troca.feita = true
+	cidade.trocas += 1
+	gravar()
+	return true
+
+
+## Segundos que é preciso aguentar; cada vitória aperta mais.
+func alvo_do_duelo() -> int:
+	return mini(600, 120 + 60 * cidade.vencidos)
+
+
+func premio_do_duelo() -> int:
+	return mini(400, 80 + 40 * cidade.vencidos)
+
+
+func aceitar_duelo() -> bool:
+	if cidade.duelo in ["valendo", "ganhou"]:
+		return false
+	cidade.duelo = "valendo"
+	gravar()
+	return true
+
+
+func receber_duelo() -> bool:
+	if cidade.duelo != "ganhou":
+		return false
+	ouro += premio_do_duelo()
+	cidade.duelo = ""
+	cidade.vencidos += 1
+	gravar()
+	return true
+
+
+## Saem primeiro as de menos estrelas: as boas ficam para as entregas.
+func _tirar_flores(flor: int, numero: int) -> void:
+	for estrelas in range(1, ESTRELAS + 1):
+		var vao := mini(numero, quantas(flor, estrelas))
+		guardar_flores(flor, estrelas, -vao)
+		numero -= vao
 
 
 func guardar(ganho: int) -> void:
@@ -171,15 +274,11 @@ func pode_cruzar(flor: int) -> bool:
 	return sabe_cruzar() and not liberada(flor) and RECEITAS[flor].pais.all(func(pai: int) -> bool: return estoque[pai] > 0)
 
 
-## Usa as flores com menos estrelas: as boas ficam para as entregas.
 func cruzar(flor: int) -> bool:
 	if not pode_cruzar(flor):
 		return false
 	for pai: int in RECEITAS[flor].pais:
-		for estrelas in range(1, ESTRELAS + 1):
-			if quantas(pai, estrelas) > 0:
-				guardar_flores(pai, estrelas, -1)
-				break
+		_tirar_flores(pai, 1)
 	hibridas.append(flor)
 	gravar()
 	return true
@@ -213,6 +312,7 @@ func gravar() -> void:
 	c.set_value("estufa", "vasos", vasos)
 	c.set_value("estufa", "hibridas", hibridas)
 	c.set_value("estufa", "marcos", marcos)
+	c.set_value("cidade", "vizinhos", cidade)
 	var erro := c.save(_arquivo)
 	if erro != OK:
 		push_error("Não deu para gravar o progresso: %s" % error_string(erro))
@@ -242,6 +342,10 @@ func _ler() -> void:
 	for flor in c.get_value("estufa", "hibridas", []):
 		if RECEITAS.has(int(flor)) and int(flor) not in hibridas:
 			hibridas.append(int(flor))
+	var lembram: Dictionary = c.get_value("cidade", "vizinhos", {})
+	for chave: String in cidade:
+		if typeof(lembram.get(chave)) == typeof(cidade[chave]):
+			cidade[chave] = lembram[chave]
 	if c.has_section_key("estufa", "marcos"):
 		marcos = c.get_value("estufa", "marcos")
 	else:

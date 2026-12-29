@@ -1298,6 +1298,140 @@ func _testar_cruzamento() -> void:
 	jogo.reiniciar()
 
 
+func _testar_passeio() -> void:
+	const ARQUIVO := "user://teste_progresso.cfg"
+	DirAccess.remove_absolute(ARQUIVO)
+	var p := Progresso.new(ARQUIVO)
+	jogo.progresso = p
+	var loja := jogo.tela.loja
+	var passeio := jogo.passeio
+	loja.abrir(p)
+	verificar("antes da primeira partida não há passeio", not loja._passear.visible)
+	p.fechar_partida(0, 5.0)
+	loja.abrir(p)
+	await esperar(0.5)
+	await foto("loja_passear")
+	loja._passear.pressed.emit()
+	await esperar(1.0)
+	verificar("passear abre a cidade sem horda nem armas", jogo.passeando and passeio.visible and not loja.visible and jogo.horda.total() == 0 and jogo.armas.is_empty() and jogo.itens.is_empty())
+	verificar("na cidade o relógio não anda e não há pausa", jogo._tempo == 0.0 and not jogo.tela._margem.visible)
+	await foto("cidade_chegada")
+	var antes := jogo.jogador.position
+	tecla(KEY_S, true)
+	await esperar(0.5)
+	tecla(KEY_S, false)
+	verificar("dá para andar na cidade", jogo.jogador.position.z > antes.z + 1.0)
+	var livres := true
+	for i in 3:
+		var pe := Vector2(Passeio.LUGARES[i].x, Passeio.LUGARES[i].z)
+		livres = livres and jogo.mapa.obstaculos.all(func(b: Rect2) -> bool: return not b.grow(0.6).has_point(pe))
+		jogo.jogador.position = Passeio.LUGARES[i]
+		await _quadros_do_jogo()
+		livres = livres and jogo.jogador.plano().distance_to(pe) > 0.7
+	verificar("os vizinhos têm lugar e ninguém passa por dentro deles", livres)
+
+	p.cidade.pedido = { "flor": 0, "quantas": 2, "feito": false }
+	p.cidade.troca = { "quer": 0, "da": 2, "feita": false }
+	jogo.jogador.position = Passeio.LUGARES[0] + Vector3(0.3, 0, 1.6)
+	await _quadros_do_jogo()
+	verificar("perto aparece o botão de falar", passeio._acao.visible and passeio._acao.text.begins_with("Falar com Dona Cida"))
+	await foto("cidade_cida")
+	tecla(KEY_E, true)
+	tecla(KEY_E, false)
+	await _quadros_do_jogo()
+	verificar("a tecla E abre a conversa e sem flor não se vende", passeio.falando == 0 and passeio._painel.visible and not p.atender())
+	var parado := jogo.jogador.position
+	tecla(KEY_S, true)
+	await esperar(0.3)
+	verificar("durante a conversa ninguém sai andando", jogo.jogador.position.distance_to(parado) < 0.3)
+	tecla(KEY_S, false)
+	p.guardar_flores(0, 1, 1)
+	p.guardar_flores(0, 3, 4)
+	passeio.falar(0)
+	await _quadros_do_jogo()
+	await foto("conversa_cida")
+	var ouro := p.ouro
+	_apertar_na_conversa("Vender")
+	verificar("a freguesa paga e leva as flores mais simples", p.ouro == ouro + 75 and p.estoque[0] == 3 and p.quantas(0, 1) == 0 and p.quantas(0, 3) == 3 and p.cidade.pedido.feito)
+	verificar("não se vende o mesmo pedido duas vezes", not p.atender())
+	passeio.calar()
+	jogo.jogador.position = Passeio.LUGARES[1] + Vector3(0.3, 0, 1.7)
+	await esperar(0.5)
+	await foto("cidade_ze")
+	passeio.falar(1)
+	await _quadros_do_jogo()
+	await foto("conversa_ze")
+	_apertar_na_conversa("Trocar")
+	verificar("o caubói troca por flores de duas estrelas", p.estoque[0] == 1 and p.quantas(2, 2) == 2 and not p.trocar())
+	passeio.calar()
+	jogo.jogador.position = Passeio.LUGARES[2] + Vector3(0.3, 0, 1.7)
+	await esperar(0.5)
+	passeio.falar(2)
+	await _quadros_do_jogo()
+	await foto("conversa_caio")
+	root.size = Vector2i(1280, 720)
+	passeio.falar(2)
+	await _quadros_do_jogo()
+	await foto("conversa_deitada")
+	var painel := passeio._painel.get_global_rect()
+	verificar("deitado a conversa cabe na tela", root.get_visible_rect().encloses(painel))
+	passeio.calar()
+	await _quadros_do_jogo()
+	await foto("cidade_deitada")
+	root.size = Vector2i(540, 960)
+	passeio.falar(2)
+	await _quadros_do_jogo()
+	_apertar_na_conversa("Aceitar")
+	verificar("a aposta fica valendo", p.cidade.duelo == "valendo" and not p.aceitar_duelo())
+	var lido := Progresso.new(ARQUIVO)
+	verificar("os vizinhos lembram depois de fechar o jogo", lido.cidade == p.cidade)
+	p.fechar_partida(0, 60.0)
+	verificar("durar pouco perde a aposta sem cobrar nada", p.cidade.duelo == "perdeu" and p.ouro == ouro + 75)
+	verificar("depois da partida há pedido e troca novos", p.cidade.pedido.is_empty() and p.cidade.troca.is_empty())
+	p.visitar()
+	p.aceitar_duelo()
+	p.fechar_partida(0, 130.0)
+	verificar("aguentar o tempo paga uma vez e aperta a próxima", p.receber_duelo() and not p.receber_duelo() and p.ouro == ouro + 155 and p.alvo_do_duelo() == 180)
+	p.cidade.trocas = 3
+	verificar("parceiro antigo ganha uma flor a mais", p.flores_do_ze() == 3)
+	p.visitar()
+	passeio.calar()
+	jogo.jogador.position = Passeio.PORTA
+	await _quadros_do_jogo()
+	verificar("na porta aparece entrar", passeio._acao.text.begins_with("Entrar no dispensário") and passeio._acao.visible)
+	passeio.agir()
+	verificar("entrar leva de volta para a loja", loja.visible and not jogo.passeando and not passeio.visible and jogo.tela._margem.visible)
+	await esperar(0.5)
+	loja._sair()
+	await esperar(1.0)
+	verificar("abrir a porta começa a partida com horda", not jogo.passeando and jogo._tempo > 0.0 and jogo.horda.total() > 0 and jogo.armas.size() == 1)
+	p.cidade.duelo = "valendo"
+	jogo._tempo = 181.0
+	jogo._cuidar_dos_eventos()
+	verificar("na partida o jogo avisa que a aposta foi ganha", jogo._duelo_avisado)
+	var velho := ConfigFile.new()
+	velho.set_value("loja", "ouro", 10)
+	velho.save(ARQUIVO)
+	lido = Progresso.new(ARQUIVO)
+	lido.visitar()
+	verificar("progresso antigo entra na cidade", lido.cidade.pedido.quantas == 2 and lido.cidade.duelo == "")
+	DirAccess.remove_absolute(ARQUIVO)
+	jogo.progresso = Progresso.new()
+	jogo.reiniciar()
+
+
+func _quadros_do_jogo() -> void:
+	for i in 4:
+		await process_frame
+
+
+func _apertar_na_conversa(texto: String) -> void:
+	for b: Button in jogo.passeio._conversa.find_children("*", "Button", true, false):
+		if b.text == texto and not b.disabled and not b.is_queued_for_deletion():
+			b.pressed.emit()
+			return
+
+
 func _testar_ouro_visivel() -> void:
 	jogo.reiniciar()
 	for i in 6:
@@ -1658,6 +1792,7 @@ func _rodar() -> void:
 	await _testar_novas_armas()
 	await _testar_novos_inimigos()
 	await _testar_cruzamento()
+	await _testar_passeio()
 	await _testar_ouro_visivel()
 	await _testar_loja_na_pausa()
 	await _testar_melhorias()

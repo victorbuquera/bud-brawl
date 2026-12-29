@@ -1,0 +1,82 @@
+class_name Vizinho
+extends Node3D
+## Um morador da cidade: modelo pronto repintado numa superfície só.
+
+const ESCALA := 0.72
+const ALCANCE := 2.7
+
+var nome := ""
+var icone: Texture2D
+var _tocador: AnimationPlayer
+var _placa := Label3D.new()
+var _frente := 0.0
+
+
+## `cores` troca a cor de cada material do modelo; o que não estiver nela some.
+func _init(como_se_chama: String, imagem: Texture2D, modelo: PackedScene, cores: Dictionary) -> void:
+	nome = como_se_chama
+	icone = imagem
+	var sombra := Malha.new()
+	sombra.disco(0.5, 0.03, 10, Color(0.2, 0.15, 0.32))
+	var no := MeshInstance3D.new()
+	no.mesh = sombra.pronta()
+	no.material_override = Malha.material()
+	add_child(no)
+	var cena: Node3D = modelo.instantiate()
+	cena.scale = Vector3.ONE * ESCALA
+	add_child(cena)
+	_tocador = cena.find_children("*", "AnimationPlayer", true, false)[0]
+	_tocador.get_animation("Idle").loop_mode = Animation.LOOP_LINEAR
+	var corpo: MeshInstance3D = cena.find_children("*", "MeshInstance3D", true, false)[0]
+	corpo.mesh = _pintar(corpo.mesh, cores)
+	corpo.material_override = Malha.material()
+	corpo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_placa.font_size = 72
+	_placa.outline_size = 24
+	_placa.pixel_size = 0.0075
+	_placa.outline_modulate = Tela.ESCURO
+	_placa.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_placa.no_depth_test = true
+	_placa.position.y = 2.75
+	add_child(_placa)
+
+
+func acordar() -> void:
+	_frente = rotation.y
+	_tocador.play("Idle")
+
+
+func dormir() -> void:
+	rotation.y = _frente
+	_tocador.stop()
+
+
+func comemorar() -> void:
+	_tocador.play("Victory", 0.15)
+	_tocador.queue("Idle")
+
+
+func avancar(dt: float, jogador: Vector3, novidade: bool) -> void:
+	_placa.text = nome + " !" if novidade else nome
+	_placa.modulate = Tela.OURO if novidade else Color.WHITE
+	var ate := jogador - position
+	var alvo := atan2(ate.x, ate.z) if ate.length() < ALCANCE * 2.0 else _frente
+	rotation.y = lerp_angle(rotation.y, alvo, 1.0 - exp(-8.0 * dt))
+
+
+static func _pintar(original: Mesh, cores: Dictionary) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for s in original.get_surface_count():
+		var parte := original.surface_get_material(s).resource_name
+		if not cores.has(parte):
+			continue
+		var dados := original.surface_get_arrays(s)
+		st.set_color(Color(cores[parte]))
+		for i: int in dados[Mesh.ARRAY_INDEX]:
+			st.set_normal(dados[Mesh.ARRAY_NORMAL][i])
+			st.set_bones(dados[Mesh.ARRAY_BONES].slice(i * 4, i * 4 + 4))
+			st.set_weights(dados[Mesh.ARRAY_WEIGHTS].slice(i * 4, i * 4 + 4))
+			st.add_vertex(dados[Mesh.ARRAY_VERTEX][i])
+	st.index()
+	return st.commit()

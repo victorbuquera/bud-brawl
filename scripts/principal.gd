@@ -77,6 +77,9 @@ var controle := Controle.new()
 ## No celular uma mão só basta: o dedo anda e o estilingue mira sozinho.
 var tiro_automatico := OS.has_feature("mobile")
 var tela := Tela.new()
+var passeio := Passeio.new()
+var passeando := false
+var _duelo_avisado := false
 var mapa := Mapa.new()
 var camera := Camera3D.new()
 var medidor := Medidor.new()
@@ -140,6 +143,8 @@ func _ready() -> void:
 	_coroa.visible = false
 	add_child(_coroa)
 	add_child(tela)
+	passeio.jogo = self
+	add_child(passeio)
 	camera.fov = 50
 	camera.near = 1.0
 	camera.far = 160
@@ -164,6 +169,7 @@ func _ready() -> void:
 	tela.mostrar_som(sons.ligado)
 	tela.loja_na_pausa_pedida.connect(_abrir_loja_na_pausa)
 	tela.loja_pedida.connect(func() -> void: tela.loja.abrir(progresso))
+	tela.loja.passeio_pedido.connect(passear)
 	tela.loja.mexeu.connect(func(som: String) -> void: sons.tocar(som))
 	tela.loja.porta_aberta.connect(func() -> void:
 		sons.tocar("porta")
@@ -218,7 +224,49 @@ func _novo_lote(malha: Mesh, material: Material) -> MultiMesh:
 	return multi
 
 
+## A cidade é a mesma da partida, só que sem horda, armas nem relógio.
+func passear() -> void:
+	reiniciar()
+	_recolher_armas()
+	horda.definir_alvo(0)
+	musica.tensa = false
+	passeando = true
+	tela._margem.hide()
+	tela.marcas.hide()
+	controle.area_esquiva = Rect2()
+	passeio.comecar()
+
+
+func voltar_do_passeio() -> void:
+	_parar_de_passear()
+	tela.loja.abrir(progresso)
+
+
+func _parar_de_passear() -> void:
+	if passeando:
+		passeando = false
+		passeio.terminar()
+		tela._margem.show()
+		tela.marcas.show()
+
+
+func _passear(dt: float) -> void:
+	if passeio.falando >= 0:
+		controle.soltar()
+		jogador.direcao = Vector2.ZERO
+		jogador.avancar(dt)
+	else:
+		_andar(dt)
+	horda.avancar(dt, jogador.plano(), Vector2.ZERO, 0.0)
+	fagulhas.avancar(dt)
+	passeio.avancar(dt)
+	camera.position = jogador.position + CAMERA_BASE
+	camera.look_at(jogador.position)
+
+
 func reiniciar() -> void:
+	_parar_de_passear()
+	_duelo_avisado = false
 	_tempo = 0.0
 	nivel = 1
 	_experiencia_do_nivel = 0
@@ -499,6 +547,10 @@ func _nome_do_chefe() -> String:
 
 
 func _cuidar_dos_eventos() -> void:
+	if not _duelo_avisado and progresso.cidade.duelo == "valendo" and _tempo >= progresso.alvo_do_duelo():
+		_duelo_avisado = true
+		sons.tocar("conquista")
+		avisar("Aposta ganha!\nO Caio Gourmet te deve na cidade.", 3.5, preload("res://icones/ouro.svg"), Tela.OURO)
 	if _tempo >= _proximo_cerco - AVISO_DO_CERCO and not _cerco_avisado:
 		_cerco_avisado = true
 		sons.tocar("cerco")
@@ -592,7 +644,7 @@ func _acabar(titulo: String) -> void:
 
 
 func pausar() -> void:
-	if pausado or acabou or medindo or not opcoes.is_empty() or tela.loja.visible:
+	if passeando or pausado or acabou or medindo or not opcoes.is_empty() or tela.loja.visible:
 		return
 	pausado = true
 	_pausou_em = Time.get_ticks_msec()
@@ -642,6 +694,10 @@ func _notification(aviso: int) -> void:
 	if aviso == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if tela.loja.visible and (pausado or tela.loja.cuidando()):
 			tela.loja._sair()
+		elif passeando and passeio.falando >= 0:
+			passeio.calar()
+		elif passeando:
+			passeio.entrar_na_loja()
 		elif pausado:
 			continuar()
 		elif acabou or tela.loja.visible:
@@ -863,22 +919,16 @@ func _process(dt: float) -> void:
 	if acabou:
 		jogador.avancar_queda(dt)
 		return
+	if passeando:
+		_passear(dt)
+		return
 	_tempo += dt
 	_protegido = maxf(0.0, _protegido - dt)
 
 	fagulhas.avancar(dt)
-	controle.atualizar()
-	jogador.direcao = controle.direcao
-	if controle.esquivar:
-		controle.esquivar = false
-		if jogador.esquivar():
-			sons.tocar("esquiva")
-			fagulhas.estourar(jogador.position + Vector3.UP * 0.3, 10, Fagulhas.POEIRA, 3.0, 0.2, 0.45)
-	jogador.avancar(dt)
+	_andar(dt)
 	tela.esquiva.parte = 1.0 - jogador.recarga / jogador.recarga_total
 	controle.area_esquiva = tela.esquiva.get_global_rect()
-	var livre := horda.afastar(jogador.plano(), Jogador.RAIO)
-	jogador.position = Vector3(livre.x, 0, livre.y)
 	for item in itens.duplicate():
 		if jogador.position.distance_to(item.position) < ItemArma.RAIO:
 			pegar_item(item)
@@ -918,6 +968,19 @@ func _process(dt: float) -> void:
 	camera.look_at(jogador.position)
 	tela.marcas.atualizar(dt, camera, jogador.position, maxf(vida, 0.0) / vida_maxima(), entregas.alvo() if entregas.alvo() != null else desafio.alvo(), entregas.resta if entregas.fase == Entregas.Fase.LEVAR else 0.0)
 	_atualizar_textos()
+
+
+func _andar(dt: float) -> void:
+	controle.atualizar()
+	jogador.direcao = controle.direcao
+	if controle.esquivar:
+		controle.esquivar = false
+		if jogador.esquivar():
+			sons.tocar("esquiva")
+			fagulhas.estourar(jogador.position + Vector3.UP * 0.3, 10, Fagulhas.POEIRA, 3.0, 0.2, 0.45)
+	jogador.avancar(dt)
+	var livre := horda.afastar(jogador.plano(), Jogador.RAIO)
+	jogador.position = Vector3(livre.x, 0, livre.y)
 
 
 func _atualizar_textos() -> void:
