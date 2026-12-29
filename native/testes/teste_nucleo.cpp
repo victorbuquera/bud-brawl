@@ -142,6 +142,81 @@ int main() {
 			h.atirar(0, 0, 1, 0, 18, 1);
 		VERIFICAR(h.tiros() == bud::MAX_TIROS);
 	}
+	{
+		bud::HordaNucleo h;
+		h.configurar(10, 35);
+		h.adicionar(5, 0);
+		h.adicionar(8, 0);
+		VERIFICAR(h.explodir(5, 0.5f, 1, 2, false) == 1);
+		h.avancar(1 / 60.f, 0, 0);
+		VERIFICAR(h.abates() == 1);
+		VERIFICAR(h.total() == 1);
+	}
+	{
+		bud::HordaNucleo h;
+		h.configurar(10, 35);
+		h.adicionar(2, 0);
+		h.adicionar(-2, 0);
+		h.empurrar(0, 0, 1, 0, 4, 0.6f, 24);
+		for (int i = 0; i < 15; i++)
+			h.avancar(1 / 60.f, 0, 0);
+		VERIFICAR(h.pos_x(0) > 3);
+		VERIFICAR(h.pos_x(1) > -2);
+	}
+	{
+		bud::HordaNucleo h;
+		h.configurar(10, 35);
+		h.adicionar(5, 0);
+		h.atirar(0, 0, 1, 0, 11, 1, 0.55f, bud::FOGO);
+		VERIFICAR(!h.apagar_fogo_em(3, 0, 0.5f));
+		for (int i = 0; i < 40; i++)
+			h.avancar(1 / 60.f, 0, 0);
+		VERIFICAR(h.queimando() == 1);
+		VERIFICAR(h.abates() == 0);
+		for (int i = 0; i < 150; i++)
+			h.avancar(1 / 60.f, 0, 0);
+		VERIFICAR(h.abates() == 1);
+		h.atirar(0, 0, 1, 0, 11, 1, 0.55f, bud::SEMENTE);
+		VERIFICAR(!h.apagar_fogo_em(0, 0, 0.5f));
+		h.atirar(0, 0, 1, 0, 11, 1, 0.55f, bud::FOGO);
+		VERIFICAR(h.apagar_fogo_em(0, 0, 0.5f));
+		VERIFICAR(h.tiros() == 1);
+	}
+	{
+		bud::HordaNucleo h;
+		h.configurar(10, 35);
+		h.adicionar(8, 0);
+		h.explodir(8, 0, 1, 5, false);
+		h.avancar(1 / 60.f, 0, 0);
+		VERIFICAR(h.gemas() == 1);
+		VERIFICAR(h.mortes.size() == 2);
+		for (int i = 0; i < 60; i++)
+			h.avancar(1 / 60.f, 0, 0);
+		VERIFICAR(h.experiencia() == 0);
+		h.atrair_gemas();
+		for (int i = 0; i < 120; i++)
+			h.avancar(1 / 60.f, 0, 0);
+		VERIFICAR(h.experiencia() == 1 && h.gemas() == 0);
+		for (int i = 0; i < 700; i++)
+			h.soltar_gema(20, 20, 1);
+		VERIFICAR(h.gemas() == bud::MAX_GEMAS);
+		h.atrair_gemas();
+		for (int i = 0; i < 300; i++)
+			h.avancar(1 / 60.f, 0, 0);
+		VERIFICAR(h.experiencia() == 701);
+	}
+	for (float angulo : { 0.0f, 3.14159265f }) {
+		// Folha com a base deslocada: só acerta do lado para onde a ponta aponta.
+		bud::HordaNucleo h;
+		h.configurar(10, 35);
+		h.adicionar(5, 1.9f);
+		folha_reta(h, 5, 0, angulo);
+		h.folha.base_z = -0.5f;
+		h.folha.ponta_z[0] = 1.5f;
+		h.folha.dano = 5;
+		h.avancar(0.001f, 20, 0);
+		VERIFICAR(h.abates() == (angulo == 0 ? 1 : 0));
+	}
 	for (int n : { 500, 1000, 2000, 4000 }) {
 		bud::HordaNucleo h;
 		h.configurar(n, 35);

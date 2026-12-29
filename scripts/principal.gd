@@ -3,7 +3,14 @@ extends Node3D
 
 const CAPACIDADE := 4000
 const HORDA_INICIAL := 12
-const HORDA_MAXIMA := 260
+const HORDA_MAXIMA := 600
+## Tipos de tiro do C++.
+const SEMENTE := 0
+const FOGO := 1
+const VIDA_MAXIMA := 100.0
+const CURA_COMIDA := 30.0
+const INTERVALO_MORDIDA := 0.6
+const MAXIMO_ITENS_CHAO := 12
 const CAMERA_BASE := Vector3(0, 17.3, 10)
 const SEGUNDOS_AQUECENDO := 3.0
 const SEGUNDOS_MEDINDO := 8.0
@@ -12,6 +19,11 @@ const LUGAR_DA_FOLHA := Vector3(3.2, 0, -4.5)
 var jogador := Jogador.new()
 var armas: Array[Arma] = []
 var itens: Array[ItemArma] = []
+var itens_chao: Array[ItemChao] = []
+var por_achar: Array[Script] = []
+var vida := VIDA_MAXIMA
+var acabou := false
+var efeitos := Efeitos.new()
 var controle := Controle.new()
 ## No celular uma mão só basta: o dedo anda e o estilingue mira sozinho.
 var tiro_automatico := OS.has_feature("mobile")
@@ -26,7 +38,8 @@ var resultados: Array[Dictionary] = []
 var nivel := 1
 var opcoes: Array[Dictionary] = []
 
-var _abates_do_nivel := 0
+var _experiencia_do_nivel := 0
+var _protegido := 0.0
 var _tempo := 0.0
 var _zoom := 1.0
 var _proximo_texto := 0.0
@@ -39,6 +52,7 @@ func _ready() -> void:
 	jogador.limite = Mapa.MEIA_ARENA
 	add_child(jogador)
 	add_child(controle)
+	add_child(efeitos)
 	add_child(tela)
 	camera.fov = 50
 	camera.far = 160
@@ -50,6 +64,7 @@ func _ready() -> void:
 	tela.nivel_pedido.connect(evoluir_armas)
 	tela.medicao_pedida.connect(medir_tudo)
 	tela.evolucao_escolhida.connect(escolher)
+	tela.recomeco_pedido.connect(recomecar)
 	reiniciar()
 	_ensinar()
 	if "--medir" in OS.get_cmdline_user_args():
@@ -64,8 +79,12 @@ func _criar_horda() -> void:
 	for malha in Salgadinhos.malhas():
 		multis.append(_novo_lote(malha, material))
 	horda = Horda.new()
-	var sementes := _novo_lote(Estilingue.semente(), Malha.material())
-	horda.configurar(multis, sementes, CAPACIDADE, Mapa.MEIA_ARENA)
+	var tiros: Array[MultiMesh] = [
+		_novo_lote(Estilingue.semente(), Malha.material()),
+		_novo_lote(Isqueiro.labareda(), Malha.material()),
+	]
+	var gemas := _novo_lote(ItemChao.gema(), Malha.material(0.6))
+	horda.configurar(multis, tiros, gemas, CAPACIDADE, Mapa.MEIA_ARENA)
 
 
 func _novo_lote(malha: Mesh, material: Material) -> MultiMesh:
@@ -88,17 +107,25 @@ func _novo_lote(malha: Mesh, material: Material) -> MultiMesh:
 func reiniciar() -> void:
 	_tempo = 0.0
 	nivel = 1
-	_abates_do_nivel = 0
+	_experiencia_do_nivel = 0
+	_protegido = 0.0
+	acabou = false
+	vida = VIDA_MAXIMA
+	tela.vida(1.0)
+	tela.fechar_fim()
 	opcoes.clear()
 	tela.fechar_escolha()
 	jogador.chinelo = 0
 	jogador.position = Vector3.ZERO
 	controle.soltar()
 	horda.limpar()
+	horda.definir_vida(vida_do_inimigo(1))
+	efeitos.limpar()
 	horda.definir_anel(14.0, 18.0)
 	_recolher_armas()
 	equipar(Estilingue.new())
 	colocar_item(Folha.new(), LUGAR_DA_FOLHA)
+	por_achar.assign([Isqueiro, Cachimbo, Vaso, Ventilador])
 	medidor.zerar()
 
 
@@ -106,15 +133,15 @@ func abates() -> int:
 	return horda.abates()
 
 
-func equipar(arma: Arma) -> void:
-	arma.jogo = self
-	armas.append(arma)
-	add_child(arma)
-	arma.equipar()
+func equipar(nova: Arma) -> void:
+	nova.jogo = self
+	armas.append(nova)
+	add_child(nova)
+	nova.equipar()
 
 
-func colocar_item(arma: Arma, lugar: Vector3) -> void:
-	var item := ItemArma.new(arma)
+func colocar_item(nova: Arma, lugar: Vector3) -> void:
+	var item := ItemArma.new(nova)
 	item.position = lugar
 	itens.append(item)
 	add_child(item)
@@ -126,7 +153,107 @@ func pegar_item(item: ItemArma) -> void:
 	item.queue_free()
 
 
-static func abates_para_subir(n: int) -> int:
+func arma(tipo: Script) -> Arma:
+	for a in armas:
+		if a.get_script() == tipo:
+			return a
+	return null
+
+
+func tem(tipo: Script) -> bool:
+	return arma(tipo) != null
+
+
+func ganhar_arma(tipo: Script) -> void:
+	por_achar.erase(tipo)
+	var nova: Arma = tipo.new()
+	equipar(nova)
+	_anunciar(nova)
+
+
+func _anunciar(nova: Arma) -> void:
+	var texto := "Achou: %s!" % nova.nome()
+	for combo in Combos.que_completam(nova.get_script(), armas):
+		texto += "\nCombo: %s!" % combo.nome
+	avisar(texto, 3.5)
+
+
+func soltar_item(tipo: ItemChao.Tipo, onde: Vector2) -> void:
+	var item := ItemChao.new(tipo)
+	item.position = Vector3(onde.x, 0, onde.y)
+	itens_chao.append(item)
+	add_child(item)
+
+
+func usar_item(tipo: ItemChao.Tipo) -> void:
+	match tipo:
+		ItemChao.Tipo.COMIDA:
+			vida = minf(VIDA_MAXIMA, vida + CURA_COMIDA)
+			tela.vida(vida / VIDA_MAXIMA)
+			avisar("Comida de verdade! +%d de vida" % CURA_COMIDA, 1.5)
+		ItemChao.Tipo.IMA:
+			horda.atrair_gemas()
+			avisar("Ímã de geladeira!", 1.5)
+		ItemChao.Tipo.BAU:
+			_abrir_bau()
+
+
+func _abrir_bau() -> void:
+	if not por_achar.is_empty():
+		ganhar_arma(por_achar.pick_random())
+		return
+	var evoluiveis := armas.filter(func(a: Arma) -> bool: return a.proxima_evolucao() != "")
+	if evoluiveis.is_empty():
+		horda.soltar_gema(jogador.plano(), 20)
+		avisar("Baú de gemas!", 2.0)
+		return
+	var sorteada: Arma = evoluiveis.pick_random()
+	sorteada.evoluir()
+	avisar("Baú: %s!" % sorteada.descricao(), 2.5)
+
+
+func _cuidar_dos_itens() -> void:
+	for item in itens_chao.duplicate():
+		if jogador.position.distance_to(item.position) < ItemChao.RAIO:
+			itens_chao.erase(item)
+			item.queue_free()
+			usar_item(item.tipo)
+	for onde in horda.tirar_mortes():
+		if modo_teste or itens_chao.size() >= MAXIMO_ITENS_CHAO:
+			continue
+		var sorte := randf()
+		if sorte < 0.004:
+			soltar_item(ItemChao.Tipo.BAU, onde)
+		elif sorte < 0.01:
+			soltar_item(ItemChao.Tipo.IMA, onde)
+		elif sorte < 0.028:
+			soltar_item(ItemChao.Tipo.COMIDA, onde)
+
+
+func morder(quantos: int) -> void:
+	if modo_teste or _protegido > 0.0:
+		return
+	_protegido = INTERVALO_MORDIDA
+	vida -= 4.0 + minf(quantos, 6.0)
+	tela.vida(maxf(vida, 0.0) / VIDA_MAXIMA)
+	jogador.mordido()
+	if vida <= 0.0:
+		acabou = true
+		controle.soltar()
+		tela.mostrar_fim(nivel, abates(), int(_tempo))
+
+
+func recomecar() -> void:
+	if acabou:
+		reiniciar()
+		_ensinar()
+
+
+static func vida_do_inimigo(n: int) -> float:
+	return 2.0 + 0.2 * (n - 1)
+
+
+static func experiencia_para_subir(n: int) -> int:
 	return 6 + 5 * n
 
 
@@ -140,26 +267,34 @@ func escolher(i: int) -> void:
 
 
 func _conferir_nivel() -> void:
-	var falta := abates_para_subir(nivel)
-	if abates() - _abates_do_nivel >= falta:
+	var falta := experiencia_para_subir(nivel)
+	if horda.experiencia() - _experiencia_do_nivel >= falta:
 		var novas := _montar_opcoes()
 		if novas.is_empty():
 			tela.progresso(1.0)
 			return
-		_abates_do_nivel += falta
+		_experiencia_do_nivel += falta
 		nivel += 1
+		horda.definir_vida(vida_do_inimigo(nivel))
 		opcoes = novas
 		controle.soltar()
 		tela.oferecer(opcoes)
-	tela.progresso(clampf(float(abates() - _abates_do_nivel) / abates_para_subir(nivel), 0.0, 1.0))
+	tela.progresso(clampf(float(horda.experiencia() - _experiencia_do_nivel) / experiencia_para_subir(nivel), 0.0, 1.0))
 
 
 func _montar_opcoes() -> Array[Dictionary]:
 	var lista: Array[Dictionary] = []
-	for arma in armas:
-		var texto := arma.proxima_evolucao()
+	for a in armas:
+		var texto := a.proxima_evolucao()
 		if texto != "":
-			lista.append({ "titulo": "%s %d" % [arma.nome(), arma.nivel + 2], "texto": texto, "aplicar": arma.evoluir })
+			lista.append({ "titulo": "%s %d" % [a.nome(), a.nivel + 2], "texto": texto, "aplicar": a.evoluir })
+	for tipo in por_achar:
+		var nova: Arma = tipo.new()
+		var texto := nova.apresentacao()
+		for combo in Combos.que_completam(tipo, armas):
+			texto += "\nCombo: %s" % combo.nome
+		lista.append({ "titulo": "Arma nova: %s" % nova.nome(), "texto": texto, "aplicar": ganhar_arma.bind(tipo) })
+		nova.free()
 	if jogador.chinelo < Jogador.CHINELO_MAXIMO:
 		lista.append({ "titulo": "Chinelo %d" % (jogador.chinelo + 1), "texto": "Anda 8% mais rápido.\nDe meia, claro.", "aplicar": func() -> void: jogador.chinelo += 1 })
 	lista.shuffle()
@@ -167,8 +302,8 @@ func _montar_opcoes() -> Array[Dictionary]:
 
 
 func evoluir_armas() -> void:
-	for arma in armas:
-		arma.evoluir()
+	for a in armas:
+		a.evoluir()
 
 
 func ponto_no_chao(na_tela_px: Vector2) -> Vector2:
@@ -179,13 +314,16 @@ func ponto_no_chao(na_tela_px: Vector2) -> Vector2:
 
 
 func _recolher_armas() -> void:
-	for arma in armas:
-		arma.desequipar()
-		arma.queue_free()
+	for a in armas:
+		a.desequipar()
+		a.queue_free()
 	armas.clear()
 	for item in itens:
 		item.queue_free()
 	itens.clear()
+	for item in itens_chao:
+		item.queue_free()
+	itens_chao.clear()
 
 
 func definir_teste(ligado: bool) -> void:
@@ -207,6 +345,8 @@ func definir_teste(ligado: bool) -> void:
 func _pegar_tudo() -> void:
 	for item in itens.duplicate():
 		pegar_item(item)
+	for tipo in por_achar.duplicate():
+		ganhar_arma(tipo)
 
 
 func _ensinar() -> void:
@@ -262,10 +402,11 @@ func _process(dt: float) -> void:
 	var quadro_ms := (agora - _ultimo_quadro) / 1000.0
 	var primeiro := _ultimo_quadro == 0
 	_ultimo_quadro = agora
-	if not opcoes.is_empty():
+	if acabou or not opcoes.is_empty():
 		return
 	dt = minf(dt, 0.05)
 	_tempo += dt
+	_protegido = maxf(0.0, _protegido - dt)
 
 	controle.atualizar()
 	jogador.direcao = controle.direcao
@@ -273,16 +414,18 @@ func _process(dt: float) -> void:
 	for item in itens.duplicate():
 		if jogador.position.distance_to(item.position) < ItemArma.RAIO:
 			pegar_item(item)
-			avisar("Achou: %s!" % item.arma.nome(), 2.5)
-	for arma in armas:
-		arma.avancar(dt)
+			_anunciar(item.arma)
+	_cuidar_dos_itens()
+	for a in armas:
+		a.avancar(dt)
 	if not modo_teste:
-		horda.definir_alvo(mini(HORDA_MAXIMA, HORDA_INICIAL + int(_tempo * 1.6)))
+		horda.definir_alvo(mini(HORDA_MAXIMA, HORDA_INICIAL + int(_tempo * 1.6 + _tempo * _tempo * 0.006)))
 	var folha := _folha()
 	var centro := Vector2(folha.position.x, folha.position.z) if folha else Vector2.ZERO
-	if horda.avancar(dt, jogador.plano(), centro, folha.rotation.y if folha else 0.0) > 0:
-		jogador.mordido()
-	if not modo_teste:
+	var contatos := horda.avancar(dt, jogador.plano(), centro, folha.rotation.y if folha else 0.0)
+	if contatos > 0:
+		morder(contatos)
+	if not modo_teste and not acabou:
 		_conferir_nivel()
 	if not primeiro:
 		medidor.registrar(quadro_ms, horda.tempo_usec() / 1000.0)
@@ -310,10 +453,7 @@ func _atualizar_textos() -> void:
 
 
 func _folha() -> Folha:
-	for arma in armas:
-		if arma is Folha:
-			return arma
-	return null
+	return arma(Folha)
 
 
 func avisar(texto: String, segundos: float) -> void:

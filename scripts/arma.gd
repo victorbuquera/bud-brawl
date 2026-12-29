@@ -15,6 +15,11 @@ func descricao() -> String:
 	return "%s %d" % [nome(), nivel + 1]
 
 
+## Uma linha para o cartão de arma nova.
+func apresentacao() -> String:
+	return ""
+
+
 ## Texto do cartão de evolução; vazio quando a arma já está no máximo.
 func proxima_evolucao() -> String:
 	return ""

@@ -12,12 +12,22 @@ class Horda : public godot::RefCounted {
 	GDCLASS(Horda, godot::RefCounted)
 
 public:
-	void configurar(const godot::TypedArray<godot::MultiMesh> &malhas, const godot::Ref<godot::MultiMesh> &malha_tiros, int capacidade, float meia_arena);
+	void configurar(const godot::TypedArray<godot::MultiMesh> &malhas, const godot::TypedArray<godot::MultiMesh> &malhas_tiros, const godot::Ref<godot::MultiMesh> &malha_gemas, int capacidade, float meia_arena);
 	void definir_anel(float minimo, float maximo) { nucleo.definir_anel(minimo, maximo); }
 	void definir_alvo(int alvo) { nucleo.definir_alvo(alvo); }
-	void definir_folha(const godot::PackedVector2Array &pontas, float meia_largura, float dano);
+	void definir_folha(const godot::PackedVector2Array &pontas, godot::Vector2 base, float meia_largura, float dano, bool fogo);
 	int avancar(float dt, godot::Vector2 jogador, godot::Vector2 folha, float angulo);
-	void atirar(godot::Vector2 origem, godot::Vector2 direcao, float rapidez, float dano) { nucleo.atirar(origem.x, origem.y, direcao.x, direcao.y, rapidez, dano); }
+	void atirar(godot::Vector2 origem, godot::Vector2 direcao, float rapidez, float dano, float duracao, int tipo) { nucleo.atirar(origem.x, origem.y, direcao.x, direcao.y, rapidez, dano, duracao, tipo); }
+	int explodir(godot::Vector2 centro, float raio, float dano, bool fogo) { return nucleo.explodir(centro.x, centro.y, raio, dano, fogo); }
+	void empurrar(godot::Vector2 centro, godot::Vector2 direcao, float alcance, float meia_abertura, float forca) { nucleo.empurrar(centro.x, centro.y, direcao.x, direcao.y, alcance, meia_abertura, forca); }
+	bool apagar_fogo_em(godot::Vector2 centro, float raio) { return nucleo.apagar_fogo_em(centro.x, centro.y, raio); }
+	void definir_vida(float vida) { nucleo.definir_vida(vida); }
+	int experiencia() const { return nucleo.experiencia(); }
+	int gemas() const { return nucleo.gemas(); }
+	void soltar_gema(godot::Vector2 onde, int valor) { nucleo.soltar_gema(onde.x, onde.y, valor); }
+	void atrair_gemas() { nucleo.atrair_gemas(); }
+	godot::PackedVector2Array tirar_mortes();
+	int queimando() const { return nucleo.queimando(); }
 	int tiros() const { return nucleo.tiros(); }
 	godot::Variant mais_proximo(godot::Vector2 centro, float raio) const;
 	void limpar() { nucleo.limpar(); }
@@ -33,7 +43,9 @@ private:
 	bud::HordaNucleo nucleo;
 	godot::Ref<godot::MultiMesh> malhas[bud::TIPOS];
 	godot::PackedFloat32Array buffers[bud::TIPOS];
-	godot::Ref<godot::MultiMesh> malha_tiros;
-	godot::PackedFloat32Array buffer_tiros;
+	godot::Ref<godot::MultiMesh> malhas_tiros[bud::TIPOS_TIRO];
+	godot::PackedFloat32Array buffers_tiros[bud::TIPOS_TIRO];
+	godot::Ref<godot::MultiMesh> malha_gemas;
+	godot::PackedFloat32Array buffer_gemas;
 	int ultimo_usec = 0;
 };

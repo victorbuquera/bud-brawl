@@ -6,6 +6,7 @@ signal quantidade_pedida(n: int)
 signal nivel_pedido
 signal medicao_pedida
 signal evolucao_escolhida(indice: int)
+signal recomeco_pedido
 
 const QUANTIDADES: Array[int] = [500, 1000, 2000, 4000]
 const ESPERA_ESCOLHA := 400
@@ -92,6 +93,19 @@ func _ready() -> void:
 	_montar_escolha()
 	get_viewport().size_changed.connect(_ajustar_margens)
 	_ajustar_margens()
+
+
+## Parte de 0 a 1 da vida do personagem.
+func vida(_parte: float) -> void:
+	pass
+
+
+func mostrar_fim(_nivel: int, _derrotados: int, _segundos: int) -> void:
+	pass
+
+
+func fechar_fim() -> void:
+	pass
 
 
 func progresso(parte: float) -> void:

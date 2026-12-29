@@ -20,6 +20,10 @@ func nome() -> String:
 	return "Estilingue"
 
 
+func apresentacao() -> String:
+	return "Atira sementes."
+
+
 func proxima_evolucao() -> String:
 	return NIVEIS[nivel + 1].texto if nivel + 1 < NIVEIS.size() else ""
 
@@ -40,7 +44,7 @@ func avancar(dt: float) -> void:
 	_espera = dados.intervalo
 	for i: int in dados.sementes:
 		var rumo := direcao.rotated((i - (dados.sementes - 1) * 0.5) * ABERTURA)
-		jogo.horda.atirar(jogo.jogador.plano() + rumo * SAIDA, rumo, RAPIDEZ, dados.dano)
+		jogo.horda.atirar(jogo.jogador.plano() + rumo * SAIDA, rumo, RAPIDEZ, dados.dano, 1.1, Principal.SEMENTE)
 
 
 func _direcao_do_tiro() -> Vector2:

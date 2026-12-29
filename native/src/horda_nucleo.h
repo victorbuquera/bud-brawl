@@ -7,17 +7,29 @@ namespace bud {
 constexpr int TIPOS = 3;
 constexpr int MAX_PONTAS = 7;
 constexpr int MAX_TIROS = 256;
+constexpr int TIPOS_TIRO = 2;
+constexpr int MAX_GEMAS = 512;
+enum TipoTiro { SEMENTE = 0, FOGO = 1 };
 constexpr int FLOATS_POR_INSTANCIA = 20;
 
 struct Folha {
 	float x = 0, z = 0, angulo = 0;
 	float meia_largura = 0, dano = 0, alcance = 0;
 	int pontas = 0;
+	bool fogo = false;
+	// Onde as pontas se juntam, em relação ao eixo de giro.
+	float base_x = 0, base_z = 0;
 	float ponta_x[MAX_PONTAS] = {}, ponta_z[MAX_PONTAS] = {};
 };
 
 struct Projetil {
 	float x, z, dx, dz, rapidez, dano, resta;
+	int tipo;
+};
+
+struct Gema {
+	float x, z, rapidez;
+	int valor;
 };
 
 class HordaNucleo {
@@ -29,8 +41,19 @@ public:
 	int avancar(float dt, float jogador_x, float jogador_z);
 	int escrever(int tipo, float *saida) const;
 
-	void atirar(float px, float pz, float dx, float dz, float rapidez, float dano);
-	int escrever_tiros(float *saida) const;
+	void atirar(float px, float pz, float dx, float dz, float rapidez, float dano, float duracao = 1.1f, int tipo = SEMENTE);
+	int escrever_tiros(int tipo, float *saida) const;
+	int explodir(float px, float pz, float raio, float dano, bool fogo);
+	void empurrar(float px, float pz, float dx, float dz, float alcance, float meia_abertura, float forca);
+	bool apagar_fogo_em(float px, float pz, float raio);
+	void definir_vida(float v) { vida_inicial = v; }
+	int queimando() const;
+	int experiencia() const { return total_experiencia; }
+	int gemas() const { return (int)chao.size(); }
+	void soltar_gema(float px, float pz, int valor);
+	void atrair_gemas();
+	int escrever_gemas(float *saida) const;
+	std::vector<float> mortes;
 	int tiros() const { return (int)projeteis.size(); }
 	int mais_proximo(float px, float pz, float raio) const;
 
@@ -50,15 +73,20 @@ private:
 	void montar_grade();
 	int celula(float v) const;
 	void avancar_tiros(float dt);
+	void avancar_gemas(float dt, float jogador_x, float jogador_z);
 	bool folha_acerta(float px, float pz) const;
 
-	std::vector<float> x, z, dir_x, dir_z, recuo_x, recuo_z, vida, brilho, espera, fase, velocidade;
+	std::vector<float> x, z, dir_x, dir_z, recuo_x, recuo_z, vida, brilho, espera, fase, velocidade, fogo;
 	std::vector<Projetil> projeteis;
+	std::vector<Gema> chao;
+	int total_experiencia = 0;
 	std::vector<uint8_t> tipo;
 	std::vector<int> inicio, ordem, celula_de;
 	std::vector<float> ordenado_x, ordenado_z;
+	float base_mundo_x = 0, base_mundo_z = 0;
 	float ponta_mundo_x[MAX_PONTAS] = {}, ponta_mundo_z[MAX_PONTAS] = {};
 	int por_tipo[TIPOS] = {};
+	float vida_inicial = 2;
 	int capacidade = 0, alvo = 0, total_abates = 0, lado = 0;
 	float meia_arena = 35, anel_min = 14, anel_max = 18;
 	uint32_t semente = 0x9E3779B9u;

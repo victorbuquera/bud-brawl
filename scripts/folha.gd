@@ -17,21 +17,29 @@ const ANGULOS := {
 	5: [0.0, 0.72, -0.72, 1.45, -1.45],
 	7: [0.0, 0.6, -0.6, 1.2, -1.2, 1.95, -1.95],
 }
+## Comprimento do talo em relação ao tamanho da folha.
+const TALO := 0.41
 const ALTURA := 0.45
 const VELOCIDADE_ORBITA := 2.6
 const VELOCIDADE_GIRO := 6.0
 
 var _orbita := 0.0
+var _em_chamas := false
 var _figura := MeshInstance3D.new()
 
 
 func _init() -> void:
 	_figura.material_override = Malha.material()
+	_figura.material_override.set_shader_parameter("cor_pisca", Color("ff7a1a"))
 	add_child(_figura)
 
 
 func nome() -> String:
 	return "Folha"
+
+
+func apresentacao() -> String:
+	return "Gira em volta de você e corta."
 
 
 func proxima_evolucao() -> String:
@@ -43,11 +51,11 @@ func malha_item() -> Mesh:
 
 
 func equipar() -> void:
-	definir_nivel(0)
+	definir_nivel(nivel)
 
 
 func desequipar() -> void:
-	jogo.horda.definir_folha(PackedVector2Array(), 0.0, 0.0)
+	jogo.horda.definir_folha(PackedVector2Array(), Vector2.ZERO, 0.0, 0.0, false)
 
 
 func evoluir() -> void:
@@ -59,8 +67,14 @@ static func pontas(n: int) -> PackedVector2Array:
 	var saida := PackedVector2Array()
 	var dados := NIVEIS[n]
 	for a: float in ANGULOS[dados.pontas]:
-		saida.append(Vector2(sin(a), cos(a)) * float(dados.tamanho) * (1.0 - 0.27 * absf(a) / 1.95 * 1.6))
+		saida.append(Vector2(sin(a), cos(a)) * float(dados.tamanho) * (1.0 - 0.27 * absf(a) / 1.95 * 1.6) + base(n))
 	return saida
+
+
+## Onde as pontas se juntam. O giro acontece no meio da folha inteira, com
+## talo, e não aqui; por isso a base fica recuada.
+static func base(n: int) -> Vector2:
+	return Vector2(0, -float(NIVEIS[n].tamanho) * (1.0 - TALO) * 0.5)
 
 
 static func meia_largura(n: int) -> float:
@@ -70,10 +84,14 @@ static func meia_largura(n: int) -> float:
 func definir_nivel(n: int) -> void:
 	nivel = n
 	_figura.mesh = _desenhar(n)
-	jogo.horda.definir_folha(pontas(n), meia_largura(n), NIVEIS[n].dano)
+	jogo.horda.definir_folha(pontas(n), base(n), meia_largura(n), NIVEIS[n].dano, _em_chamas)
 
 
 func avancar(dt: float) -> void:
+	if jogo.tem(Isqueiro) != _em_chamas:
+		_em_chamas = not _em_chamas
+		_figura.material_override.set_shader_parameter("pisca", 0.55 if _em_chamas else 0.0)
+		definir_nivel(nivel)
 	var jogador := jogo.jogador.position
 	_orbita = wrapf(_orbita + VELOCIDADE_ORBITA * dt, 0.0, TAU)
 	rotation.y = wrapf(rotation.y + VELOCIDADE_GIRO * dt, 0.0, TAU)
@@ -84,8 +102,11 @@ func avancar(dt: float) -> void:
 static func _desenhar(n: int) -> ArrayMesh:
 	var m := Malha.new()
 	var largura := meia_largura(n)
+	var meio := base(n)
+	m.transformacao = Transform3D(Basis.IDENTITY, Vector3(meio.x, 0, meio.y))
 	var i := 0
-	for ponta in pontas(n):
+	for ponta_girando in pontas(n):
+		var ponta := ponta_girando - meio
 		var fim := Vector3(ponta.x, 0, ponta.y)
 		var lado := Vector3(ponta.y, 0, -ponta.x).normalized() * largura
 		var altura := Vector3.UP * (0.08 + 0.01 * i)
@@ -100,5 +121,5 @@ static func _desenhar(n: int) -> ArrayMesh:
 				m.triangulo(base, base + fim * 0.13 + lado * s * 0.45, base + fim * 0.17 - lado * s * 0.2, Vector3.UP, cor)
 		i += 1
 	var t: float = NIVEIS[n].tamanho
-	m.caixa(Vector3(0, 0, -t * 0.2), Vector3(t * 0.05, 0.05, t * 0.42), Color("2f7a35"))
+	m.caixa(Vector3(0, 0, -t * TALO * 0.5), Vector3(t * 0.05, 0.05, t * TALO), Color("2f7a35"))
 	return m.pronta()
