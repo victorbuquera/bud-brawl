@@ -882,6 +882,41 @@ func _testar_loja() -> void:
 	verificar("a loja cabe na tela", root.get_visible_rect().encloses(jogo.tela.loja._corpo.get_global_rect()))
 	var vitrine := jogo.tela.loja._vitrine
 	verificar("a vitrine mostra só o que foi comprado", vitrine._objetos.vida.visible and vitrine._objetos.chance.visible and not vitrine._objetos.dano.visible)
+	var mudam := true
+	for melhoria in Progresso.MELHORIAS:
+		var antes := 0
+		for nivel in range(1, melhoria.maximo + 1) if melhoria.chave != "vaso" else []:
+			p.niveis[melhoria.chave] = nivel
+			vitrine.atualizar(p)
+			var pontos: int = vitrine._objetos[melhoria.chave].mesh.surface_get_array_len(0)
+			mudam = mudam and vitrine._objetos[melhoria.chave].visible and pontos > antes
+			antes = pontos
+	verificar("cada nível de cada melhoria põe algo novo na loja", mudam)
+	for q in 30:
+		await process_frame
+	await foto("loja_cheia")
+	jogo.tela.loja._trocar(true)
+	for q in 60:
+		await process_frame
+	await foto("estufa_cheia")
+	jogo.tela.loja._trocar(false)
+	for nivel in [1, 3]:
+		for chave: String in Moveis.LUGARES:
+			p.niveis[chave] = mini(nivel, 1 if chave == "chance" else 5)
+		vitrine.atualizar(p)
+		for q in 60:
+			await process_frame
+		await foto("loja_nivel_%d" % nivel)
+	root.size = Vector2i(1280, 720)
+	for chave: String in Moveis.LUGARES:
+		p.niveis[chave] = 1 if chave == "chance" else 5
+	vitrine.atualizar(p)
+	for q in 5:
+		await process_frame
+	await foto("loja_deitada")
+	root.size = Vector2i(540, 960)
+	for q in 3:
+		await process_frame
 	verificar("com a loja aberta a cidade não é desenhada", root.disable_3d)
 	await foto("loja")
 	jogo.tela.loja._trocar(true)

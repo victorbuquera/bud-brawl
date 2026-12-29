@@ -4,31 +4,22 @@ extends TextureRect
 ## Tem mundo próprio, para a cidade poder ficar desligada enquanto a loja abre.
 
 const PECAS := "res://modelos/loja/%s"
-## As peças da Kenney são miúdas perto do herói.
-const MIUDO := 3.0
 const ESTUFA := 18.0
 const TERRA := Color("5a3a28")
 const CORES: Array[Color] = [Color("7cc95a"), Color("8f66dc"), Color("c8f04a")]
 const MOLHADA := Color("3a241a")
-## O que aparece na loja quando a melhoria é comprada: peça, lugar e giro.
-const OBJETOS := {
-	"vida": ["display-bread", Vector3(-4.9, 0, 1.0), 0.35],
-	"dano": ["mannequin", Vector3(-3.2, 0, 1.3), 0.3],
-	"passo": ["clothing-table", Vector3(3.5, 0, 1.6), -0.2],
-	"esquiva": ["clothing-rack", Vector3(4.7, 0, -1.7), 0.0],
-	"entrega": ["shelf-boxes", Vector3(-4.7, 0, -1.7), 0.0],
-	"chance": ["gacha-machine", Vector3(5.2, 0, 1.0), -0.3],
-}
+const PLACAS := 5
 
 var _tela := SubViewport.new()
 var _camera := Camera3D.new()
 var _bud := Boneco.new()
 var _objetos := {}
+## Nível em que cada móvel foi desenhado pela última vez.
+var _niveis := {}
 var _placas: MeshInstance3D
 var _vasos: Array[MeshInstance3D] = []
 var _estado: Array[String] = []
 var _prontas: Array[bool] = []
-var _kenney := _com_textura("res://modelos/loja/Textures/colormap.png")
 var _kaykit := _com_textura("res://modelos/loja/furniturebits_texture.png")
 var _pintado := Malha.material()
 var _na_estufa := false
@@ -96,9 +87,12 @@ func _enquadrar(x: float) -> void:
 
 
 func atualizar(progresso: Progresso) -> void:
-	_placas.visible = progresso.nivel("quantum") > 0
 	for chave: String in _objetos:
-		_objetos[chave].visible = progresso.nivel(chave) > 0
+		var nivel := progresso.nivel(chave)
+		_objetos[chave].visible = nivel > 0
+		if nivel > 0 and _niveis.get(chave) != nivel:
+			_niveis[chave] = nivel
+			_objetos[chave].mesh = _acender(nivel) if chave == "quantum" else Moveis.montar(chave, nivel)
 	while _vasos.size() < progresso.vasos.size():
 		var no := _figura(null, _pintado)
 		_vasos.append(no)
@@ -191,14 +185,10 @@ func _montar_loja() -> void:
 	_figura(m.pronta(), _pintado)
 	_letreiro("DISPENSÁRIO", Vector3(0, 6.6, -2.7), Color("8cf07a"), Color("14532d"))
 	_letreiro("DO BUD", Vector3(0, 5.6, -2.7), Color("ffd23f"), Color("8a4b10"))
-	for chave: String in OBJETOS:
-		var dados: Array = OBJETOS[chave]
-		var st := SurfaceTool.new()
-		_por(st, dados[0] + ".glb", Vector3.ZERO, 0.0, MIUDO)
-		var no := _figura(st.commit(), _kenney)
-		no.position = dados[1]
-		no.rotation.y = dados[2]
-		no.hide()
+	for chave: String in Moveis.LUGARES:
+		var no := _figura(null, _pintado)
+		no.position = Moveis.LUGARES[chave][0]
+		no.rotation.y = Moveis.LUGARES[chave][1]
 		_objetos[chave] = no
 
 
@@ -225,12 +215,18 @@ func _montar_estufa() -> void:
 			_pendurada(m, Vector3(ESTUFA + lado * (4.9 if y < 5.0 else 2.2), y, -2.3))
 	m.transformacao = Transform3D.IDENTITY
 	_figura(m.pronta(), _pintado)
-	var placas := Malha.new()
-	for lado: float in [-1.0, 1.0]:
-		placas.transformacao = Transform3D(Basis(Vector3.RIGHT, -0.5).scaled(Vector3(2.5, 1.5, 1.5)), Vector3(ESTUFA + lado * 2.4, 3.5, -0.6))
-		QuantumBoard.desenhar(placas)
-	_placas = _figura(placas.pronta(), _pintado)
-	_placas.hide()
+	_placas = _figura(null, _pintado)
+	_objetos["quantum"] = _placas
+
+
+## Uma placa por nível, do meio da bancada para as pontas.
+static func _acender(quantas: int) -> ArrayMesh:
+	var m := Malha.new()
+	for i in mini(quantas, PLACAS):
+		var x := ((i + 1) >> 1) * (2.1 if i % 2 else -2.1)
+		m.transformacao = Transform3D(Basis(Vector3.RIGHT, -0.5).scaled(Vector3(1.3, 1.5, 1.5)), Vector3(ESTUFA + x, 3.45, -0.6))
+		QuantumBoard.desenhar(m)
+	return m.pronta()
 
 
 ## Tábuas mais claras perto do meio, como se a luz do teto caísse ali.
