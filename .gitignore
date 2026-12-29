@@ -1,0 +1,13 @@
+.godot/
+.sconsign*.dblite
+*.obj
+*.os
+*.exp
+*.lib
+*.pdb
+*.ilk
+bin/*.dll
+bin/*.so
+android/
+exportado/
+export_credentials.cfg

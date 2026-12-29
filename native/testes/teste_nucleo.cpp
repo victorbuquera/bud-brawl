@@ -1,0 +1,129 @@
+#include "../src/horda_nucleo.h"
+
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <vector>
+
+static int falhas = 0;
+#define VERIFICAR(cond) \
+	do { \
+		const bool ok = (cond); \
+		std::printf("%s %s\n", ok ? "ok   " : "FALHA", #cond); \
+		falhas += !ok; \
+	} while (0)
+
+static void folha_reta(bud::HordaNucleo &h, float x, float z, float angulo) {
+	h.folha.x = x;
+	h.folha.z = z;
+	h.folha.angulo = angulo;
+	h.folha.pontas = 1;
+	h.folha.ponta_x[0] = 0;
+	h.folha.ponta_z[0] = 2;
+	h.folha.meia_largura = 0.1f;
+	h.folha.alcance = 2.1f;
+	h.folha.dano = 1;
+}
+
+int main() {
+	{
+		bud::HordaNucleo h;
+		h.configurar(10, 35);
+		h.adicionar(10, 0);
+		h.definir_alvo(1);
+		for (int i = 0; i < 60; i++)
+			h.avancar(1 / 60.f, 0, 0);
+		const float persegue = h.pos_x(0);
+		VERIFICAR(persegue < 8.5f && persegue > 7.0f);
+		int contatos = 0;
+		for (int i = 0; i < 600; i++)
+			contatos = h.avancar(1 / 60.f, 0, 0);
+		const float distancia = std::hypot(h.pos_x(0), h.pos_z(0));
+		VERIFICAR(contatos == 1);
+		VERIFICAR(distancia > 0.7f && distancia < 0.8f);
+	}
+	{
+		bud::HordaNucleo h;
+		h.configurar(10, 35);
+		h.adicionar(5, 1.5f);
+		h.definir_alvo(1);
+		folha_reta(h, 5, 0, 3.14159265f);
+		h.avancar(0.001f, 20, 0);
+		for (int i = 0; i < 400; i++)
+			h.avancar(0.001f, 20, 0);
+		VERIFICAR(h.abates() == 0);
+	}
+	{
+		bud::HordaNucleo h;
+		h.configurar(10, 35);
+		h.adicionar(5, 1.5f);
+		folha_reta(h, 5, 0, 0);
+		h.avancar(0.001f, 20, 0);
+		VERIFICAR(h.abates() == 0);
+		for (int i = 0; i < 200; i++)
+			h.avancar(0.001f, 20, 0);
+		const int durante_intervalo = h.abates();
+		VERIFICAR(durante_intervalo == 0);
+	}
+	{
+		bud::HordaNucleo h;
+		h.configurar(10, 35);
+		h.adicionar(5, 1.5f);
+		folha_reta(h, 5, 0, 0);
+		h.folha.dano = 2;
+		h.avancar(0.001f, 20, 0);
+		VERIFICAR(h.abates() == 1);
+		VERIFICAR(h.total() == 0);
+	}
+	{
+		bud::HordaNucleo h;
+		h.configurar(300, 35);
+		for (int i = 0; i < 300; i++)
+			h.adicionar(3, 3);
+		h.definir_alvo(300);
+		for (int i = 0; i < 900; i++)
+			h.avancar(1 / 60.f, 0, 0);
+		float menor = 1e9f;
+		bool finito = true;
+		for (int i = 0; i < h.total(); i++) {
+			finito = finito && std::isfinite(h.pos_x(i)) && std::isfinite(h.pos_z(i));
+			for (int j = 0; j < i; j++)
+				menor = std::fmin(menor, std::hypot(h.pos_x(i) - h.pos_x(j), h.pos_z(i) - h.pos_z(j)));
+		}
+		std::printf("      menor distancia entre inimigos: %.3f\n", menor);
+		VERIFICAR(finito);
+		VERIFICAR(menor > 0.15f);
+	}
+	{
+		bud::HordaNucleo h;
+		h.configurar(1000, 35);
+		h.definir_anel(14, 18);
+		h.definir_alvo(1000);
+		h.avancar(0, 34, 34);
+		bool dentro = true;
+		for (int i = 0; i < h.total(); i++)
+			dentro = dentro && std::fabs(h.pos_x(i)) <= 35 && std::fabs(h.pos_z(i)) <= 35;
+		VERIFICAR(h.total() == 1000);
+		VERIFICAR(dentro);
+		std::vector<float> b(h.capacidade_por_tipo() * bud::FLOATS_POR_INSTANCIA);
+		const int soma = h.escrever(0, b.data()) + h.escrever(1, b.data()) + h.escrever(2, b.data());
+		VERIFICAR(soma == 1000);
+		h.definir_alvo(100);
+		VERIFICAR(h.total() == 100);
+	}
+	for (int n : { 500, 1000, 2000, 4000 }) {
+		bud::HordaNucleo h;
+		h.configurar(n, 35);
+		h.definir_anel(4, 24);
+		h.definir_alvo(n);
+		for (int i = 0; i < 600; i++)
+			h.avancar(1 / 60.f, 0, 0);
+		const auto antes = std::chrono::steady_clock::now();
+		for (int i = 0; i < 600; i++)
+			h.avancar(1 / 60.f, 0, 0);
+		const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - antes).count() / 600;
+		std::printf("      %d inimigos: %.3f ms por quadro\n", n, ms);
+	}
+	std::printf("%d falha(s)\n", falhas);
+	return falhas != 0;
+}
