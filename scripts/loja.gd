@@ -94,7 +94,10 @@ func _init(tema: Theme) -> void:
 	add_child(_cuidado)
 	_cuidado.som.connect(func(qual: String) -> void: mexeu.emit(qual))
 	_cuidado.acabou.connect(func(estrelas: int) -> void:
-		_tentar(progresso.cuidar(_cuidando, estrelas), "plantar", "", _cuidando))
+		if estrelas > 0:
+			_tentar(progresso.cuidar(_cuidando, estrelas), "plantar", "", _cuidando)
+		else:
+			_refazer())
 	resized.connect(_arrumar)
 	visibility_changed.connect(func() -> void:
 		if is_inside_tree():

@@ -971,6 +971,21 @@ func _testar_cuidado(p: Progresso) -> void:
 			topo = maxf(topo, (parte.global_transform * parte.get_aabb()).end.y)
 	var luz := loja._vitrine._placas
 	verificar("a luz fica acima da planta", (luz.global_transform * luz.get_aabb()).position.y > topo)
+	for i in 300:
+		c.avancar(0.05)
+	verificar("a rega espera o botão de começar", c._comecar.visible and c._regada == 0 and c._despejo <= 0.0)
+	await foto("cuidado_espera")
+	loja._sair()
+	verificar("sair antes de começar não gasta o cuidado", not loja.cuidando() and p.pode_cuidar(0) and loja._vitrine._vasos[0].visible)
+	loja._cuidar(0)
+	for q in 3:
+		await process_frame
+	var botao := c._comecar.get_global_rect().get_center()
+	mouse(botao, true)
+	mouse(botao, false)
+	for q in 3:
+		await process_frame
+	verificar("tocar em começar libera a rega", not c._esperando and not c._comecar.visible)
 	c.tocar(Vector2.ZERO)
 	verificar("tocar durante a explicação não vale", c._despejo <= 0.0)
 	c.avancar(Cuidado.LEITURA + 0.01)
@@ -1020,6 +1035,7 @@ func _testar_cuidado(p: Progresso) -> void:
 	p.plantar(1, Progresso.Flor.CASA) if p.vasos[1].flor < 0 else null
 	p.vasos[1].falta = 30.0
 	loja._cuidar(1)
+	c.iniciar()
 	for i in 3000:
 		c.avancar(0.02)
 		if c.fase == Cuidado.Fase.FIM:

@@ -3,6 +3,7 @@ extends TextureRect
 ## O minigame da estufa: regar, podar e espantar as pragas de uma planta. O
 ## capricho vira estrelas na colheita. A cena 3D é a da vitrine, vista de perto.
 
+## Zero estrelas: saiu antes de começar, e o cuidado não foi gasto.
 signal acabou(estrelas: int)
 signal som(qual: String)
 
@@ -65,6 +66,7 @@ var _toques: Array[Toque] = []
 var _gotas: Array[MeshInstance3D] = []
 var _vaso: MeshInstance3D
 var _regador: MeshInstance3D
+var _esperando := false
 var _leitura := 0.0
 var _resta := 0.0
 var _idade := 0.0
@@ -78,6 +80,7 @@ var _titulo := Label.new()
 var _ordem := Label.new()
 var _quadro := PanelContainer.new()
 var _botao: Button
+var _comecar: Button
 
 
 func _init() -> void:
@@ -101,6 +104,11 @@ func _init() -> void:
 		coluna.add_child(par[0])
 	_botao = Loja._botao("Parar", desistir)
 	add_child(_botao)
+	_comecar = Loja._botao("Começar!", iniciar)
+	_comecar.add_theme_font_size_override("font_size", 28)
+	for estado: String in ["normal", "hover"]:
+		_comecar.add_theme_stylebox_override(estado, Tela.caixa(Color("3f9e3b") if estado == "normal" else Color("4fb84a"), Tela.VERDE, 3, 18))
+	add_child(_comecar)
 	resized.connect(_arrumar)
 
 
@@ -118,13 +126,23 @@ func comecar(vitrine: Vitrine, flor: int) -> void:
 	_plantar(flor)
 	_regada = 0
 	_despejo = 0.0
-	_botao.text = "Parar"
+	_botao.text = "Voltar"
+	_esperando = true
 	_ir(Fase.REGAR)
+
+
+## A primeira etapa só anda depois do toque no botão.
+func iniciar() -> void:
+	_esperando = false
+	_leitura = 0.4
+	_botao.text = "Parar"
+	som.emit("escolher")
+	_arrumar()
 
 
 ## Quem para no meio fica com o que já fez.
 func desistir() -> void:
-	if fase != Fase.FIM:
+	if fase != Fase.FIM and not _esperando:
 		_ir(Fase.FIM)
 	hide()
 	_vitrine.afastar()
@@ -150,7 +168,9 @@ func avancar(dt: float) -> void:
 		if not _folhas[i].cortada:
 			_folhas[i].no.rotation.z = sin(_idade * 1.7 + i) * 0.045
 	_mostrar_agua(dt)
-	if _leitura > 0.0:
+	if _esperando:
+		pass
+	elif _leitura > 0.0:
 		_leitura -= dt
 	else:
 		match fase:
@@ -203,7 +223,7 @@ func _gui_input(evento: InputEvent) -> void:
 
 
 func tocar(onde: Vector2) -> void:
-	if _leitura > 0.0:
+	if _esperando or _leitura > 0.0:
 		return
 	match fase:
 		Fase.REGAR:
@@ -432,6 +452,9 @@ func _arrumar() -> void:
 	_quadro.reset_size()
 	_quadro.position = Vector2((size.x - _quadro.size.x) * 0.5, folga + 12.0)
 	_botao.size = Vector2(minf(size.x - 40.0, 420.0), 68) if fase == Fase.FIM else Vector2(110, 52)
+	_comecar.visible = _esperando
+	_comecar.size = Vector2(minf(size.x - 152.0, 420.0), 68)
+	_comecar.position = Vector2(maxf(138.0, (size.x - _comecar.size.x) * 0.5), size.y - 84.0)
 	_botao.position = Vector2((size.x - _botao.size.x) * 0.5 if fase == Fase.FIM else 14.0, size.y - _botao.size.y - 16.0)
 
 
@@ -476,5 +499,5 @@ func _desenhar_barra() -> void:
 	var x := b.position.x + b.size.x * marcador()
 	draw_rect(Rect2(x - 3, b.position.y - 8, 6, b.size.y + 16), Color.WHITE)
 	draw_texture_rect(preload("res://icones/gota.svg"), Rect2(x - 26, b.position.y - 56, 52, 52), false)
-	for i in REGADAS.size():
+	for i in 0 if _esperando else REGADAS.size():
 		draw_circle(Vector2(size.x * 0.5 + (i - 1) * 30.0, b.end.y + 26.0), 9.0, Tela.AZUL if i < _regada else Color(Tela.ESCURO, 0.8), true, -1.0, true)
