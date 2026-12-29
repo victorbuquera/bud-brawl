@@ -9,6 +9,9 @@ const TERRA := Color("5a3a28")
 const CORES: Array[Color] = [Color("7cc95a"), Color("8f66dc"), Color("c8f04a")]
 const MOLHADA := Color("3a241a")
 const PLACAS := 5
+const ALTURA_DA_LUZ := 3.62
+## Quanto a luz sobe no minigame, para a planta grande caber embaixo.
+const SUBIDA := 2.05
 
 var _tela := SubViewport.new()
 var _camera := Camera3D.new()
@@ -17,6 +20,7 @@ var _objetos := {}
 ## Nível em que cada móvel foi desenhado pela última vez.
 var _niveis := {}
 var _placas: MeshInstance3D
+var _lampadas: MeshInstance3D
 var _vasos: Array[MeshInstance3D] = []
 var _estado: Array[String] = []
 var _prontas: Array[bool] = []
@@ -87,6 +91,8 @@ func _enquadrar(x: float) -> void:
 
 
 func atualizar(progresso: Progresso) -> void:
+	# A Quantum Board toma o lugar das lâmpadas velhas.
+	_lampadas.visible = progresso.nivel("quantum") == 0
 	for chave: String in _objetos:
 		var nivel := progresso.nivel(chave)
 		_objetos[chave].visible = nivel > 0
@@ -129,6 +135,8 @@ func aproximar(palco: Control) -> Node3D:
 	palco.resized.connect(_medir)
 	for v in _vasos:
 		v.hide()
+	for luz: Node3D in [_placas, _lampadas]:
+		luz.position.y = SUBIDA
 	_bud.position = Vector3(ESTUFA - 1.75, 0, 0.7)
 	_bud.rotation.y = 0.35
 	_planta = Node3D.new()
@@ -142,6 +150,8 @@ func afastar() -> void:
 	_palco.resized.disconnect(_medir)
 	_palco = null
 	_planta.queue_free()
+	for luz: Node3D in [_placas, _lampadas]:
+		luz.position.y = 0.0
 	mostrar_estufa(true, true)
 	_medir()
 
@@ -201,12 +211,6 @@ func _montar_estufa() -> void:
 	_piso(m, ESTUFA, Color("8a7a5c"))
 	_vidraca(m)
 	for lado: float in [-1.0, 1.0]:
-		# Placas de cultivo penduradas em cima da bancada.
-		var x := ESTUFA + lado * 2.4
-		m.caixa(Vector3(x, 3.75, -0.9), Vector3(3.7, 0.16, 0.6), Color("4a4260"))
-		m.caixa(Vector3(x, 3.65, -0.9), Vector3(3.5, 0.08, 0.5), Color("fff3c4"))
-		for ponta: float in [-1.4, 1.4]:
-			m.vara(Vector3(x + ponta, 3.8, -0.9), Vector3(x + ponta, 14.0, -0.9), 0.02, 0.02, 4, Color("4a4260"))
 		for z: float in [-1.9, 1.5]:
 			m.transformacao = Transform3D(Basis.from_scale(Vector3.ONE * 1.35), Vector3(ESTUFA + lado * 5.6, 0, z))
 			if lado > 0.0 or z < 0.0:
@@ -215,6 +219,13 @@ func _montar_estufa() -> void:
 			_pendurada(m, Vector3(ESTUFA + lado * (4.9 if y < 5.0 else 2.2), y, -2.3))
 	m.transformacao = Transform3D.IDENTITY
 	_figura(m.pronta(), _pintado)
+	var velhas := Malha.new()
+	for lado: float in [-1.0, 1.0]:
+		var x := ESTUFA + lado * 2.4
+		velhas.caixa(Vector3(x, ALTURA_DA_LUZ + 0.1, -0.7), Vector3(3.7, 0.16, 0.6), Color("4a4260"))
+		velhas.caixa(Vector3(x, ALTURA_DA_LUZ, -0.7), Vector3(3.5, 0.08, 0.5), Color("fff3c4"))
+		_cabos(velhas, x, 1.4)
+	_lampadas = _figura(velhas.pronta(), _pintado)
 	_placas = _figura(null, _pintado)
 	_objetos["quantum"] = _placas
 
@@ -224,9 +235,16 @@ static func _acender(quantas: int) -> ArrayMesh:
 	var m := Malha.new()
 	for i in mini(quantas, PLACAS):
 		var x := ((i + 1) >> 1) * (2.1 if i % 2 else -2.1)
-		m.transformacao = Transform3D(Basis(Vector3.RIGHT, -0.5).scaled(Vector3(1.3, 1.5, 1.5)), Vector3(ESTUFA + x, 3.45, -0.6))
+		m.transformacao = Transform3D(Basis.from_scale(Vector3(1.3, 1.5, 1.3)), Vector3(ESTUFA + x, ALTURA_DA_LUZ, -0.7))
 		QuantumBoard.desenhar(m)
+		m.transformacao = Transform3D.IDENTITY
+		_cabos(m, ESTUFA + x, 0.8)
 	return m.pronta()
+
+
+static func _cabos(m: Malha, x: float, afastados: float) -> void:
+	for lado: float in [-afastados, afastados]:
+		m.vara(Vector3(x + lado, ALTURA_DA_LUZ + 0.1, -0.7), Vector3(x + lado, 14.0, -0.7), 0.02, 0.02, 4, Color("4a4260"))
 
 
 ## Tábuas mais claras perto do meio, como se a luz do teto caísse ali.
@@ -350,7 +368,7 @@ static func _vaso(flor: int, crescida: float, regado: bool) -> ArrayMesh:
 	if flor < 0:
 		return m.pronta()
 	var porte: Vector3 = [Vector3(1.0, 1.0, 1.0), Vector3(1.15, 0.85, 1.15), Vector3(0.85, 1.25, 0.85)][flor]
-	m.transformacao = Transform3D(Basis.from_scale(porte * lerpf(0.35, 1.25, crescida)), Vector3(0, 0.62, 0))
+	m.transformacao = Transform3D(Basis.from_scale(porte * lerpf(0.35, 1.08, crescida)), Vector3(0, 0.62, 0))
 	m.vara(Vector3.ZERO, Vector3(0, 0.95, 0), 0.07, 0.04, 5, Planta.ESCURO)
 	Planta.saia(m, 0.2, 0.62, 5, 0.0)
 	if crescida > 0.3:

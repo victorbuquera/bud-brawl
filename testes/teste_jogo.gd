@@ -900,6 +900,10 @@ func _testar_loja() -> void:
 		await process_frame
 	await foto("estufa_cheia")
 	jogo.tela.loja._trocar(false)
+	var livres := true
+	for flor in Progresso.FLORES.size():
+		livres = livres and Vitrine._vaso(flor, 1.0, true).get_aabb().end.y + 1.0 < Vitrine._acender(1).get_aabb().position.y
+	verificar("planta crescida não encosta na luz da estufa", livres)
 	for nivel in [1, 3]:
 		for chave: String in Moveis.LUGARES:
 			p.niveis[chave] = mini(nivel, 1 if chave == "chance" else 5)
@@ -958,6 +962,15 @@ func _testar_cuidado(p: Progresso) -> void:
 	for q in 3:
 		await process_frame
 	verificar("o cuidado abre na planta tocada, inteira na tela", loja.cuidando() and c.fase == Cuidado.Fase.REGAR and not fora_da_tela(c))
+	p.niveis["quantum"] = 5
+	loja._vitrine.atualizar(p)
+	loja._vitrine._vasos.map(func(v: MeshInstance3D) -> void: v.hide())
+	var topo := -INF
+	for parte in loja._vitrine._planta.get_children():
+		if parte != c._regador and parte not in c._gotas:
+			topo = maxf(topo, (parte.global_transform * parte.get_aabb()).end.y)
+	var luz := loja._vitrine._placas
+	verificar("a luz fica acima da planta", (luz.global_transform * luz.get_aabb()).position.y > topo)
 	c.tocar(Vector2.ZERO)
 	verificar("tocar durante a explicação não vale", c._despejo <= 0.0)
 	c.avancar(Cuidado.LEITURA + 0.01)
