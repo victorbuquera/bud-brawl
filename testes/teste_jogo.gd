@@ -1541,6 +1541,9 @@ func _testar_seda() -> void:
 	jogo.horda.definir_vida(1.0)
 	jogo.horda.cercar(Vector2.ZERO, 1.5, 12)
 	var antes: int = jogo.horda.total()
+	_passar(f, 30)
+	verificar("no celular o Seda não corta sem o botão", jogo.horda.total() == antes)
+	jogo.controle.atacando = true
 	_passar(f, 90)
 	verificar("os três cortes derrubam quem está perto", jogo.horda.total() < antes)
 	jogo._cuidar_dos_golpes()
@@ -1551,15 +1554,13 @@ func _testar_seda() -> void:
 	jogo.horda.definir_vida(1000.0)
 	jogo.jogador.position = Vector3.ZERO
 	jogo.horda.cercar(Vector2(2, 0), 0.3, 3)
-	f._passo = 2
-	f._espera = 0.0
-	f.avancar(1.0 / 60)
+	f.avancar_no_gesto(Vector2.RIGHT)
 	for i in 30:
 		jogo.jogador.avancar(1.0 / 60)
 		f.avancar(1.0 / 60)
 		if f._modo == Fininho.Modo.LIVRE:
 			break
-	verificar("o terceiro golpe avança no nível 2", jogo.jogador.plano().length() > 2.5)
+	verificar("o tranco faz o Passo de Fumaça no nível 2", jogo.jogador.plano().length() > 2.5)
 	verificar("o avanço não gasta a esquiva", jogo.jogador.recarga == 0.0)
 
 	f.evoluir()
@@ -1593,12 +1594,10 @@ func _testar_seda() -> void:
 	jogo.horda.cercar(Vector2.ZERO, 3.0, 8)
 	f.evoluir()
 	f._modo = Fininho.Modo.LIVRE
-	f._proximo_zigue = 0
-	jogo.tiro_automatico = false
-	f.avancar(1.0 / 60)
-	verificar("no PC, os Mil Cortes esperam o clique", f._modo == Fininho.Modo.LIVRE)
-	jogo.tiro_automatico = true
-	f.avancar(1.0 / 60)
+	f.soltar_mil_cortes()
+	verificar("sem a barra cheia não há Mil Cortes", f._modo == Fininho.Modo.LIVRE)
+	f.carga_de_cortes = Fininho.CORTES_PARA_ENCHER
+	f.soltar_mil_cortes()
 	var cortes := 0
 	while f._modo == Fininho.Modo.ZIGUE and cortes < 200:
 		jogo.jogador.avancar(1.0 / 60)
@@ -1608,6 +1607,7 @@ func _testar_seda() -> void:
 	jogo.ganhar_arma(Isqueiro)
 	jogo.ganhar_arma(Ventilador)
 	verificar("o Fininho tem os dois combos", f._em_brasa() and Combos.lista().filter(func(c: Dictionary) -> bool: return Fininho in c.armas).size() == 2)
+	jogo.controle.atacando = false
 	jogo.passear()
 	verificar("na cidade os botões somem", not jogo.tela.golpes[0].visible and not jogo.controle.com_golpes)
 	p.predio.quem = 0

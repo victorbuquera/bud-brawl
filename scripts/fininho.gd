@@ -11,7 +11,7 @@ const NIVEIS: Array[Dictionary] = [
 	{ "intervalo": 0.6, "dano": 3.5, "alcance": 3.2, "texto": "Mais comprido e mais afiado.\nBolado com capricho." },
 ]
 const JEITOS := {
-	1: "o terceiro golpe vira um avanço que atravessa a horda.",
+	1: "o avanço que atravessa a horda: no PC é o terceiro golpe, no celular um tranco do dedo.",
 	2: "botão do Redemoinho, um corte em toda a volta.",
 	3: "botão da Queda da Brasa, um salto que finca o fininho no chão.",
 }
@@ -38,7 +38,10 @@ const RECARGAS: Array[float] = [6.0, 10.0]
 const SALTO := 7.0
 const RAIO_DA_QUEDA := 3.2
 const DURA_BRASA := 1.5
-const ABATES_POR_MIL_CORTES := 40
+## Cortes que enchem a barra dos Mil Cortes, no nível máximo.
+const CORTES_PARA_ENCHER := 60
+## No celular, o tempo entre dois avanços pelo tranco.
+const RECARGA_DO_AVANCO := 2.5
 const CORTES_DO_ZIGUE := 6
 const CREME := Color(0.99, 0.96, 0.88, 0.8)
 const BRASA := Color(1.0, 0.48, 0.18, 0.85)
@@ -53,7 +56,9 @@ var _passo := 0
 var _espera := 0.0
 var _ultimo_corte := Vector2.ZERO
 var _cortes_no_zigue := 0
-var _proximo_zigue := -1
+var carga_de_cortes := 0
+var _clicava := false
+var _recarga_do_avanco := 0.0
 var _brasa := 0.0
 var _toque_da_brasa := 0.0
 var _onde_brasa := Vector2.ZERO
@@ -90,7 +95,7 @@ func proxima_evolucao() -> String:
 
 
 func bonus_maximo() -> String:
-	return "A cada %d derrubados, Mil Cortes." % ABATES_POR_MIL_CORTES
+	return "Os cortes enchem a barra dos Mil Cortes."
 
 
 func evoluir() -> void:
@@ -117,6 +122,30 @@ func pedir(qual: int) -> void:
 		_saltar()
 
 
+## Quanto da barra dos Mil Cortes já encheu, de 0 a 1.
+func carga() -> float:
+	return float(carga_de_cortes) / CORTES_PARA_ENCHER
+
+
+## Toque novo no botão de ataque, ou clique novo no PC.
+func soltar_mil_cortes() -> void:
+	if not no_maximo() or carga() < 1.0 or _modo != Modo.LIVRE:
+		return
+	carga_de_cortes = 0
+	_cortes_no_zigue = CORTES_DO_ZIGUE
+	_proximo_do_zigue()
+
+
+## O tranco do dedo, no celular: o Passo de Fumaça para onde ele foi.
+func avancar_no_gesto(rumo: Vector2) -> void:
+	if nivel < 1 or _modo != Modo.LIVRE or _recarga_do_avanco > 0.0 or rumo == Vector2.ZERO:
+		return
+	_recarga_do_avanco = RECARGA_DO_AVANCO
+	_rumo_do_golpe = rumo
+	jogo.jogador.mirar(rumo)
+	_avancar_cortando(rumo)
+
+
 func avancar(dt: float) -> void:
 	for i in recargas.size():
 		recargas[i] = maxf(0.0, recargas[i] - dt)
@@ -127,8 +156,11 @@ func avancar(dt: float) -> void:
 	if _zera <= 0.0 and seguidos > 0:
 		seguidos = 0
 		jogo.tela.cortes_seguidos(0)
-	if not no_maximo() or _proximo_zigue < 0:
-		_proximo_zigue = jogo.abates() + ABATES_POR_MIL_CORTES
+	_recarga_do_avanco = maxf(0.0, _recarga_do_avanco - dt)
+	var clicando := not jogo.tiro_automatico and jogo.controle.atirando
+	if clicando and not _clicava:
+		soltar_mil_cortes()
+	_clicava = clicando
 	var parado := jogo.jogador.esquivando <= 0.0
 	match _modo:
 		Modo.AVANCO:
@@ -144,12 +176,7 @@ func avancar(dt: float) -> void:
 				_cortar_aqui()
 				_proximo_do_zigue()
 		_:
-			# No PC, carregado, espera o clique; no celular vai sozinho.
-			if no_maximo() and jogo.abates() >= _proximo_zigue and (jogo.tiro_automatico or jogo.controle.atirando):
-				_proximo_zigue = jogo.abates() + ABATES_POR_MIL_CORTES
-				_cortes_no_zigue = CORTES_DO_ZIGUE
-				_proximo_do_zigue()
-			elif _espera <= 0.0:
+			if _espera <= 0.0:
 				_golpear()
 	_mostrar(dt)
 
@@ -162,8 +189,13 @@ func _em_brasa() -> bool:
 func _direcao(alcance: float) -> Vector2:
 	var origem := jogo.jogador.plano()
 	if jogo.tiro_automatico:
+		# No celular só corta com o botão segurado: no mais perto, ou à frente.
+		if not jogo.controle.atacando:
+			return Vector2.ZERO
 		var alvo: Variant = jogo.horda.mais_proximo(origem, alcance)
-		return Vector2.ZERO if alvo == null else origem.direction_to(alvo)
+		if alvo == null or origem.distance_squared_to(alvo) < 0.01:
+			return Vector2(sin(jogo.jogador.rotation.y), cos(jogo.jogador.rotation.y))
+		return origem.direction_to(alvo)
 	if not jogo.controle.atirando:
 		return Vector2.ZERO
 	return origem.direction_to(jogo.ponto_no_chao(jogo.controle.mira))
@@ -183,7 +215,7 @@ func _golpear() -> void:
 	jogo.jogador.mirar(rumo)
 	_rumo_do_golpe = rumo
 	var centro := jogo.jogador.plano()
-	if passo == 2 and nivel >= 1:
+	if passo == 2 and nivel >= 1 and not jogo.tiro_automatico:
 		_avancar_cortando(rumo)
 	else:
 		var largo := passo == 2
@@ -330,6 +362,8 @@ func _contar(quantos: int, forte: bool) -> void:
 	if quantos <= 0:
 		return
 	seguidos += quantos
+	if no_maximo() and _modo != Modo.ZIGUE:
+		carga_de_cortes = mini(carga_de_cortes + quantos, CORTES_PARA_ENCHER)
 	_zera = 2.0
 	jogo.tela.cortes_seguidos(seguidos)
 	if forte:

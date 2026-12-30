@@ -111,13 +111,13 @@ São 20: o Estilingue do Bud, o Globo do Bingo da Dona Cida, o Skate Bumerangue 
 - Bônus máximo: um segundo skate vai para trás.
 
 **Fininho** (Seda)
-- Faz: Três cortes em sequência na direção do mouse (clique segurado) ou no inimigo mais perto (celular). O terceiro é largo, bate o dobro e empurra.
+- Faz: Três cortes em sequência na direção do mouse (clique segurado) ou, no celular, segurando o botão de ataque, no inimigo mais perto (sem ninguém perto, para a frente). O terceiro é largo, bate o dobro e empurra.
 - Não faz: Não aparece nas cartas. Sem alvo, não corta.
 - Do nível 1 ao 5: dano 1,5 → 3,5; alcance 2,2 → 3,2; combo inteiro 0,95 → 0,6 s.
-- Nível 2: o terceiro golpe vira o Passo de Fumaça, um avanço de 4 que corta no caminho (1,6x o dano), sem levar mordida.
+- Nível 2: Passo de Fumaça, um avanço de 4 que corta no caminho (1,6x o dano), sem levar mordida. No PC é o terceiro golpe; no celular sai num tranco do dedo, para o lado do tranco, uma vez a cada 2,5 s, e o terceiro golpe é largo e parado.
 - Nível 3: botão do Redemoinho (botão direito no PC), 2,5x o dano em toda a volta, até 1,5x o alcance; recarga de 6 s.
 - Nível 4: botão da Queda da Brasa (tecla E no PC), salto de até 7, 4x o dano em raio 3,2, põe fogo e deixa brasa por 1,5 s; recarga de 10 s.
-- Bônus máximo: a cada 40 derrubados, Mil Cortes, até 6 avanços seguidos, um inimigo atrás do outro. No PC ele fica pronto e sai no próximo clique; no celular sai sozinho.
+- Bônus máximo: os cortes que acertam enchem uma barra (60 cortes); cheia, o botão acende e os Mil Cortes, até 6 avanços seguidos, saem no próximo toque no botão de ataque (celular) ou no próximo clique (PC).
 - Na tela: os cortes somam num contador (aparece a partir de 3 e zera com 2 s sem acertar); o golpe largo e a Queda da Brasa, quando acertam, seguram o jogo um instante e sacodem a câmera; quem cai logo depois de um corte sai partido em dois.
 
 **Folha**
