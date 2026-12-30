@@ -89,6 +89,8 @@ var _camada := CanvasLayer.new()
 var _margem := MarginContainer.new()
 var _setas := Setas.new()
 var _ouro := Label.new()
+var _olho := Oculos.new()
+var _avisou_do_olho := false
 var _acao: Button
 var _painel := PanelContainer.new()
 var _conversa := VBoxContainer.new()
@@ -181,6 +183,8 @@ func _montar_tela() -> void:
 	Tela._texto(_ouro, 24)
 	_ouro.add_theme_color_override("font_color", Tela.OURO)
 	moedas.add_child(_ouro)
+	_olho.pressed.connect(trocar_oculos)
+	topo.add_child(_olho)
 	var vao := Tela._solta(Control.new())
 	vao.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	topo.add_child(vao)
@@ -393,6 +397,30 @@ func guardar_estilingue() -> void:
 			jogo.fagulhas.estourar(j.position + Vector3.UP * 1.3, 6, Fagulhas.POEIRA, 1.8, 0.09, 0.35)).set_delay(espera)
 
 
+func trocar_oculos() -> void:
+	var p := jogo.progresso
+	if p.cidade.oculos == 0:
+		return
+	p.por_oculos(not p.cidade.de_oculos)
+	jogo.sons.tocar("toque")
+
+
+## O vermelho sobe no banco, enquanto ele fuma, e no resto do tempo vai sumindo.
+func _cuidar_do_olho(dt: float) -> void:
+	var p := jogo.progresso
+	if not banquinho.fumando():
+		p.clarear_o_olho(dt)
+	jogo.jogador.mostrar_rosto(p.cidade.olho, p.oculos_no_rosto())
+	_olho.mostrar(p.cidade.olho, p.oculos_no_rosto(), p.cidade.oculos > 0)
+	viatura.desconfia = p.desconfianca()
+	viatura.de_oculos = p.cidade.de_oculos
+	if not p.na_cara():
+		_avisou_do_olho = false
+	elif not _avisou_do_olho:
+		_avisou_do_olho = true
+		avisar("Olho vermelho!\nA polícia desconfia mais até passar.", preload("res://icones/olho.svg"))
+
+
 func _montar_skate() -> void:
 	jogo.jogador.skate.montar(jogo.progresso.cidade.skate, jogo.progresso.cidade.pintura)
 
@@ -578,10 +606,12 @@ func _fazer_gol() -> void:
 
 
 func _blitz() -> void:
-	var taxa := jogo.progresso.pagar_blitz()
+	var p := jogo.progresso
+	var visto := "Blitz! Que olho vermelho é esse?" if p.na_cara() else "Blitz! Belos óculos. Alvará conferido." if p.cidade.de_oculos else "Blitz! Alvará conferido."
+	var taxa := p.pagar_blitz()
 	mostrar_ouro()
 	jogo.controle.soltar()
-	avisar("Blitz! Alvará conferido.\n" + ("Taxa do carimbo: %d de ouro." % taxa if taxa > 0 else "Sem ouro? Fica para a próxima."), preload("res://icones/viatura.svg"), 6.0)
+	avisar(visto + "\n" + ("Taxa do carimbo: %d de ouro." % taxa if taxa > 0 else "Sem ouro? Fica para a próxima.") + ("\nO Ralado sabe disfarçar isso." if p.pode_ganhar_oculos() else ""), preload("res://icones/viatura.svg"), 6.0)
 
 
 func mostrar_ouro() -> void:
@@ -683,6 +713,7 @@ func avancar(dt: float) -> void:
 	_aviso_falta -= dt
 	_aviso.visible = _aviso_falta > 0.0 and (not ocupado() or banquinho.ativo())
 	banquinho.avancar(dt)
+	_cuidar_do_olho(dt)
 	var virou := jogo.clima.passear(dt)
 	bairro.acender(jogo.clima.escuro)
 	if jogo.clima.parte() != _parte:
@@ -891,6 +922,8 @@ func _unhandled_key_input(evento: InputEvent) -> void:
 			trocar_skate()
 		elif evento.physical_keycode == KEY_R:
 			guardar_estilingue()
+		elif evento.physical_keycode == KEY_G:
+			trocar_oculos()
 		elif evento.physical_keycode == KEY_ESCAPE and ocupado():
 			largar()
 
@@ -979,7 +1012,7 @@ func tem_novidade(quem: int) -> bool:
 		Quem.ZE:
 			return p.pode_trocar() or p.pode_trocar_peixe()
 		Quem.RALADO:
-			return Skate.PECAS.any(p.pode_comprar_peca)
+			return p.pode_ganhar_oculos() or Skate.PECAS.any(p.pode_comprar_peca)
 	return p.cidade.duelo in ["", "ganhou"]
 
 
@@ -1048,7 +1081,22 @@ func _itens_do_ralado() -> Array:
 		"preco": Skate.PRECO_PINTURA, "botao": "Trocar" if todas else "", "pode": p.cidade.skate.shape > 0 and (todas or p.ouro >= Skate.PRECO_PINTURA), "acao": p.pintar_skate })
 	if p.cidade.skate.shape == 0:
 		itens[-1].texto = "Essa tábua rachada não segura tinta"
+	itens.append(_item_dos_oculos())
 	return itens
+
+
+## Os primeiros se ganham; os outros estilos se compram e só mudam a aparência.
+func _item_dos_oculos() -> Dictionary:
+	var p := jogo.progresso
+	var icone := preload("res://icones/oculos.svg")
+	if p.cidade.oculos == 0:
+		return { "icone": icone, "titulo": Oculos.ESTILOS[0].nome, "texto": "Toma, esconde esse olho aí" if p.cidade.flagrado else "Ele dá a quem cai na blitz de olho vermelho",
+			"preco": 0, "botao": "Pegar" if p.cidade.flagrado else "Ainda não", "pode": p.pode_ganhar_oculos(), "acao": p.ganhar_oculos, "som": "achou" }
+	var todos: bool = p.cidade.oculos >= Oculos.ESTILOS.size()
+	var proximo: int = (p.cidade.estilo + 1) % Oculos.ESTILOS.size() if todos else p.cidade.oculos
+	return { "icone": icone, "titulo": Oculos.ESTILOS[proximo].nome, "texto": "Só muda o visual. Para pôr ou tirar, " + ("toque nele no alto" if OS.has_feature("mobile") else "tecla G"),
+		"preco": 0 if todos else Oculos.PRECO_ESTILO, "botao": "Trocar" if todos else "", "pode": todos or p.ouro >= Oculos.PRECO_ESTILO, "acao": p.trocar_oculos,
+		"ganhou": { "verbo": "Agora é" if todos else "Você comprou", "icone": icone, "texto": Oculos.ESTILOS[proximo].nome } }
 
 
 func _itens_da_cida() -> Array:

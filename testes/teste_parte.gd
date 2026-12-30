@@ -51,6 +51,7 @@ const PARTES := {
 		"basquete": ["_testar_basquete"],
 		"piquenique": ["_testar_turma", "_testar_piquenique"],
 		"ronda": ["_testar_ronda"],
+		"olho": ["_testar_olho"],
 		"aquario": ["_testar_aquario"],
 		"pulo": ["_testar_pulo"],
 		"mapa": ["_testar_mapinha"],

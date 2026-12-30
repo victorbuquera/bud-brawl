@@ -120,6 +120,7 @@ func atualizar(p: Progresso) -> void:
 		_aqui[quem] = p.pode_escalar(quem)
 		pessoas[quem].visible = _aqui[quem]
 	_quem_vai = p.predio.quem
+	pessoas[BUD].por_oculos(p.oculos_no_rosto())
 	if _skate != p.cidade.skate:
 		_skate = p.cidade.skate.duplicate()
 		var m := Malha.new()

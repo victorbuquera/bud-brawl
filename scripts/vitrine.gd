@@ -240,6 +240,7 @@ func _no_quadro(ponto: Vector3) -> Vector2:
 
 func atualizar(progresso: Progresso) -> void:
 	_progresso = progresso
+	_bud.por_oculos(progresso.oculos_no_rosto())
 	if turma != null:
 		turma.atualizar(progresso)
 	# A Quantum Board toma o lugar das lâmpadas velhas.

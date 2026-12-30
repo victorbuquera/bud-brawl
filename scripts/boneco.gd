@@ -95,6 +95,13 @@ var _pele: Skin
 var _chapeu: BoneAttachment3D
 static var _prontas := {}
 var _solto := MeshInstance3D.new()
+## Por cima dos olhos do desenho: o vermelho de quem fumou e os óculos escuros.
+var _rosto: BoneAttachment3D
+var _olhos := MeshInstance3D.new()
+var _palpebras := MeshInstance3D.new()
+var _oculos := MeshInstance3D.new()
+var _tinta_do_olho := Malha.material()
+var _estilo := -1
 var sentado := false
 var tragada := 0.0
 var _no_banco := 0.0
@@ -151,6 +158,7 @@ func montar(material: Material) -> void:
 	_solto.hide()
 	esqueleto.add_child(_solto)
 	_enrolar()
+	_montar_rosto()
 	corpo.material_override = material
 	corpo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for nome: String in ["Idle", "Run"]:
@@ -341,6 +349,7 @@ func vestir(pessoa: Dictionary) -> void:
 			bone.material_override = _corpo.material_override
 			bone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_chapeu.add_child(bone)
+	_rosto.visible = _outra == null
 	_guardar(0.0)
 
 
@@ -403,6 +412,56 @@ func _enrolar() -> void:
 	_isqueiro.add_child(_fogo)
 	_isqueiro.hide()
 	_esqueleto.add_child(_isqueiro)
+
+
+## Preso ao osso da cabeça, mas nas medidas do desenho do corpo.
+func _montar_rosto() -> void:
+	_rosto = BoneAttachment3D.new()
+	_esqueleto.add_child(_rosto)
+	_rosto.bone_name = "Head"
+	var cabeca := Node3D.new()
+	cabeca.transform = _pele.get_bind_pose(_vinculo(_pele, "Head"))
+	_rosto.add_child(cabeca)
+	var olho := Malha.new()
+	var resto := Malha.new()
+	for lado: float in [-1.0, 1.0]:
+		# Maior que o olho de sempre e para fora: tem de se ver da câmera.
+		olho.bola(Vector3(lado * 0.2, 0, 0), Vector3(0.15, 0.1, 0.11), 10, 6, Oculos.BRANCO)
+		resto.bola(Vector3(lado * 0.2, -0.015, 0.09), Vector3(0.045, 0.045, 0.035), 7, 4, Color("2b1d1a"))
+		resto.bola(Vector3(lado * 0.2, 0.075, 0), Vector3(0.165, 0.055, 0.12), 8, 4, PELE.darkened(0.12))
+	_olhos.mesh = olho.pronta()
+	_palpebras.mesh = resto.pronta()
+	_tinta_do_olho.set_shader_parameter("cor_pisca", Oculos.VERMELHO)
+	_olhos.material_override = _tinta_do_olho
+	_palpebras.material_override = Malha.material()
+	_oculos.material_override = Malha.material()
+	for no: MeshInstance3D in [_olhos, _palpebras, _oculos]:
+		no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cabeca.add_child(no)
+	for no: MeshInstance3D in [_olhos, _palpebras]:
+		no.position = Vector3(0, 2.555, 0.49)
+	avermelhar(0.0)
+
+
+## De 0, o olho de sempre, a 1, todo vermelho e saltado.
+func avermelhar(quanto: float) -> void:
+	_olhos.visible = quanto > 0.02 and _estilo < 0
+	_palpebras.visible = _olhos.visible
+	_tinta_do_olho.set_shader_parameter("pisca", quanto)
+	var cresce := smoothstep(0.0, 0.35, quanto)
+	_olhos.scale = Vector3(1, 1, lerpf(0.6, 1.0, cresce))
+	_palpebras.scale = _olhos.scale
+
+
+## O estilo em `Oculos.ESTILOS`, ou -1 para tirar.
+func por_oculos(estilo: int) -> void:
+	if estilo == _estilo:
+		return
+	_estilo = estilo
+	_oculos.visible = estilo >= 0
+	if estilo >= 0:
+		_oculos.mesh = Oculos.desenhar(estilo)
+		avermelhar(0.0)
 
 
 func sentar(sim: bool, ja := false) -> void:

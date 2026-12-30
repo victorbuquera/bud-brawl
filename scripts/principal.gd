@@ -293,6 +293,7 @@ func reiniciar() -> void:
 	_ouro_guardado = 0
 	_segundas_chances = progresso.nivel("chance")
 	jogador.vestir(progresso.quem_vai())
+	jogador.mostrar_rosto(0.0, progresso.oculos_no_rosto())
 	mapa.letreiro.text = progresso.predio.nome_loja.to_upper()
 	_aplicar_melhorias()
 	vida = vida_maxima()
