@@ -884,6 +884,10 @@ func avancar(dt: float) -> void:
 		var no_pc := not OS.has_feature("mobile")
 		_acao.text = "Fumar mais um" + ("  [E]" if no_pc else "")
 		_passar.text = "Passar o tempo até " + Banquinho.ATE[(jogo.clima.parte() + 1) % 3] + ("  [T]" if no_pc else "")
+	# Com um vizinho falando no banco, a fala dele ocupa o lugar dos botões.
+	if banquinho.visita.falando():
+		for botao: Button in [_acao, _assento, _passar]:
+			botao.hide()
 	if parquinho.ativo() and not jogo.menu_som.visible:
 		var textos := parquinho.botoes()
 		for par: Array in [[_acao, textos[0], "  [E]"], [_assento, textos[1], "  [F]"]]:

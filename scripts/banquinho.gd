@@ -25,6 +25,12 @@ const ANDAR: Array[Key] = [KEY_W, KEY_A, KEY_S, KEY_D, KEY_UP, KEY_LEFT, KEY_DOW
 const ATE: Array[String] = ["amanhecer", "a tarde", "a noite"]
 
 var passeio: Passeio
+var visita: Visita
+var disco: DiscoVoador
+## Quantos fumou desde que sentou.
+var _seguidos := 0
+## Quanto o Bud está fora do meio, para caber o vizinho.
+var _aperto := Vector3.ZERO
 var fase := Fase.FORA
 var _t := 0.0
 var _de := Vector3.ZERO
@@ -40,6 +46,10 @@ var _mais := false
 
 func _init(de: Passeio) -> void:
 	passeio = de
+	visita = Visita.new(de)
+	add_child(visita)
+	disco = DiscoVoador.new(de)
+	add_child(disco)
 
 
 func ativo() -> bool:
@@ -77,6 +87,8 @@ func sentar() -> void:
 	# O banco não tem encosto: no atravessado ele olha para a câmera.
 	_frente = signf(_de.x - _banco.x + 0.001) * PI * 0.5 if banco.de_lado else 0.0
 	j.sentar(true)
+	_seguidos = 0
+	_aperto = Vector3.ZERO
 	# Ainda não há nada pronto na mão: vai bolar.
 	j.tragar(0.0, { "enrolado": 0.0, "acesa": 0.0, "queimou": 0.0, "chama": 0.0 })
 	_ir_para(Fase.SENTANDO)
@@ -110,6 +122,8 @@ func levantar() -> void:
 	if esperando():
 		passeio.jogo.jogador.tragar(0.0)
 		passeio.jogo.jogador.sentar(false)
+		visita.despedir()
+		disco.terminar()
 		_ir_para(Fase.LEVANTANDO)
 
 
@@ -117,6 +131,8 @@ func levantar() -> void:
 func terminar() -> void:
 	if ativo():
 		passeio.jogo.jogador.position = _de
+	visita.terminar()
+	disco.terminar()
 	fase = Fase.FORA
 	passeio.jogo.jogador.sentar(false, true)
 
@@ -127,6 +143,15 @@ func _ir_para(nova: Fase) -> void:
 
 
 func avancar(dt: float) -> void:
+	visita.avancar(dt)
+	_avancar_banco(dt)
+	if fase in [Fase.FUMANDO, Fase.SENTADO, Fase.PASSANDO]:
+		_aperto = _aperto.move_toward(visita.aperto(), dt * 1.2)
+		passeio.jogo.jogador.position = _banco + _aperto
+	disco.avancar(dt)
+
+
+func _avancar_banco(dt: float) -> void:
 	if not ativo():
 		return
 	_t += dt
@@ -165,6 +190,10 @@ func avancar(dt: float) -> void:
 			if t > CHAMA.x and not _acendeu:
 				_acendeu = true
 				passeio.jogo.sons.tocar("fogo", 1.7, -8.0)
+				var banco := perto_de(Vector2(_banco.x, _banco.z))
+				# Na vez do disco voador não chega ninguém.
+				if _seguidos != DiscoVoador.SEGUIDOS - 1:
+					visita.sortear(_banco, banco.get("de_lado", false), _frente)
 			if t > SOLTA and not _soltou:
 				_soltou = true
 				passeio.jogo.sons.tocar("baforada", 1.2, -4.0)
@@ -172,6 +201,9 @@ func avancar(dt: float) -> void:
 			if t >= FUMADA:
 				j.tragar(0.0)
 				_ir_para(Fase.SENTADO)
+				_seguidos += 1
+				if _seguidos == DiscoVoador.SEGUIDOS:
+					disco.comecar()
 				if _mais:
 					fumar()
 		Fase.PASSANDO:
@@ -180,7 +212,7 @@ func avancar(dt: float) -> void:
 				clima.acertar(_hora + _falta)
 				_ir_para(Fase.SENTADO)
 		Fase.LEVANTANDO:
-			j.position = _banco.lerp(_de, smoothstep(0.0, TROCA, _t))
+			j.position = (_banco + _aperto).lerp(_de, smoothstep(0.0, TROCA, _t))
 			if _t >= TROCA:
 				j.position = _de
 				j.guardar(passeio.jogo.progresso.cidade.sem_estilingue)

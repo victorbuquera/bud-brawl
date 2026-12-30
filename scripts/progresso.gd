@@ -88,7 +88,7 @@ var cidade := { "pedido": {}, "atendidos": 0, "troca": {}, "trocas": 0, "duelo":
 	"pastel": 0, "picole": 0, "larica": [], "dicas": [false, false], "nando_quer": -1, "trocou_semente": false,
 	"ronda": -1, "blitz": false, "astral": false, "formigas": false, "amigos": Amigos.conferir(null),
 	"olho": 0.0, "flagrado": false, "oculos": 0, "estilo": 0, "de_oculos": false,
-	"celular": Highphone.conferir(null) }
+	"celular": Highphone.conferir(null), "salvos": {} }
 ## O prédio. `colheita` é a moeda das árvores, guardada até quando se perde.
 ## vitrine e precos têm uma casa por vaga; extratos, uma lista por tipo de `Extracao`; codigo é o do cadeado, já sorteado.
 var predio := { "andares": 1, "colheita": 0, "arvore": {}, "vitrine": [-1, -1, -1], "precos": [1, 1, 1],
@@ -857,6 +857,16 @@ func ouvir_segredo(quem: int, em_volta: Array) -> Dictionary:
 			gravar()
 			return s
 	return {}
+
+
+## Quantas vezes o Bud salvou este vizinho no banco: é a amizade do sorteio.
+func salvos(chave: String) -> int:
+	return int(cidade.salvos.get(chave, 0))
+
+
+func salvar_vizinho(chave: String) -> void:
+	cidade.salvos[chave] = salvos(chave) + 1
+	gravar()
 
 
 ## Um de cada por vez no bolso.

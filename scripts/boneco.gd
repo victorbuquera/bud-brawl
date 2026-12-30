@@ -371,6 +371,15 @@ func vestir(pessoa: Dictionary) -> void:
 			bone.material_override = _corpo.material_override
 			bone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_chapeu.add_child(bone)
+		if pessoa.has("enfeite"):
+			_chapeu = BoneAttachment3D.new()
+			_esqueleto.add_child(_chapeu)
+			_chapeu.bone_name = "Head"
+			var enfeite := MeshInstance3D.new()
+			enfeite.mesh = Amigos.enfeite(pessoa.enfeite)
+			enfeite.material_override = Malha.material()
+			enfeite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_chapeu.add_child(enfeite)
 	_rosto.visible = _outra == null
 	_guardar(0.0)
 
