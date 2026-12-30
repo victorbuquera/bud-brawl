@@ -18,6 +18,7 @@ Depois, só o guia da parte em que você vai mexer:
 | Dispensário: melhorias, estufa, minigame de cuidar, aquário e tudo o que fica gravado | [docs/loja-e-estufa.md](docs/loja-e-estufa.md) |
 | Placar, cartões, avisos, menus, ícones, sons e música | [docs/tela-e-som.md](docs/tela-e-som.md) |
 | O que cada arma, clima, item e combo faz, com os números | [REGRAS.md](REGRAS.md) |
+| Gerar a versão de PC e o APK para entregar | [docs/exportar.md](docs/exportar.md) |
 | Montar o projeto em um computador novo | [README.md](README.md) |
 
 Cada guia traz a lista de arquivos, como a parte funciona, receitas para as mudanças comuns, cuidados e testes.
