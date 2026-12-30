@@ -24,6 +24,8 @@ Tudo em `scripts/`.
 | `fumante.gd` | Uma pessoa sentada do piquenique | `Passeio._chamar_a_turma()`, lista `turma` |
 | `piquenique.gd` | Conversas da turma e eventos (violão, risada, formigas) | `_chamar_a_turma()` |
 | `banquinho.gd` | Sentar no banco, bolar, acender, fumar e passar o tempo (a bolada dura `BOLA`; o desenho fica em `boneco.gd`) | `Passeio._montar_tela()` |
+| `visita.gd` | O sorteio do banco: vizinho que chega, pede para salvar, comenta a flor, conta segredo e ganha coração; falas em `GENTE` | `Banquinho` |
+| `disco_voador.gd` | Easter egg: no 5º baseado seguido (`SEGUIDOS`), sem levantar, escurece e passa um disco de coxinha | `Banquinho` |
 | `parquinho.gd` | Escorregador, balanço, gangorra e amarelinha: as partes que se mexem, as brincadeiras e o salto que chama o Mestre | `Passeio._montar_tela()`; as malhas em `_montar_bairro()` |
 | `ritmo.gd` | Pista de notas: o jogo de ritmo da gangorra e a hora do impulso no balanço | `Parquinho.montar()`; as notas são `MUSICA` e `ACORDES`; o som é `Ritmo.cancao`, de `cancao.gd` |
 | `mestre.gd` | Mestre da Brisa: figura, símbolo da Ordem (`simbolo()`), falas e cena. Guarda em `cidade.ordem` | `Parquinho.montar()`; a hora dele é de `Parquinho._encontrar_o_mestre()` |
@@ -65,6 +67,8 @@ Quase nada aqui tem `_process()`: quem não é chamado por `avancar()` fica para
 **Quadras.** `NOMES`, `CHAOS` e a lista `lugares` de `Bairro._init()` andam juntas. O índice conta de norte a sul e depois de oeste a leste, cinco por coluna; `Bairro.meio_da_quadra(n)` dá o centro. `chao_em()` escolhe o som das rodas e `passo_em()` o dos pés.
 
 **Dash e skate.** `Jogador.esquivar()` começa a arrancada; `Pista.ollie()` a transforma em manobra se a pista estiver no comando; senão `Passeio.saltar()` procura um lugar livre do outro lado e chama `Jogador.pular()`. O gesto (tranco do dedo ou do mouse apertado) só é lido em cima do skate, vai para `Pista.manobrar()` e vale em qualquer rua. A pista comanda dentro de `Pista.AREA`, no ar e no corrimão; a pé, rampa é parede. Do bowl, de skate, sai-se pela boca, ao sul, ou pulando o lábio com o dash (`Pista._no_dash`). A manobra por gesto que passaria do lábio vira o voo da borda, que sobe reto, gira e desce de volta (`Pista._voltar_do_labio()`). A pose da prancha e do corpo fica em `Jogador._posar_no_skate()`; pernas e braços, em `Boneco._andar_de_skate()`.
+
+**Sorteio do banco.** A cada fumada acesa, `Visita.sortear()` (chance `CHANCE`) traz alguém de `GENTE` sem repetir antes de todos. "Salvar" conta em `cidade.salvos` (os corações) e a fala sobre a flor muda pelas estrelas da melhor flor guardada (`qualidade()`), sem gastar nada. Vizinho novo entra em `GENTE` e em `_pessoa()`. O banco leva os dois: o Bud chega pro lado (`CHEGA_PRA_LA`, lido pelo `Banquinho` em `aperto()`) e o vizinho senta em `AO_LADO` do meio.
 
 **Olho vermelho.** `cidade.olho` vai de 0 a 1: `Banquinho` sobe com `Progresso.avermelhar()` e `Passeio._cuidar_do_olho()` baixa, mostra no rosto (`Boneco.avermelhar()`) e diz à `Viatura` o quanto ela desconfia (`alcance()`). A taxa é `Progresso.taxa_da_blitz()`. De óculos, `desconfianca()` é zero.
 
