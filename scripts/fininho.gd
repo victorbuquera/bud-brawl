@@ -133,7 +133,8 @@ func avancar(dt: float) -> void:
 				_cortar_aqui()
 				_proximo_do_zigue()
 		_:
-			if no_maximo() and jogo.abates() >= _proximo_zigue:
+			# No PC, carregado, espera o clique; no celular vai sozinho.
+			if no_maximo() and jogo.abates() >= _proximo_zigue and (jogo.tiro_automatico or jogo.controle.atirando):
 				_proximo_zigue = jogo.abates() + ABATES_POR_MIL_CORTES
 				_cortes_no_zigue = CORTES_DO_ZIGUE
 				_proximo_do_zigue()
