@@ -436,6 +436,7 @@ func _prender(osso: String, malha: Mesh, onde: Transform3D) -> MeshInstance3D:
 	var no := MeshInstance3D.new()
 	no.mesh = malha
 	no.material_override = _corpo.material_override
+	no.material_overlay = _corpo.material_overlay
 	no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	no.transform = _esqueleto.get_bone_global_rest(_esqueleto.find_bone(osso)).affine_inverse() * onde
 	junta.add_child(no)
@@ -494,6 +495,7 @@ func _vestir_de_seda() -> void:
 	_na_espada = MeshInstance3D.new()
 	_na_espada.mesh = Fininho.malha()
 	_na_espada.material_override = _corpo.material_override
+	_na_espada.material_overlay = _corpo.material_overlay
 	_na_espada.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_na_espada.hide()
 	_esqueleto.add_child(_na_espada)

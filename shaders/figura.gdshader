@@ -1,6 +1,7 @@
 shader_type spatial;
 // Luz falsa por vértice: dispensa luzes e sombras em tempo real.
 render_mode unshaded, cull_back, shadows_disabled;
+#include "luz.gdshaderinc"
 
 uniform float animado = 0.0;
 uniform vec3 cor_pisca : source_color = vec3(1.0);
@@ -37,7 +38,14 @@ void vertex() {
 	float cresce = 1.0 + min(vida, 0.0);
 	VERTEX *= cresce * (1.0 + 0.5 * sin(cresce * 3.1416)) * (1.0 - tombo * tombo * tombo);
 	vec3 n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	float luz = 0.6 + 0.4 * max(dot(n, normalize(vec3(-0.35, 0.85, 0.4))), 0.0);
+	vec3 luz = vec3(luz_de_estudio(n));
+	if (!em_estudio(CAMERA_VISIBLE_LAYERS)) {
+		vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		luz = luz_da_rua(n, p);
+		// Um fio de luz na beirada separa a figura do asfalto.
+		float beira = 1.0 - max(dot(n, normalize(CAMERA_POSITION_WORLD - p)), 0.0);
+		luz += luz_sol * (beira * beira * 0.22);
+	}
 	vec3 base = mix(COLOR.rgb, vec3(1.0, 0.35 + 0.2 * sin(t * 2.3), 0.05), INSTANCE_CUSTOM.z * 0.65);
 	cor = mix(base * luz, cor_pisca, max(pisca, smoothstep(0.25, 0.55, INSTANCE_CUSTOM.x)));
 }

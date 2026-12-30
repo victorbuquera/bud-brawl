@@ -26,7 +26,7 @@ func _init(modelo: PackedScene, cores: Dictionary, atraso: float) -> void:
 	raio = 0.4
 	_idade = atraso
 	_ritmo_proprio = 0.9 + 0.07 * atraso
-	_sombra(0.42, 0.4)
+	_sombra()
 	var cena := Vizinho.vestir(modelo, cores)
 	add_child(cena)
 	_cena = cena

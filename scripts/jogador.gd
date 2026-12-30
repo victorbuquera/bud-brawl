@@ -62,6 +62,7 @@ var chao := 0.0
 var _sombra := MeshInstance3D.new()
 var _rumo_esquiva := Vector2.ZERO
 var _material := Malha.material()
+var _no_chao := Luz.sombra_propria()
 var _corpo := Boneco.new()
 var _mira := Vector2.ZERO
 var _mirando := 0.0
@@ -75,9 +76,13 @@ func _ready() -> void:
 	_sombra.mesh = s.pronta()
 	_sombra.material_override = Malha.material()
 	add_child(_sombra)
+	# A mancha marca o chão; quem aparece é a sombra projetada.
+	_sombra.hide()
 	add_child(_corpo)
 	add_child(skate)
 	_corpo.montar(_material)
+	Luz.projetar(_corpo, _no_chao)
+	Luz.projetar(skate, _no_chao)
 
 
 func avancar(dt: float) -> void:
@@ -115,6 +120,7 @@ func avancar(dt: float) -> void:
 	_corpo.position.y += Skate.ALTO if skate.visible else chao
 	_corpo.rotation.y = DE_LADO if skate.visible else 0.0
 	_sombra.position.y = chao * 0.2
+	_no_chao.set_shader_parameter("piso", _sombra.position.y)
 	if skate.visible:
 		_posar_no_skate(dt)
 	scale = Vector3(1.0 - 0.2 * estica, 1.0 - 0.2 * estica, 1.0 + 0.4 * estica)
@@ -183,6 +189,7 @@ func _posar_no_skate(dt: float) -> void:
 		tomba = Basis(Quaternion(Vector3.UP, p.normal.rotated(Vector3.UP, -rotation.y)))
 		alto = p.y
 		_sombra.position.y = Pista.chao_em(plano())
+		_no_chao.set_shader_parameter("piso", _sombra.position.y)
 		if p.no_ar and p.virada < 1.0:
 			var parte := smoothstep(0.1, 0.9, p.virada)
 			var meio := sin(p.virada * PI)

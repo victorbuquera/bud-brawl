@@ -22,6 +22,7 @@ A partida é o jogo de ação: o Bud anda por uma arena de quadras, a horda corr
 | `efeitos.gd` | Ondas e leques no chão | `jogo.efeitos`, de qualquer script |
 | `fagulhas.gd` | Todas as partículas, num desenho só | `jogo.fagulhas`, de qualquer script |
 | `nevoa.gd` | Nuvens macias | `Socorro` e `Passeio` |
+| `luz.gd` | A cor da luz do mundo por hora e clima (`MANHA`, `TARDE`, `NOITE`, `CHUVA`, `SOLZAO`: lado do sol, lado escuro, rumo e força da sombra), os 4 postes mais perto e a sombra no chão (`projetar()`) | `Clima._escurecer()` e `_mostrar()`, `Passeio`, `Pecas`, `Jogador`, `Vizinho`, `Figurante` |
 | `malha.gd` | Constrói malhas por código e dá o material padrão, `Malha.material()` | Quase todo desenho do jogo |
 | `mapa.gd` | Chão, prédios, praças, carros e a lista `obstaculos` | `Principal.mapa`; usa `pecas.gd` |
 | `native/src/horda_nucleo.h`, `.cpp` | Regras da horda em C++ puro, sem Godot | `Horda` |
@@ -31,7 +32,7 @@ A partida é o jogo de ação: o Bud anda por uma arena de quadras, a horda corr
 | `SConstruct`, `native/perfil.json` | Compilação e lista de classes do Godot usadas no C++ | `scons` |
 | `exportar.ps1` | Compila o C++ e exporta; com `-Android`, gera também o APK | À mão |
 
-Shaders: `figura` (tudo que vem de `Malha.material()`, inclusive a horda), `onda` (`Efeitos`), `fagulha`, `nevoa`, `chuva` (`Clima`) e `cidade` (peças do cenário). Não há luz nem sombra em tempo real: a luz é conta por vértice.
+Shaders: `figura` (tudo que vem de `Malha.material()`, inclusive a horda), `onda` (`Efeitos`), `fagulha`, `nevoa`, `chuva` (`Clima`) e `cidade` (peças do cenário). Não há luz nem sombra em tempo real. A luz é conta por vértice em `luz.gdshaderinc`, com as variáveis globais do `project.godot` que `luz.gd` preenche; câmera que só vê a camada 1 (loja e foto do mapa) fica com a luz fixa de dentro. A sombra é a própria peça achatada no chão por `sombra_no_chao.gdshader`: peça nova que se mexe chama `Luz.projetar()`. Ela só cai no chão e nas rampas da pista de skate (`seguir_a_pista()`, só o Bud); inimigos e itens seguem com a mancha roxa.
 
 ## Como funciona
 

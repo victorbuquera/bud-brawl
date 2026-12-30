@@ -1254,9 +1254,11 @@ func _testar_loja() -> void:
 	verificar("três estrelas pagam o dobro", jogo.entregas.premio() == 80)
 	jogo.entregas._entregar()
 	verificar("e o poder dura mais", jogo.resistente > normal * 1.5 and p.estoque[1] == 0)
+	var vida_antes := jogo.vida_maxima()
+	var recarga_antes := jogo.jogador.recarga_total
 	jogo.ganhar_bonus("couro")
 	jogo.ganhar_bonus("molas")
-	verificar("os bônus valem na hora", jogo.vida == 125.0 and is_equal_approx(jogo.jogador.recarga_total, 2.7))
+	verificar("os bônus valem na hora", jogo.vida == vida_antes + 15.0 and is_equal_approx(jogo.jogador.recarga_total, recarga_antes * 0.9))
 	jogo.resistente = 0.0
 	jogo._protegido = 0.0
 	jogo.vida = 1.0

@@ -738,6 +738,7 @@ func comecar() -> void:
 	bola.voltar()
 	quicada.voltar()
 	jogo.jogador.pista = Pista.new(jogo)
+	Luz.seguir_a_pista(jogo.jogador._no_chao)
 	jogo.jogador.chao = 0.03
 	cesta.terminar()
 	banquinho.terminar()
@@ -792,6 +793,7 @@ func terminar() -> void:
 		piquenique.terminar()
 	jogo.jogador.montar_no_skate(false)
 	jogo.jogador.pista = null
+	Luz.esquecer_a_pista(jogo.jogador._no_chao)
 	_colecao.hide()
 	celular.hide()
 	jogo.jogador.na_pista = false
@@ -821,6 +823,7 @@ func avancar(dt: float) -> void:
 	_cuidar_do_olho(dt)
 	var virou := jogo.clima.passear(dt)
 	bairro.acender(jogo.clima.escuro)
+	Luz.acender(bairro._postes, jogo.jogador.position, jogo.clima.escuro)
 	if jogo.clima.parte() != _parte:
 		_parte = jogo.clima.parte()
 		_seguir_rotina()
@@ -953,8 +956,14 @@ func _soar_o_chao() -> void:
 		jogo.fagulhas.estourar(j.position + tras + Vector3.UP * 0.08, 6, Fagulhas.AREIA, 1.7, 0.13, 0.5, 7.0)
 
 
+## O que bloqueia agora. Morador escondido deixa um retângulo vazio na lista, que
+## não pode ir junto: viraria uma parede invisível no meio do bairro.
 func _paredes() -> Array[Rect2]:
-	return bairro.obstaculos + _obstaculos
+	var paredes := bairro.obstaculos.duplicate()
+	for r in _obstaculos:
+		if r.has_area():
+			paredes.append(r)
+	return paredes
 
 
 ## Leva a Dona Cida, os moradores e quem sai à noite para o lugar desta hora.

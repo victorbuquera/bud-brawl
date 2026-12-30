@@ -31,3 +31,38 @@ renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
 environment/defaults/default_clear_color=Color(0.13, 0.1, 0.2, 1)
+
+[shader_globals]
+
+luz_sol={
+"type": "vec3",
+"value": Vector3(1.07, 1.02, 0.93)
+}
+luz_sombra={
+"type": "vec3",
+"value": Vector3(0.55, 0.61, 0.77)
+}
+luz_rumo={
+"type": "vec3",
+"value": Vector3(-0.502, 0.803, 0.321)
+}
+luz_chao={
+"type": "vec3",
+"value": Vector3(0.683, 0.698, 0.784)
+}
+luz_poste_a={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+luz_poste_b={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+luz_poste_c={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+luz_poste_d={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}

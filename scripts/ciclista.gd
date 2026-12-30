@@ -19,7 +19,7 @@ var _parou := false
 func _init() -> void:
 	raio = 0.6
 	volta = dar_a_volta(CANTOS, 2.2)
-	_sombra(0.35, 0.95)
+	_sombra()
 	var m := Malha.new()
 	desenhar_quadro(m, Bairro.VERMELHO)
 	_peca(m.pronta())

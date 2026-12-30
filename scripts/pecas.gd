@@ -105,3 +105,12 @@ func _mostrar(malha: Mesh, material: Material) -> void:
 	no.layers = 1 | CAMADA_DO_MAPA
 	no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(no)
+	var recorte := Luz.recortar(malha)
+	if recorte:
+		var sombra := MeshInstance3D.new()
+		sombra.mesh = recorte
+		sombra.material_override = Luz.sombra()
+		sombra.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# A sombra passa do pedaço dela.
+		sombra.extra_cull_margin = 4.0
+		add_child(sombra)

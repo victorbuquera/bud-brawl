@@ -20,14 +20,9 @@ var _cena: Node3D
 func _init(como_se_chama: String, imagem: Texture2D, modelo: PackedScene, cores: Dictionary) -> void:
 	nome = como_se_chama
 	icone = imagem
-	var sombra := Malha.new()
-	sombra.disco(0.5, 0.03, 10, Color(0.2, 0.15, 0.32))
-	var no := MeshInstance3D.new()
-	no.mesh = sombra.pronta()
-	no.material_override = Malha.material()
-	add_child(no)
 	var cena := vestir(modelo, cores)
 	add_child(cena)
+	Luz.projetar(cena)
 	_cena = cena
 	_tocador = cena.find_children("*", "AnimationPlayer", true, false)[0]
 	_tocador.get_animation("Idle").loop_mode = Animation.LOOP_LINEAR

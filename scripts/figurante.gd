@@ -62,11 +62,9 @@ func _peca(malha: ArrayMesh, onde := Vector3.ZERO, pai: Node3D = self) -> MeshIn
 	return no
 
 
-func _sombra(largo: float, fundo: float) -> void:
-	var m := Malha.new()
-	m.transformacao = Transform3D(Basis.from_scale(Vector3(largo, 1, fundo)), Vector3.ZERO)
-	m.disco(1.0, 0.045, 12, Color(0.2, 0.15, 0.32))
-	_peca(m.pronta())
+## Quem chama ainda está montando o corpo: a sombra liga quando ele estiver pronto.
+func _sombra() -> void:
+	Luz.projetar.call_deferred(self)
 
 
 ## Leva a ponta do membro até `alvo`, no espaço do figurante, com a dobra para o lado de `dobra`.

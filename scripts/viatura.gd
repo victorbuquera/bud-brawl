@@ -44,7 +44,7 @@ var _luzes: Array[MeshInstance3D] = []
 func _init() -> void:
 	raio = -1.0
 	add_to_group(Cachorro.POLICIA)
-	_sombra(1.0, 2.0)
+	_sombra()
 	var cena: Node = load(Pecas.PECAS % "car_police").instantiate()
 	var partes := []
 	Pecas.coletar(cena, Transform3D.IDENTITY, partes)

@@ -19,7 +19,7 @@ func _init() -> void:
 	for i in 8:
 		cantos.append(MEIO + Vector3(cos(TAU * i / 8.0), 0, sin(TAU * i / 8.0)) * RODEIO)
 	volta = dar_a_volta(cantos, 0.9)
-	_sombra(0.5, 0.45)
+	_sombra()
 	var cena := Vizinho.vestir(preload("res://modelos/personagem/sorveteiro.gltf"),
 		{ "Skin": "b0754e", "Pants": "3d5f9a", "Shirt": "fff4ec", "Detail": "ff9ecb", "Belt": "5b3a29", "Face": Vizinho.OLHOS, "Hair": "8d8798" })
 	add_child(cena)

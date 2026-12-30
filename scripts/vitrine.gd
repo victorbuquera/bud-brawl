@@ -93,6 +93,8 @@ func _ready() -> void:
 	_ar.background_color = Salas.ESCURO
 	_tela.add_child(ar)
 	_camera.fov = 34
+	# Só a primeira camada: os shaders entendem que é a luz de dentro, sem hora do dia.
+	_camera.cull_mask = 1
 	_camera.keep_aspect = Camera3D.KEEP_WIDTH
 	_camera.current = true
 	_tela.add_child(_camera)

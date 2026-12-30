@@ -17,7 +17,7 @@ Tudo em `scripts/`.
 | `vizinho.gd` | Morador com conversa; `vestir()` repinta qualquer modelo de pessoa. Em `_pintar()`, `roupa` cobre a pele por osso; hoje só o Seda usa, por `Predio.TURMA` | `Passeio._ready()`; `vestir()` também nos figurantes |
 | `amigos.gd` | Seu Tonho, Lila e Jurema: assuntos, missões em sequência e segredos | `Passeio` e `Progresso` (`cidade.amigos`) |
 | `moradores.gd` | Ficha dos seis moradores combinados (rotina, gostos, relações e aparência); rotina pela hora (`PONTOS`) e uma fala cada um | `Passeio._seguir_rotina()` |
-| `figurante.gd` | Base de quem se mexe sozinho: percurso, freio, sombra, braços e pernas dobrados por código | Herdada por `cachorro.gd`, `ciclista.gd`, `sorveteiro.gd`, `viatura.gd`, `bola.gd` e `fumante.gd` |
+| `figurante.gd` | Base de quem se mexe sozinho: percurso, freio, sombra (`Luz.projetar()`), braços e pernas dobrados por código | Herdada por `cachorro.gd`, `ciclista.gd`, `sorveteiro.gd`, `viatura.gd`, `bola.gd` e `fumante.gd` |
 | `cachorro.gd` | Segue o Bud, corre atrás da bola, cava a semente rara, late para a polícia | `_montar_bairro()`, `figurantes[0]` |
 | `ciclista.gd` | Dá voltas nas ruas do meio; desenha também as bicicletas paradas | `figurantes[1]` |
 | `sorveteiro.gd` | Roda o chafariz; perto dele se compra picolé | `figurantes[2]` |

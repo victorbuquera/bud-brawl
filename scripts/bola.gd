@@ -42,7 +42,7 @@ func _init(de_basquete := false) -> void:
 		meio = Cesta.BOLA
 		campo = Vector2(4.4, 5.0)
 	position = meio
-	_sombra(RAIO, RAIO)
+	_sombra()
 	if basquete:
 		_gomos = _peca(desenhar_basquete(), Vector3(0, RAIO + 0.02, 0))
 		return

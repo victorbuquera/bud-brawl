@@ -22,8 +22,10 @@ const DIA := 100.0
 ## O dia claro se divide em manhã e tarde.
 const TARDE := 50.0
 const NOITE := 70.0
-const LUAR := Color(0.56, 0.59, 0.82)
-const DOURADO := Color(1.0, 0.84, 0.64)
+const LUAR := Color(0.8, 0.82, 0.94)
+const DOURADO := Color(1.0, 0.95, 0.88)
+## O amarelo que o solzão põe por cima da tela.
+const CLARAO := 0.07
 
 enum Parte { MANHA, TARDE, NOITE }
 
@@ -98,6 +100,7 @@ func limpar() -> void:
 	noite = false
 	dourado = 0.0
 	_escurecer(0.0)
+	Luz.acender([], Vector3.ZERO, 0.0)
 	if jogo and jogo.horda:
 		jogo.horda.definir_chuva(false)
 
@@ -170,8 +173,9 @@ func _mostrar(dt: float) -> void:
 	elif tipo == Tipo.CHUVA:
 		chuvarada.chover(jogo.sons)
 	_forca = move_toward(_forca, 1.0 if tipo == Tipo.CHUVA else 0.0, dt * 1.5)
-	_clarao.color.a = move_toward(_clarao.color.a, 0.16 if tipo == Tipo.SOL else 0.0, dt * 0.2)
+	_clarao.color.a = move_toward(_clarao.color.a, CLARAO if tipo == Tipo.SOL else 0.0, dt * 0.1)
 	_clarao.visible = _clarao.color.a > 0.0
+	_iluminar()
 	_chuva.visible = _forca > 0.0
 	if _chuva.visible:
 		_chuva.position = jogo.jogador.position
@@ -184,6 +188,11 @@ func _escurecer(quanto: float) -> void:
 	escuro = quanto
 	_breu.visible = quanto > 0.0 or dourado > 0.0
 	_breu.color = Color.WHITE.lerp(DOURADO, dourado).lerp(LUAR, quanto)
+	_iluminar()
+
+
+func _iluminar() -> void:
+	Luz.pintar(dourado, escuro, _forca, _clarao.color.a / CLARAO)
 
 
 func parte() -> Parte:

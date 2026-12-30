@@ -65,7 +65,7 @@ func _init() -> void:
 	# Não empurra o Bud: é ele que sai da frente.
 	raio = -1.0
 	position = CASA
-	_sombra(0.3, 0.5)
+	_sombra()
 	add_child(_corpo)
 	_placa.font_size = 60
 	_placa.outline_size = 22
