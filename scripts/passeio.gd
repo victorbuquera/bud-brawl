@@ -74,6 +74,9 @@ var zoom := 1.0
 var banquinho: Banquinho
 var _no_banco := false
 var parquinho: Parquinho
+var bar: Bar
+## A mesa do bar aqui perto, ou -1.
+var _mesa_perto := -1
 ## O brinquedo aqui perto, ou -1.
 var _brinquedo := -1
 ## Senta e levanta: só do banco, para não brigar com pescar ou conversar.
@@ -254,6 +257,8 @@ func _montar_tela() -> void:
 	add_child(banquinho)
 	parquinho = Parquinho.new(self)
 	add_child(parquinho)
+	bar = Bar.new(self)
+	add_child(bar)
 	_montar_colecao()
 	_montar_celular()
 	Tela._solta(_aviso)
@@ -284,7 +289,7 @@ func _montar_tela() -> void:
 	_assento.hide()
 	coluna.add_child(_assento)
 	coluna.move_child(_assento, _acao.get_index())
-	_passar = Loja._botao("", banquinho.passar_o_tempo)
+	_passar = Loja._botao("", passar_ou_pedir)
 	_passar.custom_minimum_size = Vector2(360, 60)
 	_passar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_passar.hide()
@@ -401,7 +406,7 @@ func abrir_colecao(abrir: bool) -> void:
 
 
 func abrir_mapa(abrir: bool) -> void:
-	if abrir and (celular.visible or falando >= 0 or pescaria.visible or cesta.visible or banquinho.ativo() or parquinho.ativo()):
+	if abrir and (celular.visible or falando >= 0 or pescaria.visible or cesta.visible or banquinho.ativo() or parquinho.ativo() or bar.sentado()):
 		return
 	_mapa.visible = abrir
 	jogo.controle.soltar()
@@ -410,7 +415,7 @@ func abrir_mapa(abrir: bool) -> void:
 
 ## Conversando, pescando, sentado ou lendo o mapa, o Bud fica parado.
 func ocupado() -> bool:
-	return falando >= 0 or _mapa.visible or pescaria.visible or cesta.visible or banquinho.ativo() or parquinho.ativo() or celular.visible or jogo.menu_som.visible
+	return falando >= 0 or _mapa.visible or pescaria.visible or cesta.visible or banquinho.ativo() or parquinho.ativo() or bar.sentado() or celular.visible or jogo.menu_som.visible
 
 
 ## O botão de voltar do celular fecha o que estiver aberto.
@@ -429,6 +434,8 @@ func largar() -> void:
 		banquinho.levantar()
 	elif parquinho.ativo():
 		parquinho.largar()
+	elif bar.sentado():
+		bar.levantar()
 	else:
 		calar()
 
@@ -735,6 +742,7 @@ func comecar() -> void:
 	cesta.terminar()
 	banquinho.terminar()
 	parquinho.terminar()
+	bar.terminar()
 	_parte = Clima.Parte.MANHA
 	_nuvens.limpar()
 	gols = 0
@@ -779,6 +787,7 @@ func terminar() -> void:
 	cesta.terminar()
 	banquinho.terminar()
 	parquinho.terminar()
+	bar.terminar()
 	if piquenique != null:
 		piquenique.terminar()
 	jogo.jogador.montar_no_skate(false)
@@ -805,9 +814,10 @@ func terminar() -> void:
 func avancar(dt: float) -> void:
 	bairro.avancar(dt)
 	_aviso_falta -= dt
-	_aviso.visible = _aviso_falta > 0.0 and (not ocupado() or banquinho.ativo() or parquinho.ativo()) and not parquinho.em_cena()
+	_aviso.visible = _aviso_falta > 0.0 and (not ocupado() or banquinho.ativo() or parquinho.ativo() or bar.sentado()) and not parquinho.em_cena()
 	banquinho.avancar(dt)
 	parquinho.avancar(dt)
+	bar.avancar(dt)
 	_cuidar_do_olho(dt)
 	var virou := jogo.clima.passear(dt)
 	bairro.acender(jogo.clima.escuro)
@@ -837,13 +847,13 @@ func avancar(dt: float) -> void:
 	_nuvens.avancar(dt)
 	var olha := (Cesta.ARO * Vector3(1, 0, 1) - jogo.jogador.position) * 0.5 if cesta.visible else Vector3.ZERO
 	desvio = parquinho.desvio(dt) if parquinho.ativo() else desvio.lerp(olha, 1.0 - exp(-5.0 * dt))
-	zoom = lerpf(zoom, parquinho.zoom() if parquinho.ativo() else ZOOM_DA_PESCA if pescaria.visible or banquinho.ativo() else 1.0, 1.0 - exp(-5.0 * dt))
+	zoom = lerpf(zoom, parquinho.zoom() if parquinho.ativo() else ZOOM_DA_PESCA if pescaria.visible or banquinho.ativo() else 0.85 if bar.sentado() else 1.0, 1.0 - exp(-5.0 * dt))
 	viatura.pode_parar = not ocupado() and not jogo.jogador.pulando
 	_mover_figurantes(dt)
 	piquenique.avancar(dt)
 	_cuidar_das_pecas()
 	_cuidar_dos_achados()
-	if not jogo.jogador.pulando and not banquinho.ativo() and not parquinho.ativo():
+	if not jogo.jogador.pulando and not banquinho.ativo() and not parquinho.ativo() and not bar.sentado():
 		bola.esbarrar(jogo.jogador, Jogador.RAIO, dt)
 		quicada.esbarrar(jogo.jogador, Jogador.RAIO, dt)
 	bola.esbarrar(figurantes[0], 0.35, dt)
@@ -870,14 +880,15 @@ func avancar(dt: float) -> void:
 	_no_lago = onde.distance_to(LAGO) < MARGEM and not jogo.jogador.pulando
 	_na_quadra = onde.distance_to(Cesta.QUADRA) < 4.6 and not jogo.jogador.pulando
 	_no_banco = not jogo.jogador.pulando and not jogo.jogador.na_pista and not banquinho.perto_de(jogo.jogador.plano()).is_empty()
+	_mesa_perto = bar.mesa_perto(jogo.jogador.plano()) if not jogo.jogador.pulando and not jogo.jogador.na_pista else -1
 	_brinquedo = parquinho.perto_de(jogo.jogador.plano()) if not jogo.jogador.pulando else -1
 	_acao.visible = not ocupado() and (_perto >= 0 or _lanche != "" or na_porta or _no_lago or _na_quadra or _brinquedo >= 0)
 	if _acao.visible:
 		var texto := "Falar com %s" % _nome_de(_perto) if _perto >= 0 else "Comprar %s por %d" % [Piquenique.LANCHES[_lanche].um, Progresso.PRECO_LANCHE] if _lanche != "" else "Pescar" if _no_lago else "Arremessar" if _na_quadra else Parquinho.CONVITES[_brinquedo] if _brinquedo >= 0 else "Entrar no dispensário"
 		_acao.text = texto if OS.has_feature("mobile") else texto + "  [E]"
 	var sentado := banquinho.esperando() and not jogo.menu_som.visible
-	_assento.visible = sentado or (_no_banco and not ocupado())
-	_assento.text = ("Levantar" if sentado else "Sentar e fumar") + ("" if OS.has_feature("mobile") else "  [F]")
+	_assento.visible = sentado or ((_no_banco or _mesa_perto >= 0) and not ocupado())
+	_assento.text = ("Levantar" if sentado else "Sentar e fumar" if _no_banco else "Sentar à mesa") + ("" if OS.has_feature("mobile") else "  [F]")
 	_passar.visible = sentado
 	if sentado:
 		_acao.visible = true
@@ -893,9 +904,15 @@ func avancar(dt: float) -> void:
 		for par: Array in [[_acao, textos[0], "  [E]"], [_assento, textos[1], "  [F]"]]:
 			par[0].visible = par[1] != ""
 			par[0].text = par[1] + ("" if OS.has_feature("mobile") else par[2])
+	if bar.sentado() and not jogo.menu_som.visible:
+		var no_pc := not OS.has_feature("mobile")
+		for par: Array in [[_acao, "Pedir um café por %d" % Progresso.PRECO_CAFE, "  [E]"], [_assento, "Levantar", "  [F]"], [_passar, "Pedir um pastel por %d" % Progresso.PRECO_LANCHE, "  [T]"]]:
+			par[0].visible = true
+			par[0].text = par[1] + (par[2] if no_pc else "")
+		_passar.visible = jogo.progresso.cidade.pastel == 0
 	_cuidar_do_celular(dt)
 	_mini.visible = not ocupado()
-	_setas.visible = not _mapa.visible and not celular.visible and not pescaria.visible and not cesta.visible and not banquinho.ativo() and not parquinho.ativo()
+	_setas.visible = not _mapa.visible and not celular.visible and not pescaria.visible and not cesta.visible and not banquinho.ativo() and not parquinho.ativo() and not bar.sentado()
 	_setas.queue_redraw()
 	(_grande if _mapa.visible else _mini).queue_redraw()
 	_esquiva.visible = not ocupado()
@@ -944,7 +961,7 @@ func _paredes() -> Array[Rect2]:
 func _seguir_rotina() -> void:
 	var parte := jogo.clima.parte()
 	var noite := parte == Clima.Parte.NOITE
-	_xadrez.visible = noite
+	_xadrez.visible = noite or jogo.clima.temporal
 	var saem := { Quem.ZE: "ze", Quem.CAIO: "caio", AMIGOS: "tonho", AMIGOS + 1: "lila" }
 	for quem: int in saem:
 		_por(vizinhos[quem], Moradores.NOITE[saem[quem]] if noite else _lugares[quem], quem)
@@ -953,6 +970,7 @@ func _seguir_rotina() -> void:
 	for chave: String in moradores:
 		_por(moradores[chave], Moradores.PONTOS[chave][parte], i)
 		i += 1
+	bar.abrigar()
 	jogo.horda.definir_obstaculos(_paredes())
 
 
@@ -1036,7 +1054,7 @@ func _mover_figurantes(dt: float) -> void:
 		f.avancar(dt, jogo.jogador.position)
 		var entre := jogo.jogador.position - f.centro()
 		var falta := f.raio + Jogador.RAIO - entre.length()
-		if not jogo.jogador.pulando and not jogo.jogador.na_pista and not banquinho.ativo() and not parquinho.ativo() and falta > 0.0 and entre.length() > 0.01:
+		if not jogo.jogador.pulando and not jogo.jogador.na_pista and not banquinho.ativo() and not parquinho.ativo() and not bar.sentado() and falta > 0.0 and entre.length() > 0.01:
 			var onde := jogo.jogador.position + entre.normalized() * falta
 			var livre := jogo.horda.afastar(Vector2(onde.x, onde.z), Jogador.RAIO)
 			jogo.jogador.position = Vector3(clampf(livre.x, -Mapa.MEIA_ARENA, Mapa.MEIA_ARENA), 0, clampf(livre.y, -Mapa.MEIA_ARENA, Bairro.FIM))
@@ -1049,7 +1067,7 @@ func _unhandled_key_input(evento: InputEvent) -> void:
 		elif evento.physical_keycode == KEY_F and _assento.visible:
 			usar_banco()
 		elif evento.physical_keycode == KEY_T and _passar.visible:
-			banquinho.passar_o_tempo()
+			passar_ou_pedir()
 		elif evento.physical_keycode == KEY_M:
 			abrir_mapa(not _mapa.visible)
 		elif evento.physical_keycode == KEY_Q:
@@ -1088,6 +1106,8 @@ func agir() -> void:
 		banquinho.fumar()
 	elif parquinho.ativo():
 		parquinho.agir()
+	elif bar.sentado():
+		bar.pedir_cafe()
 	elif _perto >= 0:
 		falar(_perto)
 	elif _lanche != "":
@@ -1113,8 +1133,20 @@ func usar_banco() -> void:
 		parquinho.outro()
 	elif banquinho.ativo():
 		banquinho.levantar()
-	else:
+	elif bar.sentado():
+		bar.levantar()
+	elif _no_banco:
 		banquinho.sentar()
+	else:
+		bar.sentar(_mesa_perto)
+
+
+## O terceiro botão: passa o tempo no banco, pede o pastel na mesa do bar.
+func passar_ou_pedir() -> void:
+	if bar.sentado():
+		bar.pedir_pastel()
+	else:
+		banquinho.passar_o_tempo()
 
 
 func entrar_na_loja() -> void:

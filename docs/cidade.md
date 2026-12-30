@@ -12,6 +12,7 @@ Tudo em `scripts/`.
 | `bairro.gd` | As 20 quadras, a rua a mais ao sul, `obstaculos`, `bancos`, luz dos postes, tipo de chão | `Passeio._montar_bairro()`, só no primeiro passeio |
 | `pecas.gd` | Base de `Bairro`: junta modelos e desenhos em poucas malhas e guarda o que bloqueia | `Bairro` herda; `Mapa` usa duas (`_fixas` e `partida`) |
 | `mapinha.gd` | Minimapa e mapa inteiro, sobre uma foto do cenário | `Passeio` (`_mini` e `_grande`) |
+| `bar.gd` | Bar do Arlindo: telhado que fica transparente, mesas para sentar, conversas, café e pastel, e o temporal (abrigo, peças caídas, baldes) | `Passeio._montar_tela()` (`bar`) |
 | `vizinho.gd` | Morador com conversa; `vestir()` repinta qualquer modelo de pessoa | `Passeio._ready()`; `vestir()` também nos figurantes |
 | `amigos.gd` | Seu Tonho, Lila e Jurema: assuntos, missões em sequência e segredos | `Passeio` e `Progresso` (`cidade.amigos`) |
 | `moradores.gd` | Ficha dos seis moradores combinados (rotina, gostos, relações e aparência); rotina pela hora (`PONTOS`) e uma fala cada um | `Passeio._seguir_rotina()` |
@@ -67,6 +68,8 @@ Quase nada aqui tem `_process()`: quem não é chamado por `avancar()` fica para
 **Quadras.** `NOMES`, `CHAOS` e a lista `lugares` de `Bairro._init()` andam juntas. O índice conta de norte a sul e depois de oeste a leste, cinco por coluna; `Bairro.meio_da_quadra(n)` dá o centro. `chao_em()` escolhe o som das rodas e `passo_em()` o dos pés.
 
 **Dash e skate.** `Jogador.esquivar()` começa a arrancada; `Pista.ollie()` a transforma em manobra se a pista estiver no comando; senão `Passeio.saltar()` procura um lugar livre do outro lado e chama `Jogador.pular()`. O gesto (tranco do dedo ou do mouse apertado) só é lido em cima do skate, vai para `Pista.manobrar()` e vale em qualquer rua. A pista comanda dentro de `Pista.AREA`, no ar e no corrimão; a pé, rampa é parede. Do bowl, de skate, sai-se pela boca, ao sul, ou pulando o lábio com o dash (`Pista._no_dash`). A manobra por gesto que passaria do lábio vira o voo da borda, que sobe reto, gira e desce de volta (`Pista._voltar_do_labio()`). A pose da prancha e do corpo fica em `Jogador._posar_no_skate()`; pernas e braços, em `Boneco._andar_de_skate()`.
+
+**Bar e temporal.** `Clima.passear()` arma o temporal (`temporal`, `CHANCE_DE_TEMPORAL`) e `Bar.avancar()` percebe a virada: chama `Passeio._seguir_rotina()`, que no fim chama `Bar.abrigar()`. Mesas, cadeiras e esteios são medidas do `Bar` que o `bairro.gd` desenha. Conversa nova entra em `Bar.CONVERSAS`; só toca se todos que falam estão no bar. Para ver o temporal na hora: `jogo.clima.armar_temporal(Clima.Tipo.VENTANIA)`.
 
 **Sorteio do banco.** A cada fumada acesa, `Visita.sortear()` (chance `CHANCE`) traz alguém de `GENTE` sem repetir antes de todos. "Salvar" conta em `cidade.salvos` (os corações) e a fala sobre a flor muda pelas estrelas da melhor flor guardada (`qualidade()`), sem gastar nada. Vizinho novo entra em `GENTE` e em `_pessoa()`. O banco leva os dois: o Bud chega pro lado (`CHEGA_PRA_LA`, lido pelo `Banquinho` em `aperto()`) e o vizinho senta em `AO_LADO` do meio.
 
