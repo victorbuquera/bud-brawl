@@ -107,6 +107,8 @@ var _cauda: MeshInstance3D
 var _nas_costas: MeshInstance3D
 ## O fininho na mão e o golpe em curso, de GolpesDeEspada.
 var _na_espada: MeshInstance3D
+## Do punho ao meio da palma, nas medidas do modelo.
+const MEIO_DA_PALMA := 0.12
 var _sacado := false
 var _golpe := 0
 var _golpe_t := 0.0
@@ -490,7 +492,19 @@ func fio() -> Array[Vector3]:
 	if _na_espada == null:
 		return [global_position, global_position]
 	var t := _na_espada.global_transform
-	return [t * Vector3(0, 0.45, 0), t * Vector3(0.17, 1.95, 0)]
+	return [t * Vector3(0, 0.4, 0), t * Vector3(0, 1.7, 0)]
+
+
+## Vira a mão para os dedos darem a volta no cabo, o polegar para o lado da
+## lâmina, e devolve o meio da palma, que é por onde o cabo passa.
+func _fechar_no_cabo(lado: String, lamina: Vector3) -> Vector3:
+	var mao: int = _ossos["Fist." + lado]
+	var punho := _esqueleto.get_bone_global_pose(mao).origin
+	var braco := (punho - _esqueleto.get_bone_global_pose(_ossos["LowerArm." + lado]).origin).normalized()
+	var dedos := braco.slide(lamina)
+	dedos = Vector3.UP.slide(lamina).normalized() if dedos.length() < 0.1 else dedos.normalized()
+	_girar(mao, Basis(dedos.cross(lamina), dedos, lamina))
+	return punho + dedos * MEIO_DA_PALMA
 
 
 ## Por cima da corrida: tronco, braços, pernas e a lâmina na mão.
@@ -524,15 +538,17 @@ func _esgrimir(dt: float) -> void:
 		_levar_pe("R", Vector3(-0.36, 0.1 * _postura.agacha, -0.42 * _postura.agacha), parado)
 	_levar_mao(_postura.cabo, 1.0, "R")
 	if alvo.duas_maos:
-		_levar_mao(_postura.cabo + Vector3(0.14, -0.06, 0), 1.0, "L")
+		# A segunda mão pega o cabo logo abaixo da primeira.
+		_levar_mao(_postura.cabo - _postura.lamina.normalized() * 0.22, 1.0, "L")
+		_fechar_no_cabo("L", _postura.lamina.normalized())
 	else:
 		# A outra mão abre para o lado contrário e dá o equilíbrio.
 		_levar_mao(Vector3(0.85, 1.35 + 0.3 * _postura.agacha, -0.3), 0.85, "L")
-	var mao := _esqueleto.get_bone_global_pose(_ossos["Fist.R"]).origin
 	var y: Vector3 = _postura.lamina.normalized()
+	var palma := _fechar_no_cabo("R", y)
 	var z := Vector3.UP.slide(y)
 	z = Vector3.BACK.slide(y).normalized() if z.length() < 0.2 else z.normalized()
-	_na_espada.transform = Transform3D(Basis(y.cross(z), y, z).scaled_local(Vector3.ONE * 1.15), mao + y * 0.06)
+	_na_espada.transform = Transform3D(Basis(y.cross(z), y, z).scaled_local(Vector3.ONE * 1.15), palma + y * 0.04)
 
 
 func guardando() -> bool:
