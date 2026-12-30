@@ -280,7 +280,7 @@ func sentar(sim: bool, ja := false) -> void:
 
 ## De 0, a mão no joelho, a 1, o baseado na boca. `resto` é o que mudar em
 ## `Boneco.fumada`: isqueiro, chama, brasa e o quanto queimou.
-func tragar(quanto: float, resto := { "isqueiro": 0.0, "chama": 0.0, "sopra": 0.0 }) -> void:
+func tragar(quanto: float, resto := { "isqueiro": 0.0, "chama": 0.0, "sopra": 0.0, "bolando": 0.0 }) -> void:
 	_corpo.tragada = quanto
 	_corpo.fumada.merge(resto, true)
 

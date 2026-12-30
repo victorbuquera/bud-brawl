@@ -44,8 +44,12 @@ const BOCA := Vector3(0, 2.36, 0.54)
 const ENTRE_OS_DEDOS := Vector3(0.0, 0.3, 0.02)
 const FILTRO := 0.2
 const BASEADO := 0.52
-## A ponta da chama do isqueiro, vista da mão esquerda.
-const CHAMA := Vector3(0, 0.24, 0.5)
+## Onde o isqueiro fica na mão esquerda, o bico dele visto do meio, a altura da
+## chama e onde a seda é bolada, à frente do peito.
+const SEGURA := Vector3(0, 0.24, 0)
+const BICO := 0.17
+const ALTURA_DA_CHAMA := 0.24
+const NA_BOLA := Vector3(0, 1.5, 0.78)
 
 ## Segundos entre uma remada e outra.
 const REMADA := 1.05
@@ -128,9 +132,15 @@ var _papel := MeshInstance3D.new()
 var _brasa := MeshInstance3D.new()
 var _isqueiro := MeshInstance3D.new()
 var _fogo := MeshInstance3D.new()
+## A torcida da ponta, que some quando acende, e a seda aberta enquanto bola.
+var _torcida := MeshInstance3D.new()
+var _seda := Node3D.new()
+var _erva := MeshInstance3D.new()
+var _tinta_da_brasa := Malha.material()
 ## A fumada, de 0 a 1: isqueiro na altura da brasa, chama, brasa acesa, quanto
-## do papel já queimou e a cabeça para trás na hora de soltar a fumaça.
-var fumada := { "isqueiro": 0.0, "chama": 0.0, "acesa": 1.0, "queimou": 0.25, "sopra": 0.0 }
+## do papel já queimou e a cabeça para trás na hora de soltar a fumaça. Antes
+## disso, quanto as mãos estão bolando e quanto a seda já enrolou.
+var fumada := { "isqueiro": 0.0, "chama": 0.0, "acesa": 1.0, "queimou": 0.25, "sopra": 0.0, "bolando": 0.0, "enrolado": 0.0 }
 
 
 ## Nos brinquedos da cidade: onde vão mãos e pés de quem está sentado (lado
@@ -396,34 +406,88 @@ func _guardar(dt: float) -> void:
 	_solto.transform = na_mao.interpolate_with(costas, vai)
 
 
-## Sem sombra nem peso: um cone de papel com a brasa na ponta, em +z.
+## Sem sombra nem peso: piteira, papel com a emenda e a torcida, tudo em +z.
 func _enrolar() -> void:
 	var m := Malha.new()
-	m.vara(Vector3.ZERO, Vector3(0, 0, FILTRO * 0.6), 0.04, 0.048, 7, Color("e8c48a"))
-	m.vara(Vector3(0, 0, FILTRO * 0.6), Vector3(0, 0, BASEADO), 0.048, 0.08, 7, Color("fff4ec"))
+	m.vara(Vector3.ZERO, Vector3(0, 0, FILTRO * 0.6), 0.042, 0.048, 8, Color("d9a860"))
+	m.vara(Vector3(0, 0, FILTRO * 0.6 - 0.012), Vector3(0, 0, FILTRO * 0.6 + 0.012), 0.051, 0.052, 8, Color("a87a3e"))
+	m.vara(Vector3(0, 0, FILTRO * 0.6), Vector3(0, 0, BASEADO), 0.048, 0.078, 8, Color("f4e6c4"))
+	# A emenda da seda, em espiral curta.
+	m.vara(Vector3(0, 0.047, FILTRO * 0.7), Vector3(0.035, 0.07, BASEADO - 0.02), 0.009, 0.011, 4, Color("d6c091"))
 	_papel.mesh = m.pronta()
 	m = Malha.new()
-	m.bola(Vector3.ZERO, Vector3(0.09, 0.09, 0.07), 7, 5, Color("ff7a2f"))
+	m.vara(Vector3.ZERO, Vector3(0, 0, 0.05), 0.078, 0.038, 8, Color("e6d3a6"))
+	m.vara(Vector3(0, 0, 0.045), Vector3(0.022, 0.018, 0.13), 0.028, 0.006, 5, Color("d6c091"))
+	_torcida.mesh = m.pronta()
+	m = Malha.new()
+	m.vara(Vector3(0, 0, -0.025), Vector3(0, 0, 0.005), 0.08, 0.08, 8, Color("77706a"))
+	m.vara(Vector3(0, 0, 0.005), Vector3(0, 0, 0.045), 0.076, 0.045, 8, Color("ff7a2f"))
+	m.bola(Vector3(0, 0, 0.042), Vector3(0.036, 0.036, 0.022), 6, 4, Color("ffc04a"))
 	_brasa.mesh = m.pronta()
 	m = Malha.new()
-	m.caixa(Vector3(0, 0.24, 0.15), Vector3(0.11, 0.15, 0.3), Color("3fa9e8"))
-	m.caixa(Vector3(0, 0.24, 0.33), Vector3(0.12, 0.16, 0.07), Color("c9d3dc"))
+	m.caixa(Vector3(0, 0.03, 0), Vector3(0.14, 0.17, 0.08), Color("3fa9e8"))
+	m.caixa(Vector3(0, 0.135, 0), Vector3(0.13, 0.05, 0.085), Color("c9d3dc"))
+	m.caixa(Vector3(-0.035, BICO, 0), Vector3(0.04, 0.03, 0.06), Color("6b737c"))
 	_isqueiro.mesh = m.pronta()
-	m = Malha.new()
-	m.bola(Vector3(0, 0, 0.07), Vector3(0.06, 0.06, 0.12), 7, 5, Color("ff9a2f"))
-	m.bola(Vector3(0, 0, 0.05), Vector3(0.066, 0.066, 0.06), 7, 5, Color("ffe27a"))
-	_fogo.mesh = m.pronta()
-	_fogo.position = CHAMA - Vector3(0, 0, 0.13)
-	for no: MeshInstance3D in [_papel, _brasa, _isqueiro, _fogo]:
-		no.material_override = Malha.material()
+	_fogo.mesh = _labareda()
+	var fogo := ShaderMaterial.new()
+	fogo.shader = preload("res://shaders/chama.gdshader")
+	fogo.set_shader_parameter("forca", 1.0)
+	# Desenhada por cima da fumaça e do papel, senão a ponta a esconderia.
+	fogo.render_priority = 1
+	_fogo.material_override = fogo
+	_montar_seda()
+	_tinta_da_brasa.set_shader_parameter("cor_pisca", Color("4a3326"))
+	for no: MeshInstance3D in [_papel, _torcida, _brasa, _isqueiro, _fogo]:
+		if no != _fogo:
+			no.material_override = _tinta_da_brasa if no == _brasa else Malha.material()
 		no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_baseado.add_child(_papel)
+	_baseado.add_child(_torcida)
 	_baseado.add_child(_brasa)
 	_baseado.hide()
 	_esqueleto.add_child(_baseado)
-	_isqueiro.add_child(_fogo)
 	_isqueiro.hide()
-	_esqueleto.add_child(_isqueiro)
+	_fogo.hide()
+	_seda.hide()
+	for no: Node3D in [_isqueiro, _fogo, _seda]:
+		_esqueleto.add_child(no)
+
+
+## Uma gota em pé, no plano XY, com as medidas que o shader da chama espera.
+static func _labareda() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var andares := 10
+	for i in andares:
+		var cantos: Array[Vector2] = []
+		for par: Array in [[i, -1.0], [i, 1.0], [i + 1, 1.0], [i + 1, -1.0]]:
+			cantos.append(Vector2(par[1], float(par[0]) / andares))
+		for k: int in [0, 1, 2, 0, 2, 3]:
+			var uv := cantos[k]
+			var largura := 0.085 * sqrt(maxf(sin(PI * (0.18 + 0.82 * uv.y)), 0.0)) * (1.0 - 0.45 * uv.y)
+			st.set_uv(uv)
+			st.add_vertex(Vector3(uv.x * largura, uv.y * ALTURA_DA_CHAMA, 0))
+	return st.commit()
+
+
+## A seda aberta, com a erva no meio e a piteira numa ponta, deitada em x.
+func _montar_seda() -> void:
+	var m := Malha.new()
+	m.caixa(Vector3.ZERO, Vector3(0.56, 0.2, 0.012), Color("f4e6c4"))
+	m.caixa(Vector3(0, 0.092, 0.002), Vector3(0.56, 0.016, 0.012), Color("d6c091"))
+	m.vara(Vector3(-0.31, -0.01, 0.035), Vector3(-0.2, -0.01, 0.035), 0.036, 0.036, 8, Color("d9a860"))
+	var papel := MeshInstance3D.new()
+	papel.mesh = m.pronta()
+	m = Malha.new()
+	for i in 9:
+		var x := -0.16 + 0.05 * i
+		m.bola(Vector3(x, -0.01 + 0.014 * sin(i * 2.4), 0.028), Vector3(0.042, 0.036, 0.03), 5, 4, Color("6fae3c") if i % 3 else Color("4c8a32"))
+	_erva.mesh = m.pronta()
+	for no: MeshInstance3D in [papel, _erva]:
+		no.material_override = Malha.material()
+		no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_seda.add_child(no)
 
 
 ## Preso ao osso da cabeça, mas nas medidas do desenho do corpo.
@@ -481,6 +545,7 @@ func sentar(sim: bool, ja := false) -> void:
 	tragada = 0.0
 	fumada.isqueiro = 0.0
 	fumada.sopra = 0.0
+	fumada.bolando = 0.0
 	if ja:
 		_no_banco = float(sim)
 		_baseado.visible = sim
@@ -499,6 +564,9 @@ func _sentar(dt: float) -> void:
 	_no_banco = move_toward(_no_banco, float(sentado), dt * 2.5)
 	_baseado.visible = fuma and _sono <= 0.0 and _no_banco > 0.0 and _guarda >= 1.0
 	if _no_banco <= 0.0:
+		_seda.hide()
+		_isqueiro.hide()
+		_fogo.hide()
 		return
 	var peso := smoothstep(0.0, 1.0, _no_banco)
 	var bacia: int = _ossos["Body_2"]
@@ -511,7 +579,7 @@ func _sentar(dt: float) -> void:
 	var boca_agora := _boca()
 	# Virado para o lado de fora, senão a câmera de cima só veria a ponta; na
 	# hora de acender vai mais para a frente, ao alcance da outra mão.
-	var rumo := Basis(Vector3.UP, lerpf(-0.75, -0.3, fumada.isqueiro)) * Vector3.BACK
+	var rumo := Basis(Vector3.UP, lerpf(-0.75, 0.6, fumada.isqueiro)) * Vector3.BACK
 	var ponta := boca_agora + rumo * _comprido()
 	for lado: String in ["R", "L"]:
 		var s := Vector3(1.0 if lado == "L" else -1.0, 1, 1)
@@ -529,12 +597,22 @@ func _sentar(dt: float) -> void:
 			alvo = _na_conversa(lado, alvo)
 			if fumada.isqueiro > 0.0:
 				jeito = _mao_assim(Vector3(-0.2, 0, -1), Vector3(-1, 0, 0.2))
-				alvo = alvo.lerp(ponta - Vector3(0, 0.03, 0) - jeito * CHAMA, fumada.isqueiro)
+				# A mão vem por baixo do isqueiro, que `_segurar` põe sob a ponta.
+				var tela := _camera()
+				var pega_em := _pe_da_chama(ponta) - tela.y * (BICO + 0.22) + tela.x * 0.08 + tela.z * 0.12
+				alvo = alvo.lerp(pega_em - jeito * SEGURA, fumada.isqueiro)
+		var bola: float = fumada.bolando
+		if bola > 0.0:
+			# Os dedos vão e vêm, uma mão ao contrário da outra.
+			var vai := sin(_respira * 24.0) * s.x * smoothstep(0.1, 0.3, fumada.enrolado)
+			var junto := NA_BOLA + Vector3(s.x * 0.36, -0.17 + 0.03 * vai, -0.16 + 0.025 * vai)
+			alvo = alvo.lerp(junto, bola)
+			jeito = jeito.orthonormalized().slerp(_mao_assim(Vector3(s.x * 0.5, -0.2, 1), Vector3(-s.x * 0.7, 0.55, 0.45)), bola)
 		alvo = alvo.lerp(brinca.mao * s, brinca.maos)
 		var mao := _esqueleto.get_bone_global_pose(_ossos["Fist." + lado]).origin
 		_levar_mao(mao.lerp(alvo, peso), peso, lado)
-		if (lado == "R" and fuma) or (lado == "L" and fumada.isqueiro > 0.0):
-			var gira := peso if lado == "R" else peso * smoothstep(0.0, 0.6, fumada.isqueiro)
+		if (lado == "R" and fuma) or (lado == "L" and fumada.isqueiro > 0.0) or bola > 0.0:
+			var gira := peso if lado == "R" else peso * maxf(smoothstep(0.0, 0.6, fumada.isqueiro), bola)
 			var punho := _esqueleto.get_bone_global_pose(_ossos["Fist." + lado]).basis.orthonormalized()
 			_girar(_ossos["Fist." + lado], punho.slerp(jeito, gira))
 	_segurar()
@@ -631,20 +709,66 @@ func _mao_assim(costas: Vector3, dedos: Vector3) -> Basis:
 	return Basis(x, y, x.cross(y))
 
 
+## Para onde ficam a direita, o alto e a frente da tela, vistos do esqueleto.
+func _camera() -> Basis:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return Basis()
+	return _esqueleto.global_basis.orthonormalized().inverse() * camera.global_basis.orthonormalized()
+
+
+## O pé da chama: logo abaixo da ponta do papel na tela, à frente das mãos.
+func _pe_da_chama(ponta: Vector3) -> Vector3:
+	var tela := _camera()
+	return ponta - tela.y * ALTURA_DA_CHAMA * 0.6 + tela.z * 0.18
+
+
 ## O baseado e o isqueiro são presos às mãos, nunca ao pulso.
 func _segurar() -> void:
 	var direita := _esqueleto.get_bone_global_pose(_ossos["Fist.R"]).orthonormalized()
 	_baseado.transform = direita * Transform3D(Basis(Vector3.UP, PI * 0.5), ENTRE_OS_DEDOS - Vector3(FILTRO, 0, 0))
+	_bolar()
 	_papel.scale.z = _comprido() / BASEADO
-	_brasa.position.z = _comprido() + 0.03
+	_torcida.position.z = _comprido()
+	_torcida.visible = fumada.acesa <= 0.0
+	_brasa.position.z = _comprido()
 	_brasa.visible = fumada.acesa > 0.0
-	_brasa.scale = Vector3.ONE * maxf(0.01, fumada.acesa * (0.9 + 0.3 * smoothstep(0.9, 1.0, tragada)))
+	# Pega devagar, de escura a viva, e incha só um nada na tragada.
+	_tinta_da_brasa.set_shader_parameter("pisca", 1.0 - fumada.acesa)
+	_brasa.scale = Vector3.ONE * (1.0 + 0.14 * smoothstep(0.9, 1.0, tragada))
 	_isqueiro.visible = _baseado.visible and fumada.isqueiro > 0.02
-	_isqueiro.transform = _esqueleto.get_bone_global_pose(_ossos["Fist.L"]).orthonormalized()
-	_isqueiro.scale = Vector3.ONE * smoothstep(0.0, 0.25, fumada.isqueiro)
-	_fogo.visible = fumada.chama > 0.0
-	var treme := 1.0 + 0.16 * sin(_respira * 31.0) + 0.1 * sin(_respira * 47.0)
-	_fogo.scale = Vector3(1, 1, treme) * maxf(0.01, fumada.chama)
+	var tela := _camera()
+	# Sai da mão e vai parar certinho sob a ponta, sem depender do alcance do braço.
+	var mao := _esqueleto.get_bone_global_pose(_ossos["Fist.L"]).orthonormalized() * SEGURA
+	var ponta := _baseado.transform * Vector3(0, 0, _comprido())
+	var bico := mao.lerp(_pe_da_chama(ponta) - tela.y * BICO, smoothstep(0.3, 1.0, fumada.isqueiro))
+	_isqueiro.transform = Transform3D(tela.scaled_local(Vector3.ONE * smoothstep(0.0, 0.25, fumada.isqueiro)), bico)
+	_fogo.visible = _isqueiro.visible and fumada.chama > 0.0
+	var treme := 1.0 + 0.1 * sin(_respira * 31.0) + 0.07 * sin(_respira * 47.0)
+	var cresce := maxf(0.01, fumada.chama)
+	_fogo.transform = Transform3D(tela.scaled_local(Vector3(cresce, cresce * treme, 1)), bico + tela.y * BICO)
+
+
+## Enquanto bola, a seda fica entre as mãos, fecha, e o pronto passa à direita.
+func _bolar() -> void:
+	var bola: float = fumada.bolando
+	var feito: float = fumada.enrolado
+	_seda.visible = _baseado.visible and bola > 0.5 and feito < 0.7
+	if feito < 0.7 and fumada.acesa <= 0.0:
+		_baseado.visible = false
+	if bola <= 0.0:
+		return
+	var treme := sin(_respira * 24.0) * smoothstep(0.1, 0.3, feito)
+	var onde := NA_BOLA + Vector3(0, 0.012 * treme, 0)
+	var tela := _camera()
+	# A seda vai fechando de baixo para cima até virar canudo.
+	var aberta := 1.0 - 0.75 * smoothstep(0.25, 0.7, feito)
+	_seda.transform = Transform3D(tela.scaled_local(Vector3(1, aberta, 1)), onde)
+	_erva.visible = feito < 0.45
+	if feito < 0.7:
+		return
+	var deitado := Transform3D(tela * Basis(Vector3.UP, PI * 0.5) * Basis(Vector3.BACK, 0.35 * treme), onde - tela.x * BASEADO * 0.55)
+	_baseado.transform = _baseado.transform.interpolate_with(deitado, bola)
 
 
 ## Dá algo para as mãos: "croche" ou "skate", com o objeto no colo.
