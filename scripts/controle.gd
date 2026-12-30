@@ -32,6 +32,15 @@ var area_esquiva := Rect2()
 var area_golpes: Array[Rect2] = [Rect2(), Rect2()]
 var golpes: Array[bool] = [false, false]
 var com_golpes := false
+## O botão de ataque do Seda, só no celular: segurar corta.
+var area_ataque := Rect2()
+var com_ataque := false
+var atacando := false
+## Ligado no toque novo; quem lê apaga.
+var atacou := false
+var _dedo_ataque := SEM_DEDO
+## Para onde o último tranco foi, sem arredondar para um dos quatro lados.
+var gesto_rumo := Vector2.ZERO
 ## O botão do skate, só na cidade.
 var area_skate := Rect2()
 var trocar_skate := false
@@ -69,6 +78,9 @@ func _input(evento: InputEvent) -> void:
 			_anotar(evento.position)
 	# Soltar o dedo em cima de um botão da tela não chega ao _unhandled_input.
 	if evento is InputEventScreenTouch and not evento.pressed:
+		if evento.index == _dedo_ataque:
+			_dedo_ataque = SEM_DEDO
+			atacando = false
 		_apertar(evento.index, evento.position, false)
 	if evento is InputEventMouse and not _veio_do_toque(evento):
 		mira = evento.position
@@ -86,10 +98,16 @@ func _unhandled_input(evento: InputEvent) -> void:
 			return
 		if evento.pressed and _botao_de_golpe(evento.position):
 			return
+		if evento.pressed and com_ataque and area_ataque.has_point(evento.position):
+			_dedo_ataque = evento.index
+			atacando = true
+			atacou = true
+			return
 		if evento.pressed and not area_esquiva.has_point(evento.position):
 			_livres[evento.index] = true
 		var outro_dedo: bool = _dedo != SEM_DEDO and evento.index != _dedo
-		if evento.pressed and (outro_dedo or area_esquiva.has_point(evento.position)):
+		# Com o Seda, um segundo dedo solto não esquiva: só o botão.
+		if evento.pressed and ((outro_dedo and not com_ataque) or area_esquiva.has_point(evento.position)):
 			esquivar = true
 			return
 		_apertar(evento.index, evento.position, evento.pressed)
@@ -165,6 +183,9 @@ func soltar() -> void:
 	_arrasto = Vector2.ZERO
 	direcao = Vector2.ZERO
 	atirando = false
+	atacando = false
+	atacou = false
+	_dedo_ataque = SEM_DEDO
 	esquivar = false
 	golpes = [false, false]
 	trocar_skate = false
@@ -234,6 +255,7 @@ func _anotar(posicao: Vector2) -> void:
 	if not _armado or andou.length() < _tranco():
 		return
 	gesto = Vector2(signf(andou.x), 0) if absf(andou.x) > absf(andou.y) else Vector2(0, signf(andou.y))
+	gesto_rumo = andou.normalized()
 	_gesto_ate = agora + GESTO_VALE
 	_armado = false
 	_rumo_antes = _rastro[0].guiava

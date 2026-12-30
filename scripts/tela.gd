@@ -50,6 +50,8 @@ var esquiva := BotaoEsquiva.new()
 var _contador := Label.new()
 ## Redemoinho e Queda da Brasa, só com o Seda.
 var golpes: Array[BotaoEsquiva] = [BotaoEsquiva.new(), BotaoEsquiva.new()]
+## O ataque do Seda; no PC serve só para mostrar a barra dos Mil Cortes.
+var ataque := BotaoEsquiva.new()
 var _linha_chefe := HBoxContainer.new()
 var _nome_chefe := Label.new()
 var _vida_chefe := ProgressBar.new()
@@ -119,8 +121,15 @@ func _ready() -> void:
 		golpes[i].icone = [preload("res://icones/redemoinho.svg"), preload("res://icones/queda.svg")][i]
 		golpes[i].legenda = ["Botão dir.", "E"][i]
 		golpes[i].hide()
+		golpes[i].size_flags_vertical = Control.SIZE_SHRINK_END
 		botoes.add_child(golpes[i])
+	esquiva.size_flags_vertical = Control.SIZE_SHRINK_END
 	botoes.add_child(esquiva)
+	ataque.icone = preload("res://icones/fininho.svg")
+	ataque.legenda = "Clique"
+	ataque.lado = 128.0
+	ataque.hide()
+	botoes.add_child(ataque)
 	_montar_teste(coluna)
 	_montar_escolha()
 	_montar_fim()

@@ -1280,6 +1280,20 @@ func salgadinho_em(onde: Vector2) -> Mesh:
 ## Os botões dos especiais do Seda: aparecem quando o nível libera cada um.
 func _cuidar_dos_golpes() -> void:
 	var fininho := arma(Fininho) as Fininho
+	var no_celular := fininho != null and tiro_automatico and not passeando
+	tela.ataque.visible = fininho != null and not passeando and (no_celular or fininho.no_maximo())
+	controle.com_ataque = no_celular
+	controle.area_ataque = tela.ataque.get_global_rect() if no_celular else Rect2()
+	if not no_celular:
+		controle.atacando = false
+	if fininho != null:
+		tela.ataque.parte = fininho.carga() if fininho.no_maximo() else 1.0
+		tela.ataque.aceso = fininho.carga() >= 1.0
+		if controle.atacou:
+			fininho.soltar_mil_cortes()
+	controle.atacou = false
+	for botao in tela.golpes:
+		botao.lado = 76.0 if no_celular else BotaoEsquiva.LADO
 	controle.com_golpes = false
 	for i in tela.golpes.size():
 		var botao := tela.golpes[i]
@@ -1294,9 +1308,13 @@ func _cuidar_dos_golpes() -> void:
 
 
 func _andar(dt: float) -> void:
-	controle.gestos = passeando and jogador.skate.visible
+	controle.gestos = controle.com_ataque or (passeando and jogador.skate.visible)
 	controle.atualizar()
 	jogador.direcao = controle.direcao
+	var seda := arma(Fininho) as Fininho
+	if controle.gesto != Vector2.ZERO and controle.com_ataque and seda != null:
+		seda.avancar_no_gesto(controle.gesto_rumo)
+		controle.gesto = Vector2.ZERO
 	if controle.gesto != Vector2.ZERO and jogador.pista.manobrar(controle.gesto):
 		controle.gesto = Vector2.ZERO
 		fagulhas.estourar(jogador.position + Vector3.UP * 0.2, 6, Fagulhas.POEIRA, 2.0, 0.14, 0.35)
