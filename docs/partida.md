@@ -75,7 +75,7 @@ Ao ir para segundo plano, `_notification()` pausa e `_anotar_partida()` grava os
 
 ### O que o GDScript pede à `Horda`
 
-Posições são `Vector2(x, z)`. O dano passa por `definir_fator_dano()`, escudo e fraquezas dentro de `ferir()`: mande sempre o dano base.
+Posições são `Vector2(x, z)`, com estas exceções: `especiais()` e `tirar_quedas_especiais()` devolvem `Vector3(x, z, papel)`; `chefe()` devolve `Vector3(x, z, parte da vida que resta)`, ou nulo; `tirar_golpes()` devolve uma lista corrida de quatro números por golpe: x, z, dano e se foi fogo. Nesses `Vector3`, o `.y` é o z do mundo. O dano passa por `definir_fator_dano()`, escudo e fraquezas dentro de `ferir()`: mande sempre o dano base.
 
 | Para quê | Métodos |
 |---|---|
@@ -94,12 +94,14 @@ Posições são `Vector2(x, z)`. O dano passa por `definir_fator_dano()`, escudo
 
 - `Principal.CAPACIDADE` inimigos ao todo; `MAX_PROPRIOS` (8) de cada especial com desenho próprio.
 - `MAX_TIROS` (256): tiro a mais some calado. `MAX_GEMAS` (512): o valor se junta a outra peça.
-- `MAX_GOLPES` (64) por leitura: o dano vale, mas o número, o som e a fagulha do excesso não aparecem.
+- `MAX_GOLPES` (64) por leitura: o dano do excesso vale, mas o golpe não chega ao GDScript. A tela mostra menos ainda: 10 números (`Marcas.POR_QUADRO`) e fagulhas de 14 golpes por quadro.
 - `MAX_PONTAS` (8) e `MAX_FOLHAS` (4): a Folha no nível máximo já usa as 8 (sete pontas e o talo).
 - 255 obstáculos, porque o índice é `uint8_t`; o resto é ignorado.
 - `afastar()` só é confiável até raio 0,9 (`RAIO_GEMA`), a folga da grade. O chefe usa quase tudo: aumentar `PORTE_CHEFE` ou passar raio maior faz atravessar obstáculo.
 
 ## Para mudar ou criar
+
+**Ícone novo, em qualquer receita:** ponha o `.svg` em `icones/`, importe (`--headless --path . --import`), troque para `mipmaps/generate=true` no `.svg.import` e importe de novo. Faça isso antes de escrever o `preload()`: sem o arquivo importado, o script inteiro não carrega.
 
 **Inimigo especial novo** (siga a `BOCA_SECA`)
 1. `horda_nucleo.h`: em `Papel`, dê ao novo o valor atual de `TIPOS` e some 1 em `TIPOS`. O papel é também o índice do desenho.
@@ -107,11 +109,11 @@ Posições são `Vector2(x, z)`. O dano passa por `definir_fator_dano()`, escudo
 3. Se ele precisa avisar o GDScript: um vetor como `vencidos`, limpo em `limpar()`, e um `tirar_...` em `horda.h` com `bind_method` em `horda.cpp`.
 4. Um bloco em `native/testes/teste_nucleo.cpp`.
 5. `salgadinhos.gd`: a função do desenho, no fim da lista de `malhas()`. `_criar_horda()` cria o lote sozinho.
-6. `especiais.gd`: constante com o mesmo número do C++, `ORDEM`, aviso em `chamar()`, chave em `usados` e desenho em `mostrar()`; o efeito no Bud vai em `avancar()`, e o que ele zera, em `limpar()`.
+6. `especiais.gd`: constante com o mesmo número do C++, `ORDEM`, aviso em `chamar()`, chave em `usados` e desenho em `mostrar()`; o efeito no Bud vai em `avancar()`, e o que ele zera, em `limpar()`. Em `mostrar()`, desenhe antes do `if papel >= BOLETO`, que pula o resto para quem tem desenho próprio, e acrescente no fim o laço que esconde as peças que sobraram, como o de `_aneis_secos`: sem ele, o enfeite fica no chão depois da morte. Sem a chave em `usados`, dá erro a cada quadro com o inimigo vivo.
 7. Ícone em `icones/`; se o efeito tem tempo, a ficha dele em `poderes`, em `Principal._atualizar_textos()`.
 8. Compile (última receita), teste em `_testar_novos_inimigos()` e atualize o `REGRAS.md`.
 
-Um quarto salgadinho comum é mais caro: `TIPOS_COMUNS` sobe, os desenhos próprios andam uma posição, de `BOLETO` a `PARANOIA` todos mudam de número no C++ e em `especiais.gd`, e o teste do núcleo que soma os três desenhos comuns precisa do quarto.
+Um quarto salgadinho comum é mais caro: `TIPOS_COMUNS` **e** `TIPOS` sobem 1, o desenho novo entra em `malhas()` logo depois dos três comuns, os desenhos próprios andam uma posição, de `BOLETO` a `PARANOIA` todos mudam de número no C++ e em `especiais.gd`, e o teste do núcleo que soma os três desenhos comuns precisa do quarto.
 
 **Item do chão novo** (siga `AGUA`)
 1. `item_chao.gd`: `Tipo` no fim do `enum`; na mesma posição, a cor em `DESTAQUES` e o desenho na lista de `_preparar()`.
@@ -123,7 +125,7 @@ Um quarto salgadinho comum é mais caro: `TIPOS_COMUNS` sobe, os desenhos própr
 **Clima novo** (siga `SOL`)
 1. `clima.gd`: `Tipo` no fim; `DURACAO` e `icone()` na mesma posição; armas em `_ajuda`; aviso e som em `comecar()`; o novo na lista de `_fila` em `avancar()`.
 2. Efeito repetido em `_bater()`; efeito visual em `_mostrar()`. Se mexe na horda, desfaça quando acaba e em `limpar()`.
-3. Para existir também na cidade: a lista `outros` de `passear()`, o aviso por tipo em `passeio.gd` e mais um número em `tempo` de cada peixe de `Pescaria.PEIXES`, que é lido pela posição do clima.
+3. Para existir também na cidade: a lista `outros` de `passear()`, o aviso por tipo em `_virar_tempo()`, de `passeio.gd`, mais um número em `tempo` de cada peixe de `Pescaria.PEIXES` e mais um nome em `Peixario.TEMPOS`. Os dois são lidos pela posição do clima. Em `_testar_tempo_da_cidade()`, suba o `vistos.size() == 4`.
 4. Some-o à lista de `_testar_eventos_novos()` e ao `REGRAS.md`.
 
 **Carta de bônus nova** (siga `cafe`)
@@ -131,15 +133,15 @@ Um quarto salgadinho comum é mais caro: `TIPOS_COMUNS` sobe, os desenhos própr
 2. Use `bonus.get("chave", 0)` onde ela vale: `vida_maxima()`, `_aplicar_melhorias()` (velocidade, esquiva, dano) ou o ritmo das armas em `_process()`. Se tem efeito na hora, trate em `ganhar_bonus()`.
 3. `REGRAS.md` e um teste perto de "os bônus valem na hora", em `_testar_loja()`.
 
-Carta que não é bônus, como o Chinelo, entra direto em `_montar_opcoes()`; `Tela._cartao()` exige `titulo`, `texto`, `icone`, `nivel`, `maximo`, `nova` e `dica`, e `escolher()` exige `aplicar`.
+Carta que não é bônus, como o Chinelo, entra direto em `_montar_opcoes()`; `Tela._cartao()` exige `titulo`, `texto`, `icone`, `nivel`, `maximo`, `nova` e `dica`, e `escolher()` exige `aplicar`. Ela precisa de um limite, de ser zerada em `reiniciar()` (como `jogador.chinelo`) e de ser posta no máximo em `_testar_cartas()`, antes de "tudo no máximo não oferece cartão".
 
 **Evento novo no relógio**
 - Simples (siga o ímã): constantes de início e intervalo, um `_proximo_...` em `Principal` ajustado em `reiniciar()`, e o `if _tempo >= ...` em `_cuidar_dos_eventos()`.
-- Com estado ou desenho (siga `desafio.gd`): script com `var jogo: Principal`, `limpar()` e `avancar(dt)`. Em `principal.gd`: a variável, `jogo = self` e `add_child()` em `_ready()`, `limpar()` em `reiniciar()` e `avancar(dt)` dentro do `if not modo_teste` de `_process()`.
+- Com estado ou desenho (siga `desafio.gd`): script com `var jogo: Principal`, `limpar()` e `avancar(dt)`. Em `principal.gd`: a variável, `jogo = self` e `add_child()` em `_ready()`, `limpar()` em `reiniciar()` e `avancar(dt)` dentro do `if not modo_teste` de `_process()`. No `_ready()` do módulo, `jogo.horda` ainda é nulo, porque `_criar_horda()` vem depois: se o `limpar()` dele mexe na horda, não o chame ali (como em `especiais.gd`) ou confira antes com `if jogo and jogo.horda` (como em `clima.gd`).
 - Se aperta o jogador, some à conta de `musica.tensa`. Se tem destino, a seta sai de `tela.marcas.atualizar()`, onde a entrega tem prioridade. Lugar livre: `ponto_livre(perto, longe)`.
 
 **Som ou partícula num golpe**
-1. Número, som `acerto` e migalhas já saem de todo golpe, em `Marcas.golpear()` e `_soltar_fagulhas()`. Crie só o que é próprio da arma ou do evento, uma vez por ataque e não por inimigo.
+1. O número sai em `Marcas.golpear()` (até 10 por quadro) e as fagulhas em `_soltar_fagulhas()` (até 14 golpes por quadro). Golpe comum toca `acerto` e solta migalhas; **golpe de fogo solta fagulhas de fogo e não toca som nenhum**: arma de fogo precisa do próprio som. Crie só o que é próprio da arma ou do evento, uma vez por ataque e não por inimigo.
 2. Partícula: `jogo.fagulhas.estourar()` (para todo lado), `jorrar()` (em cone) ou `soltar()` (uma só), com as paletas de `Fagulhas`. Área no chão: `jogo.efeitos.onda()` ou `leque()`, com o mesmo raio do golpe.
 3. Som que já existe: `jogo.sons.tocar("nome", tom)`. Som novo: receita em `SONS`, de `sons/gerar.py`, gerada com `py -3 -I sons/gerar.py nome`, e a linha em `Sons.TABELA` (volume, descanso mínimo, variação do tom).
 4. Importe no Godot (`--headless --path . --import`) e guarde o `.import` junto do arquivo.
@@ -161,7 +163,7 @@ Carta que não é bônus, como o Chinelo, entra direto em `_montar_opcoes()`; `T
 - **Atributo novo por inimigo no núcleo** entra em quatro lugares: as listas de `configurar()`, `limpar()` e `remover()`, e um `push_back` em `adicionar()`. Esquecer um embaralha os inimigos ou lê memória errada. Índice também não é identidade: `remover()` troca o último de lugar.
 - **Tiros procuram alvo até o tamanho de um especial.** Inimigo maior que `PORTE_ESPECIAL` precisa do tratamento à parte que o chefe tem em `avancar_tiros()`.
 - **Números repetidos dos dois lados**, a mudar juntos: `Jogador.RAIO` e `RAIO_JOGADOR`; `Especiais.RAIO_ESCUDO` e o do C++; `SEMENTE`, `FOGO` e `LAMINA`; os papéis.
-- **`configurar()` exige quantidades exatas de malhas.** Se `Salgadinhos.malhas()` não tiver `TIPOS` itens, ele só registra o erro e a horda fica sem montar.
+- **`configurar()` exige quantidades exatas de malhas.** Se `Salgadinhos.malhas()` não tiver `TIPOS` itens, ele registra o erro e volta sem montar nada; em seguida `definir_obstaculos()` escreve numa grade vazia e o jogo tende a fechar ao abrir. Se isso acontecer depois de mexer nos desenhos ou em `TIPOS`, procure o erro de `configurar` no console e confira se o C++ foi recompilado.
 - **O lote da horda precisa de cor e dado por instância** (`_novo_lote()`): o C++ escreve 20 números por inimigo. A caixa fixa vai só até 40 do centro.
 - **Na malha dos inimigos a UV é animação, não textura** (constantes no topo de `salgadinhos.gd`, lidas em `figura.gdshader`). Desenho sem ela fica parado.
 - **Em `Fagulhas` e `Nevoa` a matriz da instância é a receita do voo.** O nó e os pais dele têm de ficar na origem, sem giro nem escala. Partícula tem cota (`Fagulhas.POR_QUADRO` e `MAXIMO`): aviso importante não pode depender só dela.

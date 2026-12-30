@@ -53,7 +53,7 @@ Também importam: `item_arma.gd` (a arma no chão), `clima.gd` (`_ajuda`), `espe
 ### O tempo
 Em `_process()`, com a partida rodando, a ordem é: fagulhas, personagem, itens, eventos, entregas, clima, socorro, desafio, especiais, poderes, **armas**, `horda.avancar()`, números na tela e cartas.
 
-Cada arma recebe `avancar(dt)` com o tempo do quadro multiplicado por `jogador.pressa` (sativa), `clima.ajuda()`, `especiais.rega()` (a Boca Seca murcha Sementes, Vaso, Trepadeira, Regador e Pólen) e o bônus do café. Ou seja, `dt` é o tempo **da arma**: ritmo, duração do que ela solta e velocidade do que ela move aceleram juntos. Já o voo dos tiros, a queimadura, a lerdeza, a tontura e a proteção da Bandeja correm no tempo normal.
+Cada arma recebe `avancar(dt)` com o tempo do quadro multiplicado por `jogador.pressa` (sativa), `clima.ajuda()`, `especiais.rega()` (a Boca Seca murcha Sementes, Vaso, Trepadeira, Regador e Pólen) e o bônus do café. Ou seja, `dt` é o tempo **da arma**: ritmo, duração do que ela solta e velocidade do que ela move aceleram juntos. Já o voo dos tiros, a queimadura, a lerdeza, a tontura, o tempo preso ou molhado, o descanso do corte da Folha e a proteção da Bandeja correm no tempo normal. Por isso clima, sativa e café fazem a Folha girar mais rápido, mas não cortar mais vezes o inimigo encostado nela.
 
 Na pausa, na loja e na escolha de carta, `avancar()` não é chamado. Por isso regra de arma não vai em `_process()`.
 
@@ -94,7 +94,7 @@ A Folha é diferente: `definir_folha()` só descreve a forma. Depois das armas, 
 5. `clima.gd`: ponha a classe em um tempo de `_ajuda` e ajuste o aviso daquele tempo em `comecar()`.
 6. `combos.gd`: pelo menos um par em `lista()`, com o efeito no código (receita abaixo).
 7. Se for planta: some a classe em `rega()`, em `especiais.gd`.
-8. Som novo: `sons/<nome>.wav` e uma linha em `Sons.TABELA` (`sons.gd`). Os sons feitos por código saem de `sons/gerar.py`.
+8. Som novo: `sons/<nome>.wav` e uma linha em `Sons.TABELA` (`sons.gd`). Os sons feitos por código saem de `sons/gerar.py`: ponha a receita em `SONS` e rode `py -3 -I sons/gerar.py <nome>`. Sem o nome, ele regrava todos os outros sons e pode mudá-los.
 9. `testes/teste_jogo.gd`: some a classe às listas de `_icones_diferentes()` (e ao total), `_testar_eventos_novos()` e `_testar_melhorias()`; suba o total de armas da rua em `_testar_armas_e_itens()`; crie o teste dela em `_testar_novas_armas()`, com `_preparar_arma()` e `_passar()`.
 10. `REGRAS.md`: lista de cartas, total de armas, tabela do clima, seção da arma e combo.
 11. Importe de novo antes de testar: sem isso o `class_name` não é reconhecido.
@@ -102,10 +102,10 @@ A Folha é diferente: `definir_folha()` só descreve a forma. Depois das armas, 
 ### Mudar o equilíbrio de uma arma
 1. Mude `NIVEIS` no script dela. O que não muda por nível está nas constantes logo abaixo.
 2. Ritmo no clima: `_ajuda`, em `clima.gd`. Ritmo com a Boca Seca: `MURCHA`, em `especiais.gd`.
-3. Fogo, tempo molhado, distância do pulo do raio, empurrão do tiro e descanso do corte da Folha são constantes no topo de `native/src/horda_nucleo.cpp` e valem para todas as armas. Mudou o C++: recompile (veja `exportar.ps1`) e rode `native/testes/rodar.cmd`.
+3. Fogo, tempo molhado, distância do pulo do raio, empurrão do tiro e descanso do corte da Folha são constantes no topo de `native/src/horda_nucleo.cpp` e valem para todas as armas. Mudou o C++: recompile (veja "Compilar o C++" no `README.md`; os testes usam `template_debug`, e o jogo exportado usa `template_release`) e rode `native/testes/rodar.cmd`.
 4. Se subiu quantidade ou duração, confira a reserva da arma (`MAXIMO`, `POCAS`).
 5. A carta se atualiza sozinha. Atualize à mão os números e as porcentagens de "Cada carta" no `REGRAS.md`.
-6. Testes que travam a tabela: nada pode piorar de um nível para o outro; a chama do Isqueiro e a Folha têm de crescer em todo nível; a Folha tem pontas fixas por nível; o Estilingue termina com três sementes.
+6. Testes que travam a tabela: todo nível tem de melhorar algum número e nada pode piorar; a chama do Isqueiro e a Folha têm de crescer em todo nível; a Folha tem pontas (3, 3, 5, 5, 7) e quantidade (1, 1, 2, 2, 3) fixas por nível; o Estilingue termina com três sementes; o Bastão bate só na frente no nível 1 e, no nível 5, dá duas batidas em toda a volta, cada uma com a onda, em até 0,75 s (o teste conta 48 golpes); a Quantum Board vale 1,6x com a loja no nível 5.
 
 ### Combo novo (siga Bandeja + Pólen)
 1. `combos.gd`: `{ "nome": ..., "armas": [A, B] }` em `lista()`. Isso já liga a dica da carta e o anúncio.
@@ -120,14 +120,18 @@ A Folha é diferente: `definir_folha()` só descreve a forma. Depois das armas, 
 2. Refaça `nome()`, `icone()`, `descricao()` (só o nome), `maximo()` devolvendo zero, `proxima_evolucao()` vazio e `evoluir()` com `pass`.
 3. `combos.gd`: entrada em `fusoes()` e o texto em `dica_de_fusao()`, que é escrito à mão por arma.
 4. `clima.gd`: linha própria em `_ajuda`. A busca é pelo script exato; a fusão não herda a ajuda das partes.
-5. Confira os combos das armas gastas (passo 5 da receita anterior).
+5. Confira os combos das armas gastas (passo 5 da receita anterior) e o que mais depende delas:
+   - Planta: se a fusão não estende a classe dela, some a fusão em `rega()`, em `especiais.gd`.
+   - Regador: some a fusão em `regando()`, em `principal.gd`, e em `QuantumBoard._iluminar()`. Senão Vaso regado, Adubação e Estufa portátil param de valer.
+   - Arma da loja: confira também a fusão em `_equipar_da_loja()`. Senão, abrir e fechar a loja na pausa devolve a arma gasta.
+   - Som: `_testar_sons()` evolui tudo até o fim, com as fusões, e ainda exige `estilingue`, `croc_1`, `vento`, `baforada`, `plantar`, `cuspe`, `bastao`, `pancada`, `acerto` e `triturar`. Se a fusão gastar a única arma que toca um deles, faça a fusão tocar o mesmo som ou ajuste a lista.
 6. Ícone como na arma nova. Testes: listas de `_icones_diferentes()` e `_testar_eventos_novos()`, e a fusão em `_testar_poderes_e_fusoes()`. `REGRAS.md`: fusões e clima.
 
 ### Arma que vem da loja (siga `quantum_board.gd`)
 1. `progresso.gd`: entrada no **fim** de `MELHORIAS` (os testes usam alguns itens pela posição). Gravar e ler já funcionam pela `chave`.
 2. `loja.gd`: a mesma `chave` em `ICONES`; sem ela a loja quebra ao abrir.
 3. O objeto na vitrine: `LUGARES` e `montar()` em `moveis.gd`, ou um caso próprio em `vitrine.gd`, como `_acender()`. `_testar_loja()` exige que cada nível acrescente desenho.
-4. `principal.gd`: equipe em `_equipar_da_loja()`, conferindo o nível comprado e `tem()`. Essa função roda ao começar a partida e ao voltar da loja aberta na pausa. Some a arma também em `_pegar_tudo()`.
+4. `principal.gd`: equipe em `_equipar_da_loja()`, conferindo o nível comprado e `tem()`. Hoje ela só conhece a Quantum Board e sai na primeira linha se essa não foi comprada ou já está equipada: refaça para conferir cada arma por si e devolver `true` se equipou alguma, porque `_voltar_da_loja()` usa a resposta. Essa função roda ao começar a partida e ao voltar da loja aberta na pausa. Some a arma também em `_pegar_tudo()`.
 5. **Não** ponha em `por_achar`. As cartas de evolução aparecem sozinhas, porque ela está em `armas`.
 6. O que a loja melhora vem de `jogo.progresso.nivel("<chave>")`, como em `dano_da_loja()`.
 7. Clima, combos, testes e `REGRAS.md` como na arma nova, menos o total de armas da rua.
@@ -145,10 +149,10 @@ Como a arma nova das cartas, mas **fora** de `por_achar`: ela entra em `Predio.T
 - **Só existe uma lâmina de Folha na horda.** `horda.limpar()` não a apaga; quem apaga é `desequipar()`. Na fusão, as partes são desequipadas antes de a nova entrar: na ordem contrária, a nova ficaria sem corte.
 - **Limites da Folha:** o C++ guarda 8 pontas (`MAX_PONTAS`) e o talo gasta uma, então 7 é o máximo. Cada número de pontas precisa de uma entrada em `ANGULOS`. Mais folhas pedem `MAXIMO_DE_FOLHAS` e, acima de 4, `MAX_FOLHAS` no C++.
 - **`jogo.tem(Folha)` é verdadeiro com qualquer fusão da Folha,** porque elas a estendem. Para a original, compare `get_script()`, como em `_conferir_fusoes()`.
-- **Isqueiro e Bastão atacam para onde o personagem olha,** e quem o vira é o andar ou a mira do Estilingue. As outras miram sozinhas.
+- **Isqueiro e Bastão atacam para onde o personagem olha,** e quem o vira é o andar ou a mira do Estilingue. Das outras, a maioria mira sozinha no mais próximo. Exceções: a Trepadeira sorteia o alvo; o Vaso planta onde o personagem está, e as Sementes caem em volta dele (depois de plantados, os dois miram sozinhos); a Folha e as fusões dela só giram; o Estilingue segue a mira do jogador sem o tiro automático.
 - **A ordem das armas é a de chegada.** Não conte com uma avançar antes da outra.
 - **Direção tem de ter tamanho 1** em `golpear_cone()`, `molhar()` e `empurrar()`. Com o alvo em cima do centro, `direction_to()` dá zero: confira a distância antes, como em `Tesoura._abrir()`. `atirar()` normaliza e ignora direção zero.
-- **Limites silenciosos:** 256 tiros no ar para todas as armas (`MAX_TIROS`); o excedente some. Reserva cheia também não solta nada nem avisa.
+- **Limites silenciosos:** 256 tiros no ar para todas as armas (`MAX_TIROS`); o excedente some. Reserva cheia também não solta nada nem avisa. Somem do mesmo jeito: golpes além de 64 entre duas leituras de `tirar_golpes()` (o dano entra, o número na tela e a contagem do teste não), partículas além de 90 por quadro, ondas e leques além de 24 ao mesmo tempo (o mais antigo é reaproveitado) e sons pedidos antes do fim do descanso da `Sons.TABELA`.
 - **Reserva pelo último nível:** Vaso e Dichavador criam `NIVEIS[-1]` peças. O último nível tem de ser o que mais solta.
 - **Procurar alvo custa a horda inteira.** `mais_proximo()` e `posicoes()` percorrem todos os inimigos. Peça que procura sozinha deve esperar entre buscas (`ESPERA_PROCURA`, `ENTRE_BUSCAS`).
 - **Cadência curta soma a sobra** (`_golpe += ENTRE_GOLPES`) em vez de atribuir; senão o dano muda com o FPS.

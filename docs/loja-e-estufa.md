@@ -8,6 +8,8 @@ O dispensário é a tela entre as partidas: melhorias permanentes, estufa (plant
 |---|---|---|
 | `progresso.gd` | Classe `Progresso`: tabelas de flores e melhorias, estado, regras, leitura e gravação | `Principal._ready()`; os testes criam outros |
 | `predio.gd` | Classe `Predio`: só tabelas e funções estáticas (andares, árvore, turma, segredos) | `Progresso`, `Loja`, `Salas`, `Principal` |
+| `saves.gd` | Classe `Saves`: os três jogos salvos, qual deles vale e a cópia que fica ao apagar | `Principal`, `MenuSaves` |
+| `menu_saves.gd` | A lista dos jogos salvos: continuar, começar outro ou apagar | `Principal`; abre em Opções e na tela de título |
 | `loja.gd` | Classe `Loja`: andares, salas, árvores, nomes, botões e linhas. Também tem ajudantes de tela usados fora daqui | `Tela._ready()`, como `tela.loja` |
 | `vitrine.gd` | O 3D no alto da loja: a câmera que anda pelas salas, a loja e a sala quente | `Loja`; `placa()` também é usada por `mapa.gd` |
 | `salas.gd` | Desenho das outras salas e do objeto de cada melhoria das árvores | `Vitrine`; `peca_da_antena()` também em `passeio.gd` |
