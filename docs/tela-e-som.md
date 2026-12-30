@@ -11,6 +11,7 @@ A tela é tudo o que é 2D por cima da partida: placar, armas, poderes, avisos, 
 | `casa.gd` | Quadradinho com ícone e uma bolinha por nível | `Tela` (armas e cartas) e `Loja` |
 | `botao_esquiva.gd` | Botão redondo com anel de recarga; só desenha, não recebe toque | `Tela`, `Passeio`, `Cesta` |
 | `menu_som.gd` | Volume de música, efeitos e passos, e o liga e desliga | `Principal.menu_som` |
+| `titulo.gd` | Tela de título: logo (`icones/logo.svg`), Bud e Caramelo na frente da loja, fumaça e os botões Jogar, Opções e Jogos salvos | `Principal.na_abertura`, só até apertar Jogar |
 | `medidor.gd` | Média de FPS e do 1% pior, em janela fixa | `Principal.medidor`; aparece no modo teste |
 | `sons.gd` | Classe `Sons`: `TABELA`, `tocar()`, canais e opções de volume | `Principal.sons` |
 | `musica.gd` | Duas faixas juntas: calma sempre, tensa por cima no aperto | `Principal.musica` |
@@ -33,6 +34,10 @@ O violão do piquenique tem tocador próprio em `piquenique.gd`.
 `Tela` é um `CanvasLayer`. `_ready()` monta, de trás para a frente: `marcas`, `_margem` (a coluna do jogo), `_escolha` (cartas), `_fim`, `_pausa` e `loja`. O que é adicionado depois fica na frente: por isso a loja cobre a pausa. `Passeio` tem outra camada, criada depois, e `MenuSom` usa `layer = 20`, acima de tudo.
 
 A coluna de `_margem`, de cima para baixo: experiência, topo (ouro, abates, relógio, botões), `_armas`, `_poderes`, chefe, aviso, espaço livre, `esquiva`, painel de teste.
+
+### Tela de título
+
+`Principal._ready()` monta tudo e chama `abrir_titulo()`. Enquanto `na_abertura` existe, `_process()` só anima o título: o relógio da partida não anda e `pausar()` não vale. Jogar chama `_sair_do_titulo()` e depois `_comecar()`: jogo novo cai na partida, quem já jogou vai para a loja. Testes, robô e `--medir` não passam por ela, e trocar de jogo salvo também vai direto. O letreiro da fachada fica escondido ali, para não brigar com o logo.
 
 ### Sinais
 

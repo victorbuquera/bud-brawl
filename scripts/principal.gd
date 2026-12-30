@@ -90,6 +90,10 @@ var musica := Musica.new()
 var controle := Controle.new()
 var menu_som: MenuSom
 var menu_saves: MenuSaves
+## Só enquanto a tela de título está aberta.
+var na_abertura: Titulo
+## Trocar de jogo salvo recarrega a cena: ali já se escolheu jogar.
+static var _sem_titulo := false
 ## A partida só estava rodando antes de abrir o menu se foi ele que pausou.
 var _pausou_pelo_som := false
 ## No celular uma mão só basta: o dedo anda e o estilingue mira sozinho.
@@ -166,7 +170,7 @@ func _ready() -> void:
 	menu_som.fechou.connect(_fechou_o_som)
 	menu_saves = MenuSaves.new(sons, tela._tema)
 	add_child(menu_saves)
-	menu_som.saves_pedidos.connect(func() -> void: menu_saves.abrir(_partida_valendo()))
+	menu_som.saves_pedidos.connect(func() -> void: menu_saves.abrir(_partida_valendo(), na_abertura != null))
 	menu_saves.escolhido.connect(trocar_de_save)
 	passeio.jogo = self
 	add_child(passeio)
@@ -202,13 +206,51 @@ func _ready() -> void:
 		reiniciar()
 		_ensinar())
 	reiniciar()
-	_ensinar()
-	if progresso.comecou():
-		tela.loja.abrir(progresso)
+	if de_verdade and not _sem_titulo:
+		abrir_titulo()
+	else:
+		_comecar()
+	_sem_titulo = false
 	if "--medir" in OS.get_cmdline_user_args():
 		definir_teste(true)
 		await medir_tudo()
 		get_tree().quit()
+
+
+## Jogo novo cai direto na partida; quem já jogou começa pela loja.
+func _comecar() -> void:
+	_ensinar()
+	if progresso.comecou():
+		tela.loja.abrir(progresso)
+
+
+## O bairro da partida fica de cenário, parado, até alguém apertar Jogar.
+func abrir_titulo() -> void:
+	na_abertura = Titulo.new(tela._tema)
+	add_child(na_abertura)
+	tela.hide()
+	tela.marcas.hide()
+	jogador.hide()
+	mapa.letreiro.hide()
+	na_abertura.jogar_pedido.connect(_sair_do_titulo)
+	na_abertura.opcoes_pedidas.connect(abrir_menu_som)
+	na_abertura.saves_pedidos.connect(func() -> void: menu_saves.abrir(false, true))
+
+
+func _sair_do_titulo() -> void:
+	if na_abertura == null:
+		return
+	sons.tocar("escolher")
+	menu_saves.hide()
+	menu_som.hide()
+	na_abertura.queue_free()
+	na_abertura = null
+	tela.show()
+	tela.marcas.show()
+	jogador.show()
+	mapa.letreiro.show()
+	camera.look_at_from_position(CAMERA_BASE * _zoom, Vector3.ZERO)
+	_comecar()
 
 
 func _criar_horda() -> void:
@@ -694,7 +736,7 @@ func _acabar(titulo: String) -> void:
 
 
 func pausar() -> void:
-	if passeando or pausado or acabou or medindo or not opcoes.is_empty() or tela.loja.visible:
+	if na_abertura != null or passeando or pausado or acabou or medindo or not opcoes.is_empty() or tela.loja.visible:
 		return
 	pausado = true
 	_pausou_em = Time.get_ticks_msec()
@@ -762,6 +804,8 @@ func _notification(aviso: int) -> void:
 			menu_saves.fechar()
 		elif menu_som.visible:
 			menu_som.fechar()
+		elif na_abertura != null:
+			get_tree().quit()
 		elif tela.loja.visible and (pausado or tela.loja.cuidando()):
 			tela.loja._sair()
 		elif passeando and passeio.ocupado():
@@ -791,10 +835,14 @@ func _partida_valendo() -> bool:
 
 ## Larga este jogo como se o aparelho tivesse fechado e abre o outro do zero.
 func trocar_de_save(qual: int) -> void:
+	if na_abertura != null and qual == Saves.atual():
+		_sair_do_titulo()
+		return
 	if progresso._arquivo == "" or qual == Saves.atual():
 		return
 	_anotar_partida()
 	if Saves.escolher(qual):
+		_sem_titulo = true
 		get_tree().reload_current_scene()
 
 
@@ -1016,6 +1064,10 @@ func _process(dt: float) -> void:
 	var quadro_ms := (agora - _ultimo_quadro) / 1000.0
 	var primeiro := _ultimo_quadro == 0
 	_ultimo_quadro = agora
+	if na_abertura != null:
+		controle.soltar()
+		na_abertura.avancar(minf(dt, 0.05), camera)
+		return
 	musica.baixinho = not menu_som.visible and (pausado or acabou or not opcoes.is_empty() or tela.loja.visible or passeio.ouvindo_violao())
 	musica.calada = passeio.tocando_na_gangorra()
 	if tela.loja.visible or pausado:
