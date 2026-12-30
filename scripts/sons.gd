@@ -7,6 +7,11 @@ const VOZES := 20
 const OPCOES := "user://opcoes.cfg"
 ## Volume em dB, descanso em milissegundos e quanto o tom varia a cada vez.
 const TABELA := {
+	"corte_1": [-9.0, 60, 0.07],
+	"corte_2": [-9.0, 60, 0.07],
+	"corte_forte": [-7.0, 100, 0.05],
+	"giro_de_lamina": [-8.0, 200, 0.04],
+	"fatiar": [-11.0, 55, 0.18],
 	"estilingue": [-13.0, 50, 0.08],
 	"acerto": [-15.0, 70, 0.15],
 	"croc_1": [-11.0, 0, 0.15],

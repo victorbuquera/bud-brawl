@@ -272,8 +272,13 @@ func arrancar(rumo: Vector2, distancia: float, altura := 0.0) -> void:
 	rotation.y = atan2(rumo.x, rumo.y)
 
 
-func golpear() -> void:
-	_corpo.golpear()
+func golpear(tipo: int, dura: float) -> void:
+	_corpo.golpear(tipo, dura)
+
+
+## O pé e a ponta da lâmina na mão, no mundo.
+func fio() -> Array[Vector3]:
+	return _corpo.fio()
 
 
 func sacar_fininho(sim: bool) -> void:

@@ -25,6 +25,7 @@ const PARTES := {
 		"jeitos": ["_testar_jeitos"],
 		"plantas": ["_testar_jardinagem"],
 		"novas": ["_testar_novas_armas"],
+		"seda": ["_testar_seda"],
 		"combos": ["_testar_armas_e_itens"],
 		"folha": ["_fotografar_folha"],
 	},

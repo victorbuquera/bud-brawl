@@ -43,22 +43,23 @@ var _passo := 0
 var _espera := 0.0
 var _ultimo_corte := Vector2.ZERO
 var _cortes_no_zigue := 0
-var _proximo_zigue := 0
+var _proximo_zigue := -1
 var _brasa := 0.0
 var _toque_da_brasa := 0.0
 var _onde_brasa := Vector2.ZERO
-## O fininho riscando o ar: de que ângulo a que ângulo, e por quanto tempo.
-var _lamina := MeshInstance3D.new()
-var _de := 0.0
-var _ate := 0.0
-var _risco := 0.0
-var _dura_risco := 0.16
+## Quanto tempo ainda fica na mão antes de voltar para as costas.
 var _sacado := 0.0
+var _riscando := 0.0
+var _cortes := Cortes.new()
+## Cortes seguidos, para o contador, e quanto falta para ele zerar.
+var seguidos := 0
+var _zera := 0.0
+var _rumo_do_golpe := Vector2(0, 1)
+var _caem := 0.0
 
 
 func _init() -> void:
-	add_child(_lamina)
-	_lamina.hide()
+	add_child(_cortes)
 
 
 func nome() -> String:
@@ -85,14 +86,9 @@ func evoluir() -> void:
 	nivel = mini(nivel + 1, NIVEIS.size() - 1)
 
 
-func equipar() -> void:
-	_lamina.mesh = malha_item()
-	_lamina.material_override = Malha.material()
-	_lamina.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-
 func desequipar() -> void:
 	jogo.jogador.sacar_fininho(false)
+	jogo.tela.cortes_seguidos(0)
 
 
 func liberado(qual: int) -> bool:
@@ -115,7 +111,12 @@ func avancar(dt: float) -> void:
 		recargas[i] = maxf(0.0, recargas[i] - dt)
 	_espera = maxf(0.0, _espera - dt)
 	_queimar(dt)
-	if not no_maximo():
+	_fatiar_quem_caiu(dt)
+	_zera -= dt
+	if _zera <= 0.0 and seguidos > 0:
+		seguidos = 0
+		jogo.tela.cortes_seguidos(0)
+	if not no_maximo() or _proximo_zigue < 0:
 		_proximo_zigue = jogo.abates() + ABATES_POR_MIL_CORTES
 	var parado := jogo.jogador.esquivando <= 0.0
 	match _modo:
@@ -138,7 +139,7 @@ func avancar(dt: float) -> void:
 				_proximo_do_zigue()
 			elif _espera <= 0.0:
 				_golpear()
-	_desenhar_lamina(dt)
+	_mostrar(dt)
 
 
 func _em_brasa() -> bool:
@@ -168,17 +169,21 @@ func _golpear() -> void:
 	_passo = (_passo + 1) % PARTES.size()
 	_espera = dados.intervalo * PARTES[passo]
 	jogo.jogador.mirar(rumo)
+	_rumo_do_golpe = rumo
 	var centro := jogo.jogador.plano()
-	jogo.sons.tocar("bastao", 1.5 + 0.15 * passo)
 	if passo == 2 and nivel >= 1:
 		_avancar_cortando(rumo)
 	else:
 		var largo := passo == 2
 		var abertura := ABERTURA_LARGA if largo else ABERTURA
 		var alcance: float = dados.alcance * (1.2 if largo else 1.0)
-		jogo.horda.golpear_cone(centro, rumo, alcance, abertura, dados.dano * (2.0 if largo else 1.0), _em_brasa(), RECUO if largo else RECUO * 0.4)
-		jogo.efeitos.leque(centro, rumo, alcance, abertura, BRASA if largo else CREME)
-		_riscar(rumo, abertura * (-1.0 if passo == 1 else 1.0), 0.16)
+		_marcar(centro, rumo, alcance, abertura)
+		var quantos := jogo.horda.golpear_cone(centro, rumo, alcance, abertura, dados.dano * (2.0 if largo else 1.0), _em_brasa(), RECUO if largo else RECUO * 0.4)
+		jogo.efeitos.leque(centro, rumo, alcance, abertura * 0.9, Color(BRASA, 0.45) if largo else Color(CREME, 0.3))
+		var gesto: GolpesDeEspada.Tipo = GolpesDeEspada.Tipo.PESADO if largo else GolpesDeEspada.Tipo.REVES if passo == 1 else GolpesDeEspada.Tipo.DIREITO
+		_gesto(gesto, clampf(_espera * 1.15, 0.18, 0.42))
+		jogo.sons.tocar("corte_forte" if largo else "corte_%d" % (passo + 1))
+		_contar(quantos, largo)
 	if passo == 2 and jogo.tem(Ventilador):
 		_onda_de_corte(rumo)
 
@@ -194,7 +199,8 @@ func _onda_de_corte(rumo: Vector2) -> void:
 func _avancar_cortando(rumo: Vector2) -> void:
 	_modo = Modo.AVANCO
 	jogo.jogador.arrancar(rumo, AVANCO)
-	_riscar(rumo, 0.5, 0.2)
+	_gesto(GolpesDeEspada.Tipo.AVANCO, 0.3)
+	jogo.sons.tocar("corte_forte", 1.25)
 	_cortar_aqui()
 
 
@@ -202,8 +208,8 @@ func _avancar_cortando(rumo: Vector2) -> void:
 func _cortar_aqui() -> void:
 	var dados := NIVEIS[nivel]
 	_ultimo_corte = jogo.jogador.plano()
-	jogo.horda.golpear_cone(_ultimo_corte, Vector2.DOWN, LARGURA_DO_AVANCO, PI, dados.dano * 1.6, _em_brasa(), RECUO * 0.5)
-	jogo.efeitos.onda(_ultimo_corte, LARGURA_DO_AVANCO, OURO)
+	_marcar(_ultimo_corte, Vector2.DOWN, LARGURA_DO_AVANCO, PI)
+	_contar(jogo.horda.golpear_cone(_ultimo_corte, Vector2.DOWN, LARGURA_DO_AVANCO, PI, dados.dano * 1.6, _em_brasa(), RECUO * 0.5), false)
 	jogo.fagulhas.estourar(Vector3(_ultimo_corte.x, 0.8, _ultimo_corte.y), 6, Fagulhas.POEIRA, 2.5, 0.2, 0.5)
 
 
@@ -211,12 +217,14 @@ func _redemoinho() -> void:
 	var dados := NIVEIS[nivel]
 	var centro := jogo.jogador.plano()
 	var raio: float = dados.alcance * 1.5
-	jogo.horda.golpear_cone(centro, Vector2.DOWN, raio, PI, dados.dano * 2.5, _em_brasa(), RECUO * 1.4)
+	_rumo_do_golpe = Vector2(sin(jogo.jogador.rotation.y), cos(jogo.jogador.rotation.y))
+	_marcar(centro, Vector2.DOWN, raio, PI)
+	_contar(jogo.horda.golpear_cone(centro, Vector2.DOWN, raio, PI, dados.dano * 2.5, _em_brasa(), RECUO * 1.4), true)
 	jogo.efeitos.onda(centro, raio, OURO)
 	jogo.efeitos.onda(centro, raio * 0.65, CREME)
 	jogo.fagulhas.estourar(Vector3(centro.x, 1.0, centro.y), 22, Fagulhas.BRILHO, 6.0, 0.15, 0.6)
-	jogo.sons.tocar("vento", 1.3)
-	_riscar(Vector2.from_angle(randf() * TAU), PI, 0.3)
+	jogo.sons.tocar("giro_de_lamina")
+	_gesto(GolpesDeEspada.Tipo.GIRO, 0.45)
 	_espera = 0.3
 
 
@@ -232,7 +240,9 @@ func _saltar() -> void:
 		rumo = Vector2.DOWN
 	_modo = Modo.QUEDA
 	jogo.jogador.arrancar(rumo, clampf(centro.distance_to(onde), 0.5, SALTO), 2.0)
-	jogo.sons.tocar("vento", 0.9)
+	_rumo_do_golpe = rumo
+	_gesto(GolpesDeEspada.Tipo.ERGUE, 0.4)
+	jogo.sons.tocar("corte_1", 0.6)
 
 
 func _fincar() -> void:
@@ -241,7 +251,12 @@ func _fincar() -> void:
 	_onde_brasa = jogo.jogador.plano()
 	_brasa = DURA_BRASA
 	_toque_da_brasa = 0.3
+	_marcar(_onde_brasa, Vector2.DOWN, RAIO_DA_QUEDA, PI)
 	jogo.horda.explodir(_onde_brasa, RAIO_DA_QUEDA, dados.dano * 4.0, true)
+	_gesto(GolpesDeEspada.Tipo.FINCA, 0.35)
+	jogo.sons.tocar("corte_forte", 0.7)
+	jogo.congelar(0.08)
+	jogo.sacudir(1.0)
 	jogo.efeitos.onda(_onde_brasa, RAIO_DA_QUEDA, BRASA)
 	jogo.fagulhas.estourar(Vector3(_onde_brasa.x, 0.3, _onde_brasa.y), 30, Fagulhas.FOGO, 6.0, 0.2, 0.8)
 	jogo.sons.tocar("pancada")
@@ -271,47 +286,97 @@ func _proximo_do_zigue() -> void:
 	_modo = Modo.ZIGUE
 	var rumo := centro.direction_to(perto)
 	jogo.jogador.arrancar(rumo, clampf(centro.distance_to(perto) + 0.5, 1.5, 6.0))
+	_rumo_do_golpe = rumo
 	jogo.efeitos.leque(centro, rumo, centro.distance_to(perto) + 0.5, 0.12, OURO)
-	jogo.sons.tocar("bastao", 2.0)
-	_riscar(rumo, 0.5, 0.15)
+	jogo.sons.tocar("corte_2", 1.2 + 0.08 * (CORTES_DO_ZIGUE - _cortes_no_zigue))
+	_gesto(GolpesDeEspada.Tipo.REVES if _cortes_no_zigue % 2 else GolpesDeEspada.Tipo.DIREITO, 0.16)
 
 
-func _riscar(rumo: Vector2, abertura: float, dura: float) -> void:
-	var meio := atan2(rumo.x, rumo.y)
-	_de = meio - abertura
-	_ate = meio + abertura
-	_dura_risco = dura
-	_risco = dura
-	_sacado = 0.7
-	jogo.jogador.golpear()
+func _gesto(tipo: int, dura: float) -> void:
+	_sacado = maxf(0.9, dura + 0.4)
+	_riscando = dura * 0.85
+	jogo.jogador.sacar_fininho(true)
+	jogo.jogador.golpear(tipo, dura)
 
 
-## Na mão enquanto corta; parado um instante, volta para as costas.
-func _desenhar_lamina(dt: float) -> void:
-	_risco = maxf(0.0, _risco - dt)
-	_sacado = maxf(0.0, _sacado - dt)
-	_lamina.visible = _sacado > 0.0
-	jogo.jogador.sacar_fininho(_lamina.visible)
-	if not _lamina.visible:
+## Risca quem está no alcance, antes de a horda levar o golpe.
+func _marcar(centro: Vector2, rumo: Vector2, alcance: float, abertura: float) -> void:
+	var feitos := 0
+	for p: Vector2 in jogo.horda.posicoes():
+		var d := p - centro
+		if d.length_squared() > alcance * alcance or (abertura < PI and absf(rumo.angle_to(d)) > abertura):
+			continue
+		_cortes.riscar(p)
+		feitos += 1
+		if feitos >= 8:
+			break
+
+
+## Conta os cortes seguidos; o golpe forte que pega segura o tempo e sacode.
+func _contar(quantos: int, forte: bool) -> void:
+	_caem = 0.25
+	if quantos <= 0:
 		return
-	var angulo := lerpf(_ate, _de, _risco / _dura_risco)
-	var frente := Vector3(sin(angulo), 0, cos(angulo))
-	_lamina.position = jogo.jogador.position + frente * 0.45 + Vector3.UP * 0.85
-	_lamina.basis = Basis(Vector3.UP, angulo) * Basis(Vector3.RIGHT, PI * 0.5)
+	seguidos += quantos
+	_zera = 2.0
+	jogo.tela.cortes_seguidos(seguidos)
+	if forte:
+		jogo.congelar(0.06)
+		jogo.sacudir(0.6)
 
 
-## De pé, com o cabo na origem e a brasa em cima: seda, emenda, piteira e guarda.
+## Quem cai logo depois de um corte sai em duas metades.
+func _fatiar_quem_caiu(dt: float) -> void:
+	_caem -= dt
+	if _caem <= 0.0 or jogo.quedas.is_empty():
+		return
+	var centro := jogo.jogador.plano()
+	var feitos := 0
+	for onde: Vector2 in jogo.quedas:
+		if onde.distance_to(centro) > 8.0:
+			continue
+		var malha := jogo.salgadinho_em(onde)
+		if malha == null:
+			continue
+		var rumo := centro.direction_to(onde)
+		_cortes.fatiar(malha, Vector3(onde.x, 0.0, onde.y), rumo if rumo != Vector2.ZERO else _rumo_do_golpe)
+		jogo.sons.tocar("fatiar")
+		feitos += 1
+		if feitos >= 6:
+			break
+
+
+## A lâmina vai na mão dele; aqui só se guarda o rastro e a hora de embainhar.
+func _mostrar(dt: float) -> void:
+	_sacado = maxf(0.0, _sacado - dt)
+	_riscando = maxf(0.0, _riscando - dt)
+	jogo.jogador.sacar_fininho(_sacado > 0.0)
+	_cortes.cor = Color(1.0, 0.55, 0.2) if _em_brasa() else Color(0.7, 0.92, 1.0)
+	if _riscando > 0.0:
+		var fio := jogo.jogador.fio()
+		_cortes.lamina(fio[0], fio[1])
+	_cortes.avancar(dt, jogo.jogador.global_position)
+
+
+## De pé, com o cabo na origem: uma folha chata de seda, com o fio de aço de um
+## lado, a ponta em bisel e a brasa nela. A piteira segue lá, junto da guarda.
 func malha_item() -> Mesh:
 	return malha()
 
 
 static func malha() -> ArrayMesh:
 	var m := Malha.new()
-	m.vara(Vector3(0, -0.22, 0), Vector3(0, 0.05, 0), 0.055, 0.055, 8, Color("5b3a29"))
-	m.caixa(Vector3(0, 0.07, 0), Vector3(0.34, 0.07, 0.11), Color("46c48a"))
-	m.vara(Vector3(0, 0.1, 0), Vector3(0, 0.36, 0), 0.062, 0.072, 8, Color("d9a860"))
-	m.vara(Vector3(0, 0.36, 0), Vector3(0, 1.45, 0), 0.072, 0.135, 8, Color("fbf6e6"))
-	m.vara(Vector3(0, 0.4, 0.07), Vector3(0.06, 1.42, 0.12), 0.014, 0.018, 4, Color("d6c091"))
-	m.vara(Vector3(0, 1.45, 0), Vector3(0, 1.56, 0), 0.13, 0.08, 8, Color("ff7a2f"))
-	m.bola(Vector3(0, 1.55, 0), Vector3(0.075, 0.05, 0.075), 8, 4, Color("ffd23f"))
+	m.vara(Vector3(0, -0.24, 0), Vector3(0, 0.05, 0), 0.055, 0.055, 8, Color("3a2415"))
+	for y: float in [-0.17, -0.08]:
+		m.vara(Vector3(0, y, 0), Vector3(0, y + 0.035, 0), 0.062, 0.062, 8, Color("46c48a"))
+	m.caixa(Vector3(0, 0.07, 0), Vector3(0.36, 0.06, 0.12), Color("46c48a"))
+	m.vara(Vector3(0, 0.1, 0), Vector3(0, 0.34, 0), 0.06, 0.068, 8, Color("d9a860"))
+	var corpo := PackedVector2Array([Vector2(-0.07, 0.34), Vector2(0.07, 0.34), Vector2(0.115, 1.42), Vector2(-0.12, 1.66)])
+	m.prisma(corpo, -0.028, 0.028, Color("fbf6e6"), Color("cfc4a4"))
+	# O fio: uma tira de aço claro que passa do papel e fecha em ponta.
+	var fio := PackedVector2Array([Vector2(0.065, 0.36), Vector2(0.125, 0.4), Vector2(0.185, 1.5), Vector2(0.17, 1.94), Vector2(-0.12, 1.66), Vector2(0.11, 1.41)])
+	m.prisma(fio, -0.012, 0.012, Color("e8fbff"), Color("8fb8cc"))
+	m.vara(Vector3(-0.03, 0.4, 0.032), Vector3(0.05, 1.4, 0.032), 0.01, 0.012, 4, Color("d6c091"))
+	m.bola(Vector3(0.155, 1.86, 0), Vector3(0.05, 0.08, 0.04), 8, 4, Color("ff7a2f"))
+	m.bola(Vector3(0.158, 1.89, 0), Vector3(0.028, 0.04, 0.045), 6, 4, Color("ffd23f"))
 	return m.pronta()

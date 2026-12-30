@@ -127,6 +127,7 @@ var mapa := Mapa.new()
 var camera := Camera3D.new()
 var medidor := Medidor.new()
 var horda: Horda
+var _lotes_da_horda: Array[MultiMesh] = []
 var modo_teste := false
 var quantidade_teste := 1000
 var medindo := false
@@ -139,6 +140,8 @@ var _cartas_possiveis := 0
 
 var _experiencia_do_nivel := 0
 var _protegido := 0.0
+## Um instante parado no impacto dos cortes fortes do Seda.
+var _congelado := 0.0
 ## Com quantos abates sai a próxima pancada, e o que falta para ela descer.
 var _proxima_pancada := ENTRE_PANCADAS
 var _pancada := 0.0
@@ -286,6 +289,7 @@ func _criar_horda() -> void:
 	var multis: Array[MultiMesh] = []
 	for malha in Salgadinhos.malhas():
 		multis.append(_novo_lote(malha, material))
+	_lotes_da_horda = multis
 	horda = Horda.new()
 	var tiros: Array[MultiMesh] = [
 		_novo_lote(Estilingue.semente(), Malha.material()),
@@ -373,6 +377,7 @@ func reiniciar() -> void:
 	nivel = 1
 	_experiencia_do_nivel = 0
 	_protegido = 0.0
+	_congelado = 0.0
 	acabou = false
 	bonus.clear()
 	_ouro_guardado = 0
@@ -1185,6 +1190,9 @@ func _process(dt: float) -> void:
 	if passeando:
 		_passear(dt)
 		return
+	if _congelado > 0.0:
+		_congelado -= dt
+		return
 	_tempo += dt
 	_protegido = maxf(0.0, _protegido - dt)
 
@@ -1244,6 +1252,29 @@ func _process(dt: float) -> void:
 	especiais.apontar()
 	tela.marcas.atualizar(dt, camera, jogador.position, maxf(vida, 0.0) / vida_maxima(), entregas.alvo() if entregas.alvo() != null else desafio.alvo(), entregas.resta if entregas.fase == Entregas.Fase.LEVAR else 0.0)
 	_atualizar_textos()
+
+
+func congelar(segundos: float) -> void:
+	_congelado = maxf(_congelado, segundos)
+
+
+## Tremida curta da câmera, de 0 a 1.
+func sacudir(forca: float) -> void:
+	especiais.tremor = maxf(especiais.tremor, Especiais.DURA_TREMOR * 0.5 * forca)
+
+
+## O desenho de quem está caindo neste ponto, para cortar em dois.
+func salgadinho_em(onde: Vector2) -> Mesh:
+	var achou: Mesh = null
+	var perto := 0.8
+	for multi in _lotes_da_horda:
+		for i in multi.visible_instance_count if multi.visible_instance_count >= 0 else multi.instance_count:
+			var o := multi.get_instance_transform(i).origin
+			var d := Vector2(o.x, o.z).distance_squared_to(onde)
+			if d < perto:
+				perto = d
+				achou = multi.mesh
+	return achou
 
 
 ## Os botões dos especiais do Seda: aparecem quando o nível libera cada um.
