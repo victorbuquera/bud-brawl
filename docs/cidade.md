@@ -55,7 +55,7 @@ Quase nada aqui tem `_process()`: quem não é chamado por `avancar()` fica para
 
 **Quadras.** `NOMES`, `CHAOS` e a lista `lugares` de `Bairro._init()` andam juntas. O índice conta de norte a sul e depois de oeste a leste, cinco por coluna; `Bairro.meio_da_quadra(n)` dá o centro. `chao_em()` escolhe o som das rodas e `passo_em()` o dos pés.
 
-**Dash e skate.** `Jogador.esquivar()` começa a arrancada; `Pista.ollie()` a transforma em manobra se a pista estiver no comando; senão `Passeio.saltar()` procura um lugar livre do outro lado e chama `Jogador.pular()`. O gesto (tranco do dedo ou do mouse apertado) só é lido em cima do skate, vai para `Pista.manobrar()` e vale em qualquer rua. A pista comanda dentro de `Pista.AREA`, no ar e no corrimão; a pé, rampa é parede. Do bowl, de skate, só se sai pela boca, ao sul: a manobra que passaria do lábio vira o voo da borda, que sobe reto, gira e desce de volta (`Pista._voltar_do_labio()`). A pose da prancha e do corpo fica em `Jogador._posar_no_skate()`; pernas e braços, em `Boneco._andar_de_skate()`.
+**Dash e skate.** `Jogador.esquivar()` começa a arrancada; `Pista.ollie()` a transforma em manobra se a pista estiver no comando; senão `Passeio.saltar()` procura um lugar livre do outro lado e chama `Jogador.pular()`. O gesto (tranco do dedo ou do mouse apertado) só é lido em cima do skate, vai para `Pista.manobrar()` e vale em qualquer rua. A pista comanda dentro de `Pista.AREA`, no ar e no corrimão; a pé, rampa é parede. Do bowl, de skate, sai-se pela boca, ao sul, ou pulando o lábio com o dash (`Pista._no_dash`). A manobra por gesto que passaria do lábio vira o voo da borda, que sobe reto, gira e desce de volta (`Pista._voltar_do_labio()`). A pose da prancha e do corpo fica em `Jogador._posar_no_skate()`; pernas e braços, em `Boneco._andar_de_skate()`.
 
 **Tempo.** `Clima.passear()` cuida da hora (`hora`, `parte()`) e do tempo, sem moedas e sem efeito na horda. A hora continua de um passeio para o outro enquanto o jogo está aberto, mas não é gravada. O tempo recomeça a cada passeio, e o primeiro quadro já sorteia chuva, vento ou sol.
 
@@ -156,7 +156,7 @@ Quase nada aqui tem `_process()`: quem não é chamado por `avancar()` fica para
 `_testar_passeio()` é a entrada: loja, vizinhos, conversas, aposta e gravação. Ela chama `_testar_bairro()` (obstáculos, caminhos, figurantes), que chama:
 - `_testar_cavar()`, `_testar_latido()`, `_testar_bola()`, `_testar_turma()`, `_testar_piquenique()`, `_testar_ronda()`;
 - `_testar_noite()`, `_testar_vento()`, `_testar_tempo_da_cidade()`, `_testar_banquinho()`, `_testar_guardar()`;
-- `_testar_pista()`, `_testar_bowl()` (ninguém passa do lábio, com embalo, gesto ou dash), `_testar_skate()`, `_testar_skate_shop()`, `_testar_pulo()` (todo obstáculo tem de ser pulável), `_testar_chao()`;
+- `_testar_pista()`, `_testar_bowl()` (do lábio só o dash passa, e quem pula não fica preso do outro lado), `_testar_skate()`, `_testar_skate_shop()`, `_testar_pulo()` (todo obstáculo tem de ser pulável), `_testar_chao()`;
 - `_testar_basquete()`, `_testar_pesca()`, `_testar_aquario()`, `_testar_mapinha()`.
 
 `_testar_sons()` confere se todo som pedido no código existe.

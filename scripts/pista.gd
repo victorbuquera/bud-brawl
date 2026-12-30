@@ -53,6 +53,8 @@ var virada := 1.0
 var _dura := VIRADA
 ## Saiu do chão fora da pista, com o gesto: lá o dash é o pulo de obstáculo.
 var _na_rua := false
+## Este voo é do dash, o único que pode passar por cima do lábio do bowl.
+var _no_dash := false
 ## No corrimão, a prancha vai atravessada em uma descida sim, outra não.
 var atravessado := false
 ## Força da última batida no chão, que o boneco gasta dobrando os joelhos.
@@ -75,6 +77,7 @@ func parar() -> void:
 	no_trilho = false
 	voltando = false
 	_na_rua = false
+	_no_dash = false
 	normal = Vector3.UP
 	virada = 1.0
 	baque = 0.0
@@ -171,6 +174,7 @@ func ollie() -> bool:
 		voltando = false
 	else:
 		_estalar()
+	_no_dash = true
 	_virar((manobra + 1) % Manobra.size() as Manobra, VIRADA)
 	return true
 
@@ -203,6 +207,7 @@ func _estalar() -> void:
 	no_ar = true
 	no_trilho = false
 	voltando = false
+	_no_dash = false
 
 
 func _virar(qual: Manobra, dura: float) -> void:
@@ -283,7 +288,8 @@ func _rolar(p: Vector2, dt: float, direcao: Vector2) -> Vector2:
 	return p
 
 
-## Estava no bowl e sairia por cima do lábio. Pela boca, ao sul, sai à vontade.
+## Estava no bowl e sairia por cima do lábio, o que só o dash pode. Pela boca,
+## ao sul, sai à vontade.
 static func _passa_do_labio(p: Vector2, quer: Vector2) -> bool:
 	return p.y <= BOCA and _no_bowl(p).length() <= LARGO and _no_bowl(quer).length() > LARGO
 
@@ -302,7 +308,7 @@ func _voar(p: Vector2, dt: float, direcao: Vector2) -> Vector2:
 	if not voltando:
 		j.embalo += direcao * 3.0 * dt
 	var quer := p + j.embalo * dt
-	if not voltando and _passa_do_labio(p, quer):
+	if not voltando and not _no_dash and _passa_do_labio(p, quer):
 		_voltar_do_labio(_no_bowl(quer).normalized())
 	p = _barrar(p, quer)
 	if voltando:
@@ -329,10 +335,11 @@ func _voar(p: Vector2, dt: float, direcao: Vector2) -> Vector2:
 		no_ar = false
 		voltando = false
 		_na_rua = false
+		_no_dash = false
 	return p
 
 
-## Manobra que ia passar do lábio: perde o rumo para fora, sobe reto e gira
+## Manobra por gesto que ia passar do lábio: perde o rumo para fora, sobe reto e gira
 ## para descer de volta, como no voo da borda.
 func _voltar_do_labio(fora: Vector2) -> void:
 	var j := jogo.jogador

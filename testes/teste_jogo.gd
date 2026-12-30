@@ -1730,8 +1730,8 @@ func _testar_pista(passeio: Passeio) -> void:
 	await _quadros_do_jogo()
 
 
-## Do bowl só se sai pela boca, ao sul: nem embalo, nem gesto, nem dash passam
-## do lábio. Tenta tudo com o pior e o melhor skate, em vários momentos da subida.
+## Por cima do lábio do bowl só o dash passa: embalo e gesto voltam para dentro.
+## Tenta tudo com o pior e o melhor skate, em vários momentos da subida.
 func _testar_bowl(passeio: Passeio) -> void:
 	jogo.set_process(false)
 	var j := jogo.jogador
@@ -1750,9 +1750,17 @@ func _testar_bowl(passeio: Passeio) -> void:
 		"oeste": [Vector2(-1.5, -2), Vector2.LEFT], "leste": [Vector2(1.5, -2), Vector2.RIGHT], "norte": [Vector2(0, -2), Vector2.UP],
 		"canto": [Vector2(1, -2.5), Vector2(1, -1).normalized()], "raspando o canto": [Vector2(2.6, -1), Vector2(0.4, -1).normalized()],
 	}
-	for modo: String in ["só embalo", "gesto", "dash", "gesto e dash"]:
-		var total := 0
+	var anda := func(rumo: Vector2) -> void:
+		j.direcao = rumo
+		j.avancar(1.0 / 60)
+		if not j.na_pista:
+			var livre := jogo.horda.afastar(j.plano(), Jogador.RAIO)
+			j.position = Vector3(livre.x, 0, livre.y)
+	# "dash, depois gesto": o gesto só vem depois que o dash pousou.
+	for modo: String in ["só embalo", "gesto", "dash", "dash, depois gesto"]:
 		var fugas: Array[String] = []
+		var pulos := {}
+		var no_ar := 0
 		var presos := 0
 		for nivel: int in [0, Skate.MAXIMO]:
 			jogo.progresso.cidade.skate = { "shape": nivel, "eixos": nivel, "rodas": nivel }
@@ -1763,30 +1771,46 @@ func _testar_bowl(passeio: Passeio) -> void:
 					for quando: int in [6, 10, 14, 20, 30]:
 						for segura: bool in [true, false]:
 							por.call(saidas[lado][0], rumo * vel)
-							var fugiu := false
-							for q in 120:
-								j.direcao = rumo if segura and q < 60 else Vector2.ZERO
-								if q == quando and modo.begins_with("gesto"):
-									j.pista.manobrar(Vector2.UP)
-								if q == quando + (8 if modo == "gesto e dash" else 0) and modo.ends_with("dash") and j.esquivar():
-									j.pista.ollie()
-								var antes: bool = dentro.call() and j.position.z <= Pista.MEIO.y
-								j.avancar(1.0 / 60)
-								fugiu = fugiu or (antes and not dentro.call())
-							total += 1
+							var saiu := false
+							var deu_dash := false
+							var fez_gesto := false
 							# O voo mais longo, com o melhor skate, passa um pouco de um segundo e meio.
-							for q in 150:
-								if not j.pista.no_ar:
+							for q in 270:
+								if saiu or (q >= 120 and not j.pista.no_ar):
 									break
-								j.avancar(1.0 / 60)
-								fugiu = fugiu or not dentro.call() and j.position.z <= Pista.MEIO.y
-							presos += int(j.pista.no_ar)
-							if fugiu:
+								if q == quando and modo.begins_with("dash") and j.esquivar():
+									deu_dash = j.pista.ollie()
+								elif modo == "gesto" and q == quando or modo.ends_with("depois gesto") and deu_dash and not fez_gesto and not j.pista.no_ar:
+									fez_gesto = j.pista.manobrar(Vector2.UP)
+								var antes: bool = dentro.call() and j.position.z <= Pista.MEIO.y
+								anda.call(rumo if segura and q < 60 else Vector2.ZERO)
+								saiu = antes and not dentro.call()
+							if saiu and deu_dash and not fez_gesto and j.pista.no_ar:
+								pulos[lado] = true
+								# Pousa do lado de fora e consegue ir embora para algum lado.
+								for q in 150:
+									anda.call(Vector2.ZERO)
+								no_ar += int(j.na_pista and j.pista.no_ar)
+								var pousou := j.position
+								var longe := 0.0
+								for lado_livre in 4:
+									j.position = pousou
+									j.embalo = Vector2.ZERO
+									for q in 40:
+										anda.call(Vector2.from_angle(lado_livre * PI * 0.5))
+									longe = maxf(longe, j.position.distance_to(pousou))
+								presos += int(longe < 1.5)
+							elif saiu:
 								fugas.append("%s, skate %d, embalo %.1f, quadro %d" % [lado, nivel, vel, quando])
+							else:
+								no_ar += int(j.pista.no_ar)
 		if not fugas.is_empty():
-			print("      escapou %d de %d; a primeira: %s" % [fugas.size(), total, fugas[0]])
-		verificar("do bowl não se escapa por cima (%s)" % modo, fugas.is_empty())
-		verificar("e o skate sempre volta ao chão (%s)" % modo, presos == 0)
+			print("      escapou %d vezes; a primeira: %s" % [fugas.size(), fugas[0]])
+		verificar("do bowl não se escapa sem querer (%s)" % modo, fugas.is_empty())
+		verificar("e o skate sempre volta ao chão (%s)" % modo, no_ar == 0)
+		if modo == "dash":
+			verificar("o dash pula a borda do bowl por todos os lados", pulos.size() == saidas.size())
+			verificar("e quem pula não fica preso do lado de fora", presos == 0)
 	por.call(Vector2(0, -3), Vector2(0, 8))
 	for i in 40:
 		j.direcao = Vector2.DOWN
@@ -2748,14 +2772,16 @@ func _testar_sons() -> void:
 		jogo.evoluir_armas()
 	jogo.tiro_automatico = true
 	var comeco := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - comeco < (4000 if jogo.sons.tocados.has("pancada") else 15000):
+	# Quem acerta quem depende da sorte, e em computador lento a partida anda devagar.
+	var esperados: Array[String] = ["estilingue", "croc_1", "vento", "baforada", "plantar", "cuspe", "bastao", "pancada", "acerto", "triturar"]
+	while Time.get_ticks_msec() - comeco < (4000 if jogo.sons.tocados.has_all(esperados) else 45000):
 		jogo.jogador.position = Vector3.ZERO
 		await process_frame
 		pico = maxf(pico, AudioServer.get_bus_peak_volume_left_db(0, 0))
 	jogo.tiro_automatico = false
 	jogo.definir_teste(false)
 	print("      pico com mil inimigos: %.1f dB; tocados: %s" % [pico, jogo.sons.tocados])
-	for nome: String in ["estilingue", "croc_1", "vento", "baforada", "plantar", "cuspe", "bastao", "pancada", "acerto", "triturar"]:
+	for nome in esperados:
 		verificar("som de %s toca" % nome, jogo.sons.tocados.get(nome, 0) > 0)
 	verificar("a soma dos sons não estoura", pico > -40.0 and pico <= 0.0)
 
