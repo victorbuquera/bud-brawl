@@ -21,6 +21,8 @@ const PULO_ALTO := 6.0
 const CASA := 0.5
 ## Daqui para cima, quem fala é a turma do piquenique.
 const TURMA := 10
+## Depois dos de `Quem` vêm os de `Amigos.GENTE`.
+const AMIGOS := 4
 ## Reciclagem e Caixa d'água.
 const QUADRA_DA_PECA: Array[int] = [1, 3]
 const BALCAO_DO_PASTEL := Vector3(29.7, 0, 9.4)
@@ -92,6 +94,10 @@ var _painel := PanelContainer.new()
 var _conversa := VBoxContainer.new()
 ## As peças da antena largadas na rua.
 var _pecas: Array[MeshInstance3D] = []
+## O que as missões mandam procurar: { no, quem, i }.
+var _achados: Array[Dictionary] = []
+## Uma fala que toma a vez da conversa: resposta a um recado, segredo ou assunto.
+var _na_vez := {}
 
 
 func _ready() -> void:
@@ -104,10 +110,15 @@ func _ready() -> void:
 		Vizinho.new("Ralado", preload("res://icones/skate.svg"), Predio.TURMA[2].modelo, Predio.TURMA[2].cores),
 	])
 	vizinhos[Quem.RALADO].na_cabeca(Vizinho.bone())
+	var lugares := LUGARES.duplicate()
+	for g in Amigos.GENTE:
+		vizinhos.append(Vizinho.new(g.nome, g.icone, g.modelo, g.cores))
+		vizinhos[-1].na_cabeca(Amigos.enfeite(g.chave))
+		lugares.append(g.lugar)
 	for i in vizinhos.size():
-		vizinhos[i].position = LUGARES[i]
+		vizinhos[i].position = lugares[i]
 		add_child(vizinhos[i])
-		_obstaculos.append(Rect2(LUGARES[i].x - 0.35, LUGARES[i].z - 0.35, 0.7, 0.7))
+		_obstaculos.append(Rect2(lugares[i].x - 0.35, lugares[i].z - 0.35, 0.7, 0.7))
 	var m := Malha.new()
 	_barraca(m, LUGARES[Quem.ZE], Color("b87440"), Color("e8505b"), Color("f7f3ee"), "TROCA-TROCA DO ZÉ")
 	_barraca(m, LUGARES[Quem.CAIO], Color("4a3f78"), Color("2f2340"), Color("ffd23f"), "ERVA GOURMET S.A.")
@@ -363,6 +374,7 @@ func mostrar_manobra(nome: String) -> void:
 	_manobra.text = nome
 	_manobra.reset_size()
 	_manobra_falta = 0.9
+	anotar("manobra")
 
 
 func guardar_estilingue() -> void:
@@ -439,6 +451,29 @@ func _largar_pecas() -> void:
 		no.scale = Vector3.ONE * 0.9
 		add_child(no)
 		_pecas.append(no)
+	for quem in Amigos.GENTE.size():
+		for m: Dictionary in Amigos.GENTE[quem].missoes:
+			for i in m.quadras.size() if m.tipo == "achar" else 0:
+				var no := MeshInstance3D.new()
+				no.mesh = Amigos.achado(Amigos.GENTE[quem].chave)
+				no.material_override = Malha.material()
+				no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				no.position = _canto_livre(Bairro.meio_da_quadra(m.quadras[i]))
+				# Aparece por cima de tudo: guarda-sol e árvore não o escondem.
+				var sinal := Label3D.new()
+				sinal.text = "!"
+				sinal.font_size = 110
+				sinal.outline_size = 30
+				sinal.pixel_size = 0.0075
+				sinal.modulate = Tela.OURO
+				sinal.outline_modulate = Tela.ESCURO
+				sinal.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+				sinal.no_depth_test = true
+				sinal.position.y = 1.1
+				no.add_child(sinal)
+				no.hide()
+				add_child(no)
+				_achados.append({ "no": no, "quem": quem, "i": i })
 
 
 func _canto_livre(meio: Vector3) -> Vector3:
@@ -469,6 +504,49 @@ func _cuidar_das_pecas() -> void:
 			avisar("%s, para a antena!\n%s" % [Predio.PECAS[i].nome, "Agora é só consertar, no terraço." if faltam == 0 else "Falta%s %d." % ["" if faltam == 1 else "m", faltam]], preload("res://icones/antena.svg"), 6.0)
 
 
+func _cuidar_dos_achados() -> void:
+	var p := jogo.progresso
+	for a in _achados:
+		var no: MeshInstance3D = a.no
+		no.visible = p.missao(a.quem).get("tipo") == "achar" and a.i not in p.amigo(a.quem).achados
+		if not no.visible:
+			continue
+		var t: float = Time.get_ticks_msec() * 0.001 + a.i
+		no.rotation.y = t * 1.6
+		no.position.y = 0.75 + 0.12 * sin(t * 2.6)
+		var perto := jogo.jogador.plano().distance_to(Vector2(no.position.x, no.position.z))
+		if perto < 1.2 and not jogo.jogador.pulando and p.pegar_achado(a.quem, a.i):
+			no.hide()
+			jogo.sons.tocar("achou")
+			jogo.fagulhas.estourar(no.position, 18, Fagulhas.OURO, 4.0, 0.15, 0.8, 4.0)
+			_contar_missao(a.quem)
+
+
+## Conta para as missões deste tipo e avisa como elas vão.
+func anotar(tipo: String) -> void:
+	for quem in jogo.progresso.anotar(tipo):
+		_contar_missao(quem)
+
+
+func _contar_missao(quem: int) -> void:
+	var p := jogo.progresso
+	var g := Amigos.GENTE[quem]
+	var m := p.missao(quem)
+	avisar("%s: missão pronta!\nVolte para contar." % g.nome if p.missao_pronta(quem) else "%s\n%d de %d" % [m.nome, p.andamento(quem), m.quanto], g.icone, 4.0)
+
+
+## O que a pessoa sente em volta na hora de abrir o coração.
+func _em_volta() -> Array:
+	var tem := []
+	if jogo.clima.parte() == Clima.Parte.NOITE:
+		tem.append("noite")
+	if jogo.clima.tipo == Clima.Tipo.CHUVA:
+		tem.append("chuva")
+	if jogo.jogador.guardou():
+		tem.append("sem_estilingue")
+	return tem
+
+
 ## Três amigos na toalha do piquenique, de olho vermelho.
 func _chamar_a_turma() -> void:
 	var meio := Bairro.meio_da_quadra(18)
@@ -496,6 +574,7 @@ func _fazer_gol() -> void:
 	jogo.sons.tocar("gol")
 	jogo.fagulhas.estourar(bola.position + Vector3.UP * 0.8, 26, Fagulhas.FESTA, 4.5, 0.15, 0.9, 7.0, 0.6)
 	avisar("GOOOL!", preload("res://icones/estrela.svg"), 1.8)
+	anotar("gol")
 
 
 func _blitz() -> void:
@@ -636,6 +715,7 @@ func avancar(dt: float) -> void:
 	_mover_figurantes(dt)
 	piquenique.avancar(dt)
 	_cuidar_das_pecas()
+	_cuidar_dos_achados()
 	if not jogo.jogador.pulando and not banquinho.ativo():
 		bola.esbarrar(jogo.jogador, Jogador.RAIO, dt)
 		quicada.esbarrar(jogo.jogador, Jogador.RAIO, dt)
@@ -864,6 +944,20 @@ func entrar_na_loja() -> void:
 
 func falar(quem: int) -> void:
 	falando = quem
+	_na_vez = {}
+	var p := jogo.progresso
+	# Recado de alguém para esta pessoa: a resposta vem antes do assunto dela.
+	for i in Amigos.GENTE.size():
+		var m := p.missao(i)
+		if m.get("tipo") == "recado" and m.alvo == quem and not p.missao_pronta(i):
+			_na_vez = { "fala": m.resposta, "titulo": "Recado de %s" % Amigos.GENTE[i].nome }
+	p.anotar("recado", quem)
+	if quem >= AMIGOS and quem < TURMA:
+		var s := p.ouvir_segredo(quem - AMIGOS, _em_volta())
+		if not s.is_empty():
+			_na_vez = { "fala": s.fala, "titulo": "Segredo", "premio": Amigos.pagamento(s.premio) }
+			mostrar_ouro()
+			jogo.sons.tocar("achou")
 	_acao.hide()
 	jogo.controle.soltar()
 	jogo.sons.tocar("toque")
@@ -877,6 +971,8 @@ func calar() -> void:
 
 func tem_novidade(quem: int) -> bool:
 	var p := jogo.progresso
+	if quem >= AMIGOS:
+		return p.novidade_do_amigo(quem - AMIGOS)
 	match quem:
 		Quem.CIDA:
 			return p.pode_atender()
@@ -892,6 +988,8 @@ func _assunto(quem: int) -> Dictionary:
 	if quem >= TURMA:
 		return piquenique.assunto(quem - TURMA)
 	var p := jogo.progresso
+	if quem >= AMIGOS:
+		return Amigos.assunto(quem - AMIGOS, p)
 	match quem:
 		Quem.CIDA:
 			var pedido: Dictionary = p.cidade.pedido
@@ -1022,19 +1120,82 @@ func _mostrar_o_ganho() -> void:
 	_ganho = {}
 
 
+## O pedido da missão numa caixa, com o prêmio.
+func _mostrar_missao(missao: Array) -> void:
+	var quadro := PanelContainer.new()
+	quadro.add_theme_stylebox_override("panel", Tela.caixa(Color("2d2148"), Color("7a5cb5"), 2, 14, 9))
+	var coluna := VBoxContainer.new()
+	coluna.add_theme_constant_override("separation", 4)
+	quadro.add_child(coluna)
+	coluna.add_child(Loja._rotulo("Missão: " + missao[0], 20, Tela.OURO))
+	var resumo := Loja._rotulo(missao[1], 18, Color.WHITE)
+	resumo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	coluna.add_child(resumo)
+	coluna.add_child(_linha_do_premio(missao[2]))
+	_conversa.add_child(quadro)
+
+
+func _linha_do_premio(pares: Array) -> Control:
+	var linha := HBoxContainer.new()
+	linha.add_theme_constant_override("separation", 8)
+	linha.add_child(Loja._rotulo("Prêmio", 17, Color("cdbff0")))
+	for par: Array in pares:
+		linha.add_child(Tela._imagem(par[0], 32))
+		linha.add_child(Loja._rotulo(par[1], 20, Tela.OURO))
+	return linha
+
+
+## Um botão por assunto: verde o que ainda não se ouviu, roxo claro o segredo.
+func _mostrar_papos(papos: Array) -> void:
+	var fila := HFlowContainer.new()
+	fila.add_theme_constant_override("h_separation", 8)
+	fila.add_theme_constant_override("v_separation", 8)
+	for papo: Dictionary in papos:
+		var b := Loja._botao(papo.titulo, func() -> void:
+			jogo.progresso.ler_papo(falando - AMIGOS, papo.i)
+			jogo.sons.tocar("toque")
+			_na_vez = { "fala": papo.fala, "titulo": papo.titulo }
+			_mostrar())
+		b.custom_minimum_size.y = 46
+		if papo.novo or papo.get("segredo", false):
+			for estado: String in ["normal", "hover"]:
+				b.add_theme_stylebox_override(estado, Tela.caixa(Color("2f5a3a") if papo.novo else Color("5b3f9a"), Tela.VERDE if papo.novo else Color("c9a6ff"), 2, 12, 8))
+		fila.add_child(b)
+	_conversa.add_child(fila)
+
+
 func _mostrar() -> void:
 	var a := _assunto(falando)
+	# Enquanto a fala é outra, o negócio espera; os assuntos continuam à mão.
+	if not _na_vez.is_empty():
+		a = { "fala": _na_vez.fala, "titulo": _na_vez.titulo, "premio": _na_vez.get("premio", []), "papos": a.get("papos", []), "amizade": a.get("amizade", []), "volta": true }
 	_painel.custom_minimum_size.x = minf(1040.0 if a.get("itens", []).size() > 1 else 560.0, get_viewport().get_visible_rect().size.x - 24.0)
 	Tela._esvaziar(_conversa)
 	var alto := HBoxContainer.new()
 	alto.add_child(Tela._imagem(vizinhos[falando].icone if falando < TURMA else preload("res://icones/baseado.svg"), 40))
-	alto.add_child(Loja._rotulo(_nome_de(falando), 27, Tela.OURO))
+	var nome := Loja._rotulo(_nome_de(falando), 27, Tela.OURO)
+	nome.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	alto.add_child(nome)
+	if not a.get("amizade", []).is_empty():
+		for i: int in a.amizade[1]:
+			var c := Tela._imagem(preload("res://icones/coracao.svg"), 28)
+			if i >= a.amizade[0]:
+				c.modulate = Color(0.28, 0.22, 0.42)
+			alto.add_child(c)
 	_conversa.add_child(alto)
+	if a.has("titulo"):
+		_conversa.add_child(Loja._rotulo(a.titulo, 18, Color("c9a6ff")))
 	if not _ganho.is_empty():
 		_mostrar_o_ganho()
 	var fala := Loja._rotulo(a.fala, 21, Color.WHITE)
 	fala.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_conversa.add_child(fala)
+	if not a.get("premio", []).is_empty():
+		_conversa.add_child(_linha_do_premio(a.premio))
+	if a.has("missao"):
+		_mostrar_missao(a.missao)
+	if not a.get("papos", []).is_empty():
+		_mostrar_papos(a.papos)
 	if a.has("ganha"):
 		var conta := HBoxContainer.new()
 		conta.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1054,6 +1215,13 @@ func _mostrar() -> void:
 	_conversa.add_child(botoes)
 	var tchau := Loja._botao("Até mais", calar)
 	botoes.add_child(tchau)
+	if a.has("volta"):
+		var segue := Loja._botao("Continuar", func() -> void:
+			_na_vez = {}
+			jogo.sons.tocar("toque")
+			_mostrar())
+		_verde(segue)
+		botoes.add_child(segue)
 	if a.has("acao"):
 		var b := Loja._botao(a.botao if a.pode else a.get("falta", "Falta flor"), _fechar_negocio.bind(a))
 		b.disabled = not a.pode
@@ -1098,8 +1266,10 @@ class Setas:
 		if passeio.falando >= 0:
 			return
 		_postas.clear()
-		for v in passeio.vizinhos:
-			_apontar(v.position, v.icone)
+		for i in passeio.vizinhos.size():
+			# Dos amigos, só quem já espera a missão, para não encher a beira.
+			if i < AMIGOS or passeio.jogo.progresso.missao_pronta(i - AMIGOS):
+				_apontar(passeio.vizinhos[i].position, passeio.vizinhos[i].icone)
 		_apontar(PORTA, preload("res://icones/flor.svg"))
 
 	func _apontar(alvo: Vector3, icone: Texture2D) -> void:

@@ -26,7 +26,7 @@ const BUD := {
 const OBJETOS := {
 	"troco": ["vitrine", Vector3(3.9, 0, 2.0), -0.15], "guardado": ["alcapao", Vector3(3.5, 0, -0.6), -0.2], "fundo": ["alcapao", Vector3(3.3, 0, 1.9), -0.3],
 	"raiz": ["quente", Vector3(3.6, 0, 2.0), 0.0], "calor": ["quente", Vector3(-1.2, 0, 1.7), 0.0], "cha": ["quarto", Vector3(3.0, 0, 0.4), 0.0],
-	"prensa": ["prensa", Vector3(0, 0, -0.6), 0.0], "chapa": ["prensa", Vector3(4.2, 0, 0.3), -0.2], "ferramenta": ["prensa", Vector3(-4.3, 3.7, -2.75), 0.0],
+	"prensa": ["prensa", Vector3(0, 0, -0.6), 0.0], "rosin": ["prensa", Vector3(5.6, 1.19, 0.3), -0.3], "chapa": ["prensa", Vector3(4.2, 0, 0.3), -0.2], "ferramenta": ["prensa", Vector3(-4.3, 3.7, -2.75), 0.0],
 	"cida": ["bancada", Vector3(-4.4, 0, 0.0), 0.25], "ralado": ["bancada", Vector3(4.4, 0, 0.0), -0.25],
 	"roxa": ["fria", Vector3(-5.1, 0, -0.3), 0.0], "geada": ["fria", Vector3(5.0, 0, -0.3), 0.0],
 	"vento": ["sol", Vector3(0, 1.3, -2.7), 0.0], "convite": ["festa", Vector3(0, 5.1, -1.6), 0.0], "fama": ["festa", Vector3(4.6, 0, -0.9), -0.3],
@@ -117,11 +117,11 @@ static func estado(sala: String, p: Progresso) -> String:
 	var d := p.predio
 	match sala:
 		"vitrine":
-			return str([p.vagas(), d.vitrine, d.escondido, d.vitrine.map(func(f: int) -> bool: return f >= 0 and p.estoque[f] > 0)])
+			return str([p.vagas(), d.vitrine, d.escondido, d.vitrine.map(func(f: int) -> bool: return f >= 0 and p.tem(f) > 0)])
 		"alcapao":
 			return str([d.escondido, d.bilhete, p.estoque])
 		"prensa":
-			return str(d.prensado)
+			return "mesa" + str(d.extratos)
 		"bancada":
 			return str(d.pistas[1])
 		"porta":
@@ -151,14 +151,12 @@ static func vivo(m: Malha, sala: String, p: Progresso) -> void:
 				_canto_do_ralado(m, p)
 		"vitrine":
 			for i in Predio.VAGAS:
-				_vaga(m, FLORES_DA_VAGA[i], i < p.vagas(), -1 if d.escondido or d.vitrine[i] < 0 or p.estoque[d.vitrine[i]] <= 0 else d.vitrine[i])
+				_vaga(m, FLORES_DA_VAGA[i], i < p.vagas(), -1 if d.escondido or d.vitrine[i] < 0 or p.tem(d.vitrine[i]) <= 0 else d.vitrine[i])
 		"alcapao":
 			_alcapao(m, d.escondido, not d.bilhete, p.estoque)
 		"prensa":
-			if d.prensado:
-				m.vara(Vector3(0, 1.62, -0.6), Vector3(0, 1.74, -0.6), 0.62, 0.7, 14, Color("ffb52e"))
-				for i in 6:
-					m.bola(Vector3(cos(i * 1.05) * 0.7, 1.58 - 0.05 * (i % 2), -0.6 + sin(i * 1.05) * 0.7), Vector3(0.09, 0.16, 0.09), 6, 4, Color("ffd76a"))
+			m.transformacao = Transform3D(Basis.IDENTITY, Vector3.ZERO)
+			Extracao.mesa(m, p)
 		"porta":
 			_porta(m, d.cofre, d.pistas)
 		"festa":
@@ -212,16 +210,19 @@ static func _lado_do_quarto(m: Malha, lado: float, aberto: bool) -> void:
 
 ## Poltrona de crochê, o globo do bingo na banqueta e um retrato na parede.
 static func _canto_da_cida(m: Malha) -> void:
-	var c := Vector3(-6.7, 0, 0.2)
+	var c := Vector3(-5.9, 0, 0.6)
 	var rosa := Color("ff9ab8")
-	m.caixa(c + Vector3(0, 0.35, 0), Vector3(1.7, 0.5, 1.5), rosa.darkened(0.2))
-	m.bola(c + Vector3(0, 0.66, 0.1), Vector3(0.78, 0.18, 0.7), 12, 6, rosa.lightened(0.2))
+	m.caixa(c + Vector3(0, 0.24, 0), Vector3(1.7, 0.36, 1.5), rosa.darkened(0.2))
+	m.bola(c + Vector3(0, 0.44, 0.1), Vector3(0.78, 0.17, 0.7), 12, 6, rosa.lightened(0.2))
 	m.caixa(c + Vector3(0, 1.35, -0.6), Vector3(1.7, 1.7, 0.35), rosa.darkened(0.08))
 	for x: float in [-0.9, 0.9]:
 		m.vara(c + Vector3(x, 0.95, -0.7), c + Vector3(x, 0.95, 0.75), 0.22, 0.22, 10, rosa)
 	for i in 3:
 		for j in 3:
 			m.caixa(c + Vector3(-0.5 + i * 0.5, 1.1 + j * 0.42, -0.4), Vector3(0.44, 0.36, 0.06), [Color("fff4ec"), Color("ffd23f"), Color("6fd0c0")][(i + j) % 3])
+	# O novelo no chão, com o fio subindo até o colo.
+	m.bola(c + Vector3(1.25, 0.24, 0.9), Vector3.ONE * 0.24, 10, 6, Color("e8505b"))
+	m.vara(c + Vector3(1.2, 0.42, 0.9), c + Vector3(0.25, 0.9, 0.6), 0.02, 0.02, 4, Color("e8505b"))
 	var g := Vector3(-7.5, 0, -1.9)
 	m.vara(g, g + Vector3.UP * 1.5, 0.5, 0.45, 10, MADEIRA)
 	m.vara(g + Vector3(-0.6, 2.2, 0), g + Vector3(0.6, 2.2, 0), 0.05, 0.05, 6, OURO)
@@ -240,9 +241,9 @@ static func _canto_do_ralado(m: Malha, p: Progresso) -> void:
 	m.transformacao = Transform3D(Basis(Vector3.RIGHT, PI / 2) * Basis.from_scale(Vector3.ONE * 1.7), Vector3(7.0, 4.3, -2.95))
 	Skate.desenhar(m, p.cidade.skate, Color("ff7a2f"))
 	m.transformacao = Transform3D.IDENTITY
-	var c := Vector3(6.6, 0, 1.2)
-	m.bola(c + Vector3.UP * 0.5, Vector3(1.0, 0.55, 0.9), 14, 7, Color("ff7a2f"))
-	m.bola(c + Vector3(0, 0.95, -0.35), Vector3(0.72, 0.55, 0.5), 12, 7, Color("ff9a4f"))
+	var c := Vector3(5.8, 0, 1.2)
+	m.bola(c + Vector3.UP * 0.3, Vector3(1.0, 0.33, 0.95), 14, 7, Color("2f9fb0"))
+	m.bola(c + Vector3(0.2, 0.75, -0.6), Vector3(0.85, 0.65, 0.42), 12, 7, Color("45bccb"))
 	m.caixa(Vector3(7.5, 0.95, -1.9), Vector3(1.2, 1.9, 0.9), Color("2b2636"))
 	for y: float in [0.6, 1.4]:
 		m.bola(Vector3(7.5, y, -1.43), Vector3(0.4, 0.4, 0.1), 14, 5, Color("6d6780"))
@@ -294,12 +295,9 @@ static func _corpo_da_prensa(m: Malha) -> void:
 	for x: float in [-1.25, 1.25]:
 		m.vara(c + Vector3(x, 0.6, 0), c + Vector3(x, 4.3, 0), 0.17, 0.17, 10, METAL)
 	m.caixa(c + Vector3(0, 4.35, 0), Vector3(3.3, 0.5, 1.1), Color("e8505b"))
-	m.vara(c + Vector3(0, 2.3, 0), c + Vector3(0, 5.3, 0), 0.24, 0.24, 10, METAL.lightened(0.2))
-	# As duas chapas, quase se encostando.
+	# A chapa de cima se mexe: é de `extracao.gd`.
 	m.caixa(c + Vector3(0, 1.45, 0), Vector3(2.0, 0.26, 1.5), Color("d9693c"))
 	m.caixa(c + Vector3(0, 1.1, 0), Vector3(1.0, 0.8, 0.9), CHUMBO.lightened(0.1))
-	m.caixa(c + Vector3(0, 1.98, 0), Vector3(2.0, 0.26, 1.5), Color("d9693c"))
-	m.caixa(c + Vector3(0, 2.2, 0), Vector3(1.4, 0.2, 1.1), CHUMBO)
 	m.vara(c + Vector3(0, 4.36, 0.55), c + Vector3(0, 4.36, 0.64), 0.42, 0.42, 16, Color("fdf6e6"))
 	m.caixa(c + Vector3(0.1, 4.44, 0.66), Vector3(0.3, 0.06, 0.03), Color("21182f"))
 
@@ -321,7 +319,11 @@ static func _vaga(m: Malha, x: float, aberta: bool, flor: int) -> void:
 		return
 	m.caixa(c + Vector3(0, 4.2, 0), Vector3(1.5, 0.08, 1.0), Color("fff3c4"))
 	m.vara(c + Vector3(0, 1.6, 0), c + Vector3(0, 1.78, 0), 0.78, 0.66, 14, Color("e8505b"))
-	if flor >= 0:
+	if Extracao.tipo_de(flor) > 0:
+		m.transformacao = Transform3D(Basis(Vector3.RIGHT, 0.3) * Basis(Vector3.UP, 0.35) * Basis.from_scale(Vector3.ONE * 1.25), c + Vector3(0, 1.85, 0.1))
+		Extracao.desenhar(m, Extracao.tipo_de(flor), Extracao.flor_de(flor))
+		m.transformacao = Transform3D.IDENTITY
+	elif flor >= 0:
 		Planta.florada(m, flor, c + Vector3(0, 1.95, 0), 1.9)
 
 
@@ -606,6 +608,8 @@ static func objeto(chave: String, nivel: int) -> ArrayMesh:
 				var x := lado * (1.85 + 0.2 * (i >> 1))
 				m.vara(Vector3(x - 0.08, 4.35, 0), Vector3(x + 0.08, 4.35, 0), 0.75 - 0.08 * (i >> 1), 0.75 - 0.08 * (i >> 1), 16, OURO if nivel == 8 and i >= 6 else CORES[(i >> 1) % 4])
 			m.vara(Vector3(-2.7, 4.35, 0), Vector3(2.7, 4.35, 0), 0.09, 0.09, 8, METAL)
+		"rosin":
+			Extracao.desenhar(m, Extracao.Tipo.ROSIN, Progresso.Flor.CASA)
 		"chapa":
 			for i in nivel:
 				m.caixa(Vector3((i - 1) * 0.82, 1.28, 0), Vector3(0.74, 0.18, 1.1), Color("ff6a2f"))

@@ -1344,7 +1344,7 @@ func _testar_bairro(passeio: Passeio) -> void:
 				visto[ali] = true
 				fila.append(ali)
 	var chega := func(p: Vector3) -> bool: return visto.keys().any(func(v: Vector2i) -> bool: return Vector2(v).distance_to(Vector2(p.x, p.z) * 2.0) < 2.8)
-	verificar("dá para chegar a pé nos vizinhos, na porta e na rua nova", (Passeio.LUGARES + [Passeio.PORTA, Vector3(-30, 0, 50), Vector3(30, 0, 50)]).all(chega))
+	verificar("dá para chegar a pé nos vizinhos, na porta e na rua nova", (Passeio.LUGARES + Amigos.GENTE.map(func(g: Dictionary) -> Vector3: return g.lugar) + passeio._achados.map(func(a: Dictionary) -> Vector3: return a.no.position) + [Passeio.PORTA, Vector3(-30, 0, 50), Vector3(30, 0, 50)]).all(chega))
 	var cachorro: Cachorro = passeio.figurantes[0]
 	var longe := Vector3(-30, 0, 50)
 	var limpos := true
@@ -2021,7 +2021,7 @@ func _testar_piquenique(passeio: Passeio) -> void:
 	pq.avancar(1.0 / 60)
 	verificar("na crise de riso contam uma piada", passeio._texto_aviso.text in Piquenique.PIADAS)
 	var vistos := {}
-	for i in 60 * 60 * 8:
+	for i in 60 * 60 * 20:
 		pq.avancar(1.0 / 60)
 		vistos[pq.evento] = true
 	verificar("os eventos se revezam, com pausa entre eles", vistos.size() == 4)
@@ -2488,15 +2488,17 @@ func _testar_passeio() -> void:
 	tecla(KEY_S, false)
 	verificar("dá para andar na cidade", jogo.jogador.position.z > antes.z + 1.0)
 	var livres := true
-	for i in Passeio.LUGARES.size():
-		var pe := Vector2(Passeio.LUGARES[i].x, Passeio.LUGARES[i].z)
+	for i in passeio.vizinhos.size():
+		var lugar := passeio.vizinhos[i].position
+		var pe := Vector2(lugar.x, lugar.z)
 		livres = livres and passeio.bairro.obstaculos.all(func(b: Rect2) -> bool: return not b.grow(0.6).has_point(pe))
-		jogo.jogador.position = Passeio.LUGARES[i]
+		jogo.jogador.position = lugar
 		await _quadros_do_jogo()
 		livres = livres and jogo.jogador.plano().distance_to(pe) > 0.7
 	verificar("os vizinhos têm lugar e ninguém passa por dentro deles", livres)
 
 	await _testar_bairro(passeio)
+	await _testar_amigos(passeio)
 	p.cidade.pedido = { "flor": 0, "quantas": 2, "feito": false }
 	p.cidade.troca = { "quer": 0, "da": 2, "feita": false }
 	jogo.jogador.position = Passeio.LUGARES[0] + Vector3(0.3, 0, 1.6)
@@ -2585,6 +2587,105 @@ func _testar_passeio() -> void:
 	DirAccess.remove_absolute(ARQUIVO)
 	jogo.progresso = Progresso.new()
 	jogo.reiniciar()
+
+
+## As doze missões de ponta a ponta, os segredos e o que volta do arquivo.
+func _testar_amigos(passeio: Passeio) -> void:
+	const ARQUIVO := "user://teste_amigos.cfg"
+	DirAccess.remove_absolute(ARQUIVO)
+	var antes := jogo.progresso
+	var p := Progresso.new(ARQUIVO)
+	p.marcos.partida = true
+	jogo.progresso = p
+	p.visitar()
+	jogo.set_process(false)
+	jogo.jogador.direcao = Vector2.ZERO
+	var andou := true
+	var pagou := true
+	for quem in Amigos.GENTE.size():
+		var g := Amigos.GENTE[quem]
+		for m: Dictionary in g.missoes:
+			andou = andou and p.novidade_do_amigo(quem) and not p.entregar_missao(quem) and p.aceitar_missao(quem) and not p.aceitar_missao(quem) and not p.missao_pronta(quem)
+			match m.tipo:
+				"achar":
+					for a in passeio._achados:
+						if a.quem == quem:
+							jogo.jogador.position = Vector3(a.no.position.x, 0, a.no.position.z)
+							passeio._cuidar_dos_achados()
+							passeio._cuidar_dos_achados()
+				"recado":
+					passeio.falar(m.alvo)
+					andou = andou and passeio._na_vez.get("fala") == m.resposta
+					passeio.falar(m.alvo)
+					andou = andou and passeio._na_vez.is_empty()
+				"flor":
+					p.guardar_flores(m.flor, 1, m.quanto)
+				"pastel":
+					p.ouro += Progresso.PRECO_LANCHE
+					p.comprar_lanche("pastel")
+				"aguentar":
+					p.fechar_partida(0, m.segundos - 1.0)
+					andou = andou and not p.missao_pronta(quem)
+					p.fechar_partida(0, m.segundos)
+				"entrega":
+					p.fechar_partida(0, 5.0, 0, 1)
+					andou = andou and p.andamento(quem) == 1
+					p.fechar_partida(0, 5.0, 0, m.quanto)
+				_:
+					for i in m.quanto:
+						passeio.anotar(m.tipo)
+			andou = andou and p.missao_pronta(quem) and p.novidade_do_amigo(quem)
+			# Falar pode render um segredo: a conta do prêmio começa depois.
+			passeio.falar(Passeio.AMIGOS + quem)
+			var tinha := [p.ouro, p.cidade.raras, p.predio.colheita]
+			passeio._na_vez = {}
+			passeio._mostrar()
+			_apertar_na_conversa("Entregar")
+			pagou = pagou and [p.ouro, p.cidade.raras, p.predio.colheita] == [tinha[0] + m.premio.get("ouro", 0), tinha[1] + m.premio.get("raras", 0), tinha[2] + m.premio.get("colheita", 0)] and not p.entregar_missao(quem)
+			andou = andou and not p.aceitar_missao(quem)
+			p.fechar_partida(0, 5.0)
+			p.visitar()
+	verificar("as doze missões dos amigos andam do começo ao fim", andou)
+	verificar("cada missão paga o prêmio prometido uma vez só", pagou and p.estoque[0] == 0 and p.cidade.pastel == 0)
+	var contou := true
+	for quem in Amigos.GENTE.size():
+		var a := p.amigo(quem)
+		a.segredos = []
+		for i in Amigos.GENTE[quem].segredos.size():
+			var s: Dictionary = Amigos.GENTE[quem].segredos[i]
+			a.segredos = range(i)
+			if s.quando != "todos":
+				a.segredos = range(Amigos.GENTE[quem].segredos.size()).filter(func(k: int) -> bool: return k != i)
+				contou = contou and p.ouvir_segredo(quem, []).is_empty()
+				a.feitas = s.desde - 1
+				contou = contou and p.ouvir_segredo(quem, [s.quando]).is_empty()
+				a.feitas = Amigos.GENTE[quem].missoes.size()
+			contou = contou and p.ouvir_segredo(quem, [s.quando]) == s and p.ouvir_segredo(quem, [s.quando]).is_empty()
+	verificar("os segredos só saem na hora certa e uma vez", contou)
+	verificar("missões e segredos voltam do arquivo", Progresso.new(ARQUIVO).cidade.amigos == p.cidade.amigos)
+	var torto := Amigos.conferir({ "tonho": { "feitas": 99, "aceita": true, "lidos": [0, 50, "x"], "conta": "muito" }, "lila": 3 })
+	verificar("dado estragado não quebra os amigos", torto.tonho.feitas == 4 and not torto.tonho.aceita and torto.tonho.lidos == [0] and torto.lila == Amigos.novo() and torto.size() == 3)
+	# O painel mais cheio, com missão e todos os assuntos, em pé e deitado.
+	var coube := true
+	for tamanho: Vector2i in [Vector2i(540, 960), Vector2i(1280, 720)]:
+		root.size = tamanho
+		for quem in Amigos.GENTE.size():
+			p.amigo(quem).feitas = 3
+			p.amigo(quem).descansa = false
+			passeio.falar(Passeio.AMIGOS + quem)
+			passeio._na_vez = {}
+			passeio._mostrar()
+			await _quadros_do_jogo()
+			coube = coube and root.get_visible_rect().encloses(passeio._painel.get_global_rect())
+	verificar("a conversa dos amigos cabe na tela", coube)
+	root.size = Vector2i(540, 960)
+	passeio.calar()
+	passeio._aviso_falta = 0.0
+	jogo.set_process(true)
+	jogo.progresso = antes
+	passeio.mostrar_ouro()
+	DirAccess.remove_absolute(ARQUIVO)
+	await _quadros_do_jogo()
 
 
 func _quadros_do_jogo() -> void:

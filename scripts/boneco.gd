@@ -94,6 +94,20 @@ var _no_banco := 0.0
 var dormindo := false
 var _sono := 0.0
 var _respira := 0.0
+## No quartinho com a turma: o que faz com as mãos e como participa da conversa.
+var fuma := true
+var falando := false
+## Giro da cabeça para o lado de quem fala.
+var olha := 0.0
+## 1 estende a mão, 2 leva à boca.
+var pega := 0
+var _afazer := ""
+var _objeto: MeshInstance3D
+var _falou := 0.0
+var _olhou := 0.0
+var _estende := 0.0
+var _come := 0.0
+var _riso := 0.0
 var _baseado := MeshInstance3D.new()
 var _brasa := MeshInstance3D.new()
 
@@ -307,6 +321,9 @@ func vestir(pessoa: Dictionary) -> void:
 			_chapeu.bone_name = "Head"
 			var bone := MeshInstance3D.new()
 			bone.mesh = Vizinho.bone()
+			# Empurrado para trás, senão tampa os olhos.
+			bone.position = Vector3(0, 0.16, -0.12)
+			bone.rotation.x = -0.3
 			bone.material_override = _corpo.material_override
 			bone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_chapeu.add_child(bone)
@@ -381,7 +398,7 @@ func boca() -> Vector3:
 ## Quadril no banco, pés no chão, uma mão no joelho e a outra no baseado.
 func _sentar(dt: float) -> void:
 	_no_banco = move_toward(_no_banco, float(sentado), dt * 2.5)
-	_baseado.visible = _no_banco > 0.0 and _guarda >= 1.0
+	_baseado.visible = fuma and _sono <= 0.0 and _no_banco > 0.0 and _guarda >= 1.0
 	if _no_banco <= 0.0:
 		return
 	var peso := smoothstep(0.0, 1.0, _no_banco)
@@ -396,6 +413,7 @@ func _sentar(dt: float) -> void:
 		var alvo := MAO_NO_JOELHO * s
 		if lado == "R":
 			alvo = alvo.lerp(_boca() + Vector3(-0.3, -0.24, 0.14), tragada)
+		alvo = _na_conversa(lado, alvo)
 		var mao := _esqueleto.get_bone_global_pose(_ossos["Fist." + lado]).origin
 		_levar_mao(mao.lerp(alvo, peso), peso, lado)
 	var pega := _esqueleto.get_bone_global_pose(_ossos["Fist.R"]).origin + Vector3(-0.02, 0.1, 0.1)
@@ -403,14 +421,73 @@ func _sentar(dt: float) -> void:
 	var na_boca := Transform3D(Basis(Vector3.UP, -0.75), _boca())
 	_baseado.transform = Transform3D(Basis(Vector3.UP, -1.1) * Basis(Vector3.RIGHT, -0.5), pega).interpolate_with(na_boca, smoothstep(0.75, 1.0, tragada))
 	_brasa.scale = Vector3.ONE * (1.0 + 0.6 * smoothstep(0.9, 1.0, tragada))
+	_conviver(dt)
 	_cochilar(dt)
+
+
+## Dá algo para as mãos: "croche" ou "skate", com o objeto no colo.
+func ocupar(qual: String, malha: Mesh, material: Material) -> void:
+	_afazer = qual
+	if malha == null:
+		return
+	if _objeto == null:
+		_objeto = MeshInstance3D.new()
+		_objeto.material_override = material
+		_objeto.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_esqueleto.add_child(_objeto)
+	_objeto.mesh = malha
+
+
+func rir() -> void:
+	_riso = 1.4
+
+
+func mao() -> Vector3:
+	return _esqueleto.global_transform * (_esqueleto.get_bone_global_pose(_ossos["Fist.L"]).origin + Vector3(0, 0.15, 0.1))
+
+
+## A mão esquerda conversa e pega coisas; as duas trabalham no que houver.
+func _na_conversa(lado: String, alvo: Vector3) -> Vector3:
+	var s := 1.0 if lado == "L" else -1.0
+	match _afazer:
+		"croche":
+			alvo = alvo.lerp(Vector3(s * 0.27, 1.34 + 0.05 * sin(_respira * 7.0 + s), 0.66 + 0.05 * cos(_respira * 7.0) * s), 1.0 - _sono)
+		"skate":
+			# Uma segura, a outra dá petelecos na rodinha.
+			var gira := pow(absf(sin(_respira * 2.2)), 3.0) if lado == "R" else 0.0
+			alvo = alvo.lerp(Vector3(s * 0.46, 1.3 + 0.18 * gira, 0.62 + 0.16 * gira), 1.0 - _sono)
+	if lado == "R" and _afazer == "fumar":
+		alvo = alvo.lerp(Vector3(-0.5, 1.42 + 0.03 * sin(_respira * 1.6), 0.66), (1.0 - tragada) * (1.0 - _sono))
+	if lado == "L":
+		alvo = alvo.lerp(Vector3(0.62 + 0.1 * sin(_respira * 4.1), 1.6 + 0.16 * sin(_respira * 6.3), 0.62), _falou)
+		alvo = alvo.lerp(Vector3(0.5, 2.0, 0.75), _estende).lerp(_boca() + Vector3(0.12, -0.3, 0.22), _come)
+	return alvo
+
+
+func _conviver(dt: float) -> void:
+	_respira += dt
+	_falou = move_toward(_falou, float(falando), dt * 4.0)
+	_estende = move_toward(_estende, float(pega == 1), dt * 5.0)
+	_come = move_toward(_come, float(pega == 2), dt * 5.0)
+	_olhou = lerpf(_olhou, olha, 1.0 - exp(-6.0 * dt))
+	_riso = maxf(0.0, _riso - dt)
+	if _objeto != null:
+		_objeto.position = Vector3(0, 1.3 if _afazer == "croche" else 1.02, 0.72 if _afazer == "croche" else 0.55)
+		_objeto.rotation.z = 0.07 * sin(_respira * 7.0) if _afazer == "croche" and _sono <= 0.0 else 0.0
+	var ri := minf(1.0, _riso * 3.0)
+	var acena := 0.09 * sin(_respira * 9.0) * _falou + ri * (0.12 * sin(_respira * 22.0) - 0.16)
+	if absf(_olhou) + _falou + ri < 0.001:
+		return
+	var vira := Basis(Vector3.UP, _olhou * 0.36) * Basis(Vector3.RIGHT, acena * 0.5)
+	for osso: String in ["Neck", "Head"]:
+		var qual: int = _ossos[osso]
+		_girar(qual, vira * _esqueleto.get_bone_global_pose(qual).basis.orthonormalized())
 
 
 func _cochilar(dt: float) -> void:
 	_sono = move_toward(_sono, float(dormindo), dt * (1.2 if dormindo else 3.0))
 	if _sono <= 0.0:
 		return
-	_respira += dt
 	var peso := smoothstep(0.0, 1.0, _sono)
 	var cai := Basis(Vector3.BACK, 0.2 * peso) * Basis(Vector3.RIGHT, (0.3 + 0.07 * sin(_respira * 2.6)) * peso)
 	for osso: String in ["Neck", "Head"]:

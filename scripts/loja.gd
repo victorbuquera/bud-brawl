@@ -61,6 +61,10 @@ var _passear: Button
 var _grade: GridContainer
 var _cuidado := Cuidado.new()
 var _cuidando := -1
+var _prensagem := Prensagem.new()
+## O que está na prensa: a planta escolhida e o tipo em jogo.
+var _na_prensa := -1
+var _tipo_na_prensa := 0
 
 
 func _init(tema: Theme) -> void:
@@ -103,7 +107,7 @@ func _init(tema: Theme) -> void:
 	topo.add_child(Tela.botao_de_som(func() -> void: som_pedido.emit()))
 	_vitrine.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	frente.add_child(_vitrine)
-	_vitrine.tocou.connect(_proxima_pessoa)
+	_vitrine.tocou.connect(_tocar_em)
 	_vitrine.acordou.connect(_acordar)
 	frente.add_child(_aquario)
 	_vitrine.add_child(Toldo.new())
@@ -150,7 +154,10 @@ func _init(tema: Theme) -> void:
 	saidas.add_child(abrir)
 	lado.add_child(saidas)
 	add_child(_cuidado)
+	add_child(_prensagem)
 	_montar_nomes()
+	_prensagem.som.connect(func(qual: String) -> void: mexeu.emit(qual))
+	_prensagem.acabou.connect(_saiu_da_prensa)
 	_cuidado.som.connect(func(qual: String) -> void: mexeu.emit(qual))
 	_cuidado.acabou.connect(func(estrelas: int) -> void:
 		if estrelas > 0:
@@ -192,6 +199,7 @@ func _arrumar() -> void:
 func folga_do_topo(quanto: int) -> void:
 	_margem.add_theme_constant_override("margin_top", quanto)
 	_cuidado.folga = quanto
+	_prensagem.folga = quanto
 	_nomes.add_theme_constant_override("margin_top", quanto)
 
 
@@ -261,7 +269,7 @@ static func _acender_aba(b: Button, acesa: bool) -> void:
 
 
 func cuidando() -> bool:
-	return _cuidado.visible
+	return _cuidado.visible or _prensagem.visible
 
 
 func _cuidar(i: int) -> void:
@@ -273,6 +281,8 @@ func _cuidar(i: int) -> void:
 func _sair() -> void:
 	if _nomes.visible:
 		_nomes.hide()
+	elif _prensagem.visible:
+		_prensagem.desistir()
 	elif cuidando():
 		_cuidado.desistir()
 	elif visible and Time.get_ticks_msec() >= _aceita_em:
@@ -392,10 +402,10 @@ func _mostrar_vitrine() -> void:
 				p.mudar_preco(vaga)
 				mexeu.emit("caixa")
 				_refazer()))
-		var texto := "Toque para pôr uma flor" if flor < 0 else "%d de ouro cada, uma a cada %d s. Tem %d." % [p.preco_na_vitrine(vaga), Predio.PRECOS[p.predio.precos[vaga]].espera, p.estoque[flor]]
-		_lista.add_child(_linha(preload("res://icones/pacote.svg") if flor < 0 else FLORES[flor], "Vaga livre" if flor < 0 else Progresso.FLORES[flor].nome, texto, botoes))
+		var texto := "Toque para pôr flor ou extração" if flor < 0 else "%d de ouro cada, uma a cada %d s. Tem %d." % [p.preco_na_vitrine(vaga), roundi(p.espera_na_vitrine(vaga)), p.tem(flor)]
+		_lista.add_child(_linha(preload("res://icones/pacote.svg") if flor < 0 else _icone_de(flor), "Vaga livre" if flor < 0 else Extracao.nome(flor), texto, botoes))
 	if p.vagas() < Predio.VAGAS:
-		_lista.add_child(_faixa("Tem lugar para mais flor: veja em Melhorias.", false))
+		_lista.add_child(_faixa("Tem lugar para mais uma vaga: veja em Melhorias.", false))
 	_lista.add_child(_estoque())
 
 
@@ -436,19 +446,63 @@ func _mostrar_plantas(qual: int) -> void:
 		_lista.add_child(_faixa("Colha uma planta de 3 estrelas\npara aprender a cruzar variedades.", false))
 
 
+static func _icone_de(cod: int) -> Texture2D:
+	return FLORES[cod] if Extracao.tipo_de(cod) == Extracao.Tipo.FLOR else Extracao.TIPOS[Extracao.tipo_de(cod)].icone
+
+
 func _mostrar_prensa() -> void:
 	var p := progresso
-	var feito: bool = p.predio.prensado
-	var b := _botao("Prensado!" if feito else "Prensar", func() -> void:
-		var qual := p.estoque.find(p.estoque.max())
-		var deu := p.prensar()
-		if deu:
-			_recado = "Você ganhou: +%d%% de dano na próxima partida!\nForam %d flores de %s." % [roundi(Predio.DANO_DA_PRENSA * 100), Predio.FLORES_DA_PRENSA, Progresso.FLORES[qual].nome]
-		_tentar(deu, "triturar", "prensa"))
-	b.disabled = not p.pode_prensar()
-	_pintar_de_verde(b)
-	_lista.add_child(_linha(preload("res://icones/dichavador.svg"), "Prensa do Caio", "+%d%% de dano na próxima partida" % roundi(Predio.DANO_DA_PRENSA * 100) if feito else "Gasta %d flores da que mais sobra: +%d%% de dano na próxima partida" % [Predio.FLORES_DA_PRENSA, roundi(Predio.DANO_DA_PRENSA * 100)], [b]))
+	var minhas := range(FLORES.size()).filter(func(flor: int) -> bool: return p.estoque[flor] > 0)
+	if _na_prensa not in minhas:
+		_na_prensa = p.estoque.find(p.estoque.max())
+	if minhas.is_empty():
+		_lista.add_child(_faixa("Colha umas flores para prensar.", false))
+	else:
+		var trocar := _botao("Trocar", func() -> void:
+			_na_prensa = minhas[(minhas.find(_na_prensa) + 1) % minhas.size()]
+			mexeu.emit("toque")
+			_refazer())
+		trocar.disabled = minhas.size() < 2
+		_lista.add_child(_linha(FLORES[_na_prensa], Progresso.FLORES[_na_prensa].nome, "É a planta que vai para a prensa. Tem %d." % p.estoque[_na_prensa], [trocar]))
+	for tipo: int in [Extracao.Tipo.HAXIXE, Extracao.Tipo.ROSIN]:
+		var dados := Extracao.TIPOS[tipo]
+		if not p.sabe_extrair(tipo):
+			_lista.add_child(_linha(preload("res://icones/cadeado.svg"), dados.nome, "Vale mais que haxixe. Libera em Melhorias.", [_botao("Ver", func() -> void: _ir(1, "arvore"))]))
+			continue
+		var b := _botao("Prensar", _prensar.bind(tipo))
+		b.disabled = not p.pode_extrair(tipo, _na_prensa)
+		_pintar_de_verde(b)
+		_lista.add_child(_linha(dados.icone, dados.nome, "%d flores rendem de 1 a 3, conforme o capricho. Cada um vale %d de ouro." % [dados.flores, roundi(p.valor(Extracao.codigo(tipo, _na_prensa)))], [b]))
+	var feitos := HFlowContainer.new()
+	feitos.alignment = FlowContainer.ALIGNMENT_CENTER
+	feitos.add_theme_constant_override("h_separation", 16)
+	for tipo: int in [Extracao.Tipo.HAXIXE, Extracao.Tipo.ROSIN]:
+		for flor in FLORES.size():
+			var cod := Extracao.codigo(tipo, flor)
+			if p.tem(cod) > 0:
+				var um := HBoxContainer.new()
+				um.add_child(Tela._imagem(_icone_de(cod), 38))
+				um.add_child(_rotulo("%s x%d" % [Extracao.nome(cod), p.tem(cod)], 18, Color.WHITE))
+				feitos.add_child(um)
+	if feitos.get_child_count() > 0:
+		_lista.add_child(_faixa("Prontos para vender. Ponha na Vitrine, no térreo.", false))
+		_lista.add_child(feitos)
+	else:
+		feitos.free()
 	_lista.add_child(_estoque())
+
+
+func _prensar(tipo: int) -> void:
+	if progresso.pode_extrair(tipo, _na_prensa) and not cuidando():
+		_tipo_na_prensa = tipo
+		_prensagem.comecar(_vitrine, tipo, _na_prensa)
+
+
+func _saiu_da_prensa(estrelas: int) -> void:
+	var cod := Extracao.codigo(_tipo_na_prensa, _na_prensa)
+	if estrelas > 0 and progresso.extrair(_tipo_na_prensa, _na_prensa, estrelas):
+		_recado = "Você ganhou: %d %s!" % [estrelas, Extracao.nome(cod)]
+	_refazer()
 
 
 func _mostrar_quarto() -> void:
@@ -467,7 +521,7 @@ func _mostrar_quarto() -> void:
 	_pintar_de_verde(b)
 	_lista.add_child(_linha(preload("res://icones/sofa.svg"), "Cochilar até " + Banquinho.ATE[ate], "Muda a hora na cidade. Descansado, sai com +%d de vida na próxima partida%s." % [Predio.VIDA_DO_COCHILO, " (já vale)" if p.predio.cochilou else ""], [b]))
 	_mostrar_pista(0)
-	_lista.add_child(_faixa("Quem sai para a rua?\nToque em quem está no sofá ou escolha aqui.", false))
+	_lista.add_child(_faixa("Quem sai para a rua?\nToque na pessoa ou escolha aqui.", false))
 	for quem in Predio.TURMA.size():
 		_lista.add_child(_pessoa(quem))
 
@@ -596,16 +650,22 @@ func _mostrar_arvore() -> void:
 
 
 ## Toca em quem está no sofá: senta o próximo que já foi liberado.
-func _proxima_pessoa() -> void:
+func _tocar_em(quem: int) -> void:
 	if _vitrine.cochilando():
 		return
 	var livres := range(Predio.TURMA.size()).filter(progresso.pode_escalar)
 	if livres.size() < 2:
 		_recado = "Por enquanto só tem o Bud.\nGente nova se libera no 2º andar."
-		mexeu.emit("desistiu")
+		_vitrine.turma.cumprimentar(0, false)
+		mexeu.emit("toque")
 		_refazer()
 		return
-	_tentar(progresso.escalar(livres[(livres.find(progresso.predio.quem) + 1) % livres.size()]), "escolher")
+	if quem == progresso.predio.quem:
+		_vitrine.turma.cumprimentar(quem, false)
+		mexeu.emit("toque")
+	elif quem in livres:
+		_tentar(progresso.escalar(quem), "escolher")
+		_vitrine.turma.cumprimentar(quem, true)
 
 
 func _pessoa(quem: int) -> Control:

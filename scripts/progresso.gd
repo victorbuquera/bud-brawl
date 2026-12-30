@@ -74,11 +74,12 @@ var cidade := { "pedido": {}, "atendidos": 0, "troca": {}, "trocas": 0, "duelo":
 	"skate": { "shape": 0, "eixos": 0, "rodas": 0 }, "pintura": 0, "pinturas": 1,
 	"vara": 0, "isca": 0, "iscas": [0, 0, 0], "peixes": {}, "raros": 0, "pescados": 0, "peca_trocada": false, "recorde_cesta": 0, "arremessou": false, "aquario": [], "sem_estilingue": false,
 	"pastel": 0, "picole": 0, "larica": [], "dicas": [false, false], "nando_quer": -1, "trocou_semente": false,
-	"ronda": -1, "blitz": false, "astral": false, "formigas": false }
+	"ronda": -1, "blitz": false, "astral": false, "formigas": false, "amigos": Amigos.conferir(null) }
 ## O prédio. `colheita` é a moeda das árvores, guardada até quando se perde.
-## vitrine e precos têm uma casa por vaga; codigo é o do cadeado, já sorteado.
+## vitrine e precos têm uma casa por vaga; extratos, uma lista por tipo de `Extracao`; codigo é o do cadeado, já sorteado.
 var predio := { "andares": 1, "colheita": 0, "arvore": {}, "vitrine": [-1, -1, -1], "precos": [1, 1, 1],
-	"escondido": false, "cochilou": false, "vistoria": false, "recados": [], "prensado": false, "festa": {},
+	"escondido": false, "cochilou": false, "vistoria": false, "recados": [], "festa": {},
+	"extratos": [[0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0]],
 	"bilhete": false, "pistas": [false, false, false], "codigo": [], "cofre": false,
 	"pecas": [false, false, false, false], "antena": false, "quem": 0,
 	"nome_loja": Predio.NOME_DA_LOJA, "nome_cachorro": Predio.NOME_DO_CACHORRO }
@@ -255,6 +256,7 @@ func pegar_peixe(qual: int) -> bool:
 	ouro += dados.ouro
 	cidade.raros += mini(dados.raro, 1)
 	cidade.pescados += 1
+	anotar("peixe")
 	var novo: bool = not cidade.peixes.has(qual)
 	cidade.peixes[qual] = cidade.peixes.get(qual, 0) + 1
 	gravar()
@@ -350,6 +352,16 @@ func fechar_partida(ganho: int, segundos: float, colhido := 0, entregas := 0) ->
 	cidade.blitz = false
 	cidade.astral = false
 	cidade.formigas = false
+	for quem in Amigos.GENTE.size():
+		var antes := missao_pronta(quem)
+		var m := missao(quem)
+		if m.get("tipo") == "entrega":
+			anotar("entrega", -1, entregas)
+		elif m.get("tipo") == "aguentar" and segundos >= m.segundos:
+			anotar("aguentar")
+		if missao_pronta(quem) and not antes:
+			predio.recados.append("Missão pronta: %s espera por você na cidade" % Amigos.GENTE[quem].nome)
+		amigo(quem).descansa = false
 	if cidade.duelo == "valendo":
 		cidade.duelo = "ganhou" if segundos >= alvo_do_duelo() else "perdeu"
 	gravar()
@@ -437,12 +449,32 @@ func vagas() -> int:
 	return mini(Predio.VAGAS, 1 + arvore("prateleira"))
 
 
-## Passa para a próxima flor que se tem, ou para nenhuma; não repete flor.
+## Quanto se tem de uma flor ou extração, pelo código de `Extracao`.
+func tem(cod: int) -> int:
+	var tipo := Extracao.tipo_de(cod)
+	return estoque[cod] if tipo == Extracao.Tipo.FLOR else predio.extratos[tipo - 1][Extracao.flor_de(cod)]
+
+
+func _tirar(cod: int, numero: int) -> void:
+	if Extracao.tipo_de(cod) == Extracao.Tipo.FLOR:
+		_tirar_flores(cod, numero)
+	else:
+		predio.extratos[Extracao.tipo_de(cod) - 1][Extracao.flor_de(cod)] -= numero
+
+
+## O código de tudo o que há para vender ou para a polícia levar.
+func _guardados() -> Array:
+	return range(Extracao.POR_TIPO * Extracao.TIPOS.size()).filter(func(cod: int) -> bool: return Extracao.valido(cod) and tem(cod) > 0)
+
+
+## Passa para a próxima coisa que se tem, ou para nenhuma; não repete.
 func trocar_exposta(vaga: int) -> void:
 	var fila := [-1]
-	for flor in estoque.size():
-		if flor == predio.vitrine[vaga] or (estoque[flor] > 0 and flor not in predio.vitrine):
-			fila.append(flor)
+	for tipo in Extracao.TIPOS.size():
+		for flor in estoque.size():
+			var cod := Extracao.codigo(tipo, flor)
+			if cod == predio.vitrine[vaga] or (tem(cod) > 0 and cod not in predio.vitrine):
+				fila.append(cod)
 	predio.vitrine[vaga] = fila[(fila.find(predio.vitrine[vaga]) + 1) % fila.size()]
 	gravar()
 
@@ -453,7 +485,16 @@ func mudar_preco(vaga: int) -> void:
 
 
 func preco_na_vitrine(vaga: int) -> int:
-	return roundi(VENDA * FLORES[predio.vitrine[vaga]].preco * Predio.PRECOS[predio.precos[vaga]].vezes)
+	return roundi(valor(predio.vitrine[vaga]) * Predio.PRECOS[predio.precos[vaga]].vezes)
+
+
+func valor(cod: int) -> float:
+	return VENDA * FLORES[Extracao.flor_de(cod)].preco * Extracao.TIPOS[Extracao.tipo_de(cod)].vezes
+
+
+## De quantos em quantos segundos sai uma unidade: extração demora mais.
+func espera_na_vitrine(vaga: int) -> float:
+	return Predio.PRECOS[predio.precos[vaga]].espera * Extracao.TIPOS[Extracao.tipo_de(predio.vitrine[vaga])].demora
 
 
 func esconder(sim: bool) -> void:
@@ -464,46 +505,49 @@ func esconder(sim: bool) -> void:
 ## Enquanto o Bud estava na rua: a vitrine vende e a vistoria passa.
 func _movimento_da_loja(segundos: float) -> void:
 	predio.recados = []
-	predio.prensado = false
 	predio.cochilou = false
 	var ritmo := 1.0 if not predio.escondido else 0.5 if arvore("fundo") > 0 else 0.0
 	var vendidas := 0
 	var rendeu := 0
 	for vaga in vagas():
-		var flor: int = predio.vitrine[vaga]
-		if flor < 0:
+		var cod: int = predio.vitrine[vaga]
+		if cod < 0:
 			continue
-		var n := mini(estoque[flor], int(segundos * ritmo / Predio.PRECOS[predio.precos[vaga]].espera))
+		var n := mini(tem(cod), int(segundos * ritmo / espera_na_vitrine(vaga)))
 		rendeu += n * preco_na_vitrine(vaga)
 		vendidas += n
-		_tirar_flores(flor, n)
+		_tirar(cod, n)
 	if vendidas > 0:
 		ouro += rendeu
-		predio.recados.append("A vitrine vendeu %d flor%s: +%d de ouro" % [vendidas, "" if vendidas == 1 else "es", rendeu])
-	var total: int = estoque.reduce(func(a: int, b: int) -> int: return a + b, 0)
+		predio.recados.append("A vitrine vendeu %d ite%s: +%d de ouro" % [vendidas, "m" if vendidas == 1 else "ns", rendeu])
+	var total: int = _guardados().reduce(func(soma: int, cod: int) -> int: return soma + tem(cod), 0)
 	if predio.vistoria and predio.escondido:
 		predio.recados.append("A polícia fez vistoria e não achou nada!")
 	elif predio.vistoria and total > 0:
 		var leva := mini(Predio.LEVA_ATE, ceili(total * Predio.LEVA))
 		for i in leva:
-			_tirar_flores(estoque.find(estoque.max()), 1)
-		predio.recados.append("Vistoria da polícia: levaram %d flor%s!\nO alçapão esconde o estoque." % [leva, "" if leva == 1 else "es"])
+			_tirar(_guardados().reduce(func(a: int, b: int) -> int: return a if tem(a) >= tem(b) else b), 1)
+		predio.recados.append("Vistoria da polícia: levaram %d ite%s!\nO alçapão esconde o estoque." % [leva, "m" if leva == 1 else "ns"])
 	# Nunca duas seguidas, e só depois que a loja cresce.
 	predio.vistoria = not predio.vistoria and predio.andares >= 2 and randf() < Predio.CHANCE_DA_VISTORIA
 	if predio.festa.get("feita", false):
 		predio.festa = {}
 
 
-func pode_prensar() -> bool:
-	return predio.andares >= 2 and not predio.prensado and estoque.max() >= Predio.FLORES_DA_PRENSA
+func sabe_extrair(tipo: int) -> bool:
+	return predio.andares >= 2 and (tipo == Extracao.Tipo.HAXIXE or arvore("rosin") > 0)
 
 
-## Gasta da flor que mais sobra e vale só na próxima partida.
-func prensar() -> bool:
-	if not pode_prensar():
+func pode_extrair(tipo: int, flor: int) -> bool:
+	return sabe_extrair(tipo) and estoque[flor] >= Extracao.TIPOS[tipo].flores
+
+
+## Cada estrela do minigame é uma unidade.
+func extrair(tipo: int, flor: int, unidades: int) -> bool:
+	if not pode_extrair(tipo, flor):
 		return false
-	_tirar_flores(estoque.find(estoque.max()), Predio.FLORES_DA_PRENSA)
-	predio.prensado = true
+	_tirar_flores(flor, Extracao.TIPOS[tipo].flores)
+	predio.extratos[tipo - 1][flor] += clampi(unidades, 1, ESTRELAS)
 	gravar()
 	return true
 
@@ -618,6 +662,120 @@ func visitar() -> void:
 	if cidade.ronda < 0:
 		cidade.ronda = randi() % Viatura.RUAS.size()
 	gravar()
+
+
+## O que já se viveu com cada um de `Amigos.GENTE`.
+func amigo(quem: int) -> Dictionary:
+	return cidade.amigos[Amigos.GENTE[quem].chave]
+
+
+## A missão aceita, ou vazio.
+func missao(quem: int) -> Dictionary:
+	var a := amigo(quem)
+	return Amigos.GENTE[quem].missoes[a.feitas] if a.aceita else {}
+
+
+func andamento(quem: int) -> int:
+	var m := missao(quem)
+	match m.get("tipo", ""):
+		"":
+			return 0
+		"flor":
+			return mini(estoque[m.flor], m.quanto)
+		"pastel":
+			return mini(cidade.pastel, m.quanto)
+	return mini(amigo(quem).conta, m.quanto)
+
+
+func missao_pronta(quem: int) -> bool:
+	var m := missao(quem)
+	return not m.is_empty() and andamento(quem) >= m.quanto
+
+
+## Tem missão para oferecer ou para receber. Segredo ninguém avisa.
+func novidade_do_amigo(quem: int) -> bool:
+	var a := amigo(quem)
+	return missao_pronta(quem) or (not a.aceita and not a.descansa and a.feitas < Amigos.GENTE[quem].missoes.size())
+
+
+func aceitar_missao(quem: int) -> bool:
+	var a := amigo(quem)
+	if a.aceita or a.descansa or a.feitas >= Amigos.GENTE[quem].missoes.size():
+		return false
+	a.aceita = true
+	a.conta = 0
+	a.achados = []
+	gravar()
+	return true
+
+
+## Conta para as missões aceitas deste tipo; devolve de quem elas são.
+func anotar(tipo: String, alvo := -1, quantos := 1) -> Array[int]:
+	var de: Array[int] = []
+	for quem in Amigos.GENTE.size():
+		var m := missao(quem)
+		if quantos <= 0 or m.get("tipo") != tipo or amigo(quem).conta >= m.quanto or (tipo == "recado" and m.alvo != alvo):
+			continue
+		amigo(quem).conta = mini(amigo(quem).conta + quantos, m.quanto)
+		de.append(quem)
+	if not de.is_empty():
+		gravar()
+	return de
+
+
+func pegar_achado(quem: int, i: int) -> bool:
+	var a := amigo(quem)
+	if missao(quem).get("tipo") != "achar" or i in a.achados:
+		return false
+	a.achados.append(i)
+	a.conta = a.achados.size()
+	gravar()
+	return true
+
+
+func entregar_missao(quem: int) -> bool:
+	if not missao_pronta(quem):
+		return false
+	var m := missao(quem)
+	if m.tipo == "flor":
+		_tirar_flores(m.flor, m.quanto)
+	elif m.tipo == "pastel":
+		cidade.pastel -= m.quanto
+	var a := amigo(quem)
+	a.feitas += 1
+	a.aceita = false
+	a.descansa = true
+	_premiar(m.premio)
+	gravar()
+	return true
+
+
+func _premiar(premio: Dictionary) -> void:
+	ouro += premio.get("ouro", 0)
+	cidade.raras += premio.get("raras", 0)
+	predio.colheita += premio.get("colheita", 0)
+
+
+func ler_papo(quem: int, i: int) -> void:
+	if i not in amigo(quem).lidos:
+		amigo(quem).lidos.append(i)
+		gravar()
+
+
+## O segredo que a pessoa conta agora, ou vazio. `em_volta` diz como está a
+## hora: "noite", "chuva", "sem_estilingue". Cada um vale o prêmio uma vez só.
+func ouvir_segredo(quem: int, em_volta: Array) -> Dictionary:
+	var a := amigo(quem)
+	var g := Amigos.GENTE[quem]
+	for i in g.segredos.size():
+		var s: Dictionary = g.segredos[i]
+		var chegou: bool = s.quando in em_volta or (s.quando == "todos" and range(Amigos.GENTE.size()).all(func(q: int) -> bool: return amigo(q).feitas >= Amigos.GENTE[q].missoes.size()))
+		if i not in a.segredos and a.feitas >= s.desde and chegou:
+			a.segredos.append(i)
+			_premiar(s.premio)
+			gravar()
+			return s
+	return {}
 
 
 ## Um de cada por vez no bolso.
@@ -887,6 +1045,7 @@ func _ler() -> void:
 		if typeof(lembram.get(chave)) == typeof(cidade[chave]):
 			cidade[chave] = lembram[chave]
 	cidade.raras = maxi(0, cidade.raras)
+	cidade.amigos = Amigos.conferir(cidade.amigos)
 	var guardado_skate: Dictionary = cidade.skate
 	cidade.skate = {}
 	for peca in Skate.PECAS:
@@ -946,8 +1105,14 @@ func _ler_predio(c: ConfigFile) -> void:
 			for n: Dictionary in galho.nos:
 				if niveis_lidos.has(n.chave):
 					predio.arvore[n.chave] = clampi(int(niveis_lidos[n.chave]), 0, n.maximo)
+	for tipo in predio.extratos.size():
+		var lidos: Variant = predio.extratos[tipo]
+		predio.extratos[tipo] = range(FLORES.size()).map(func(flor: int) -> int: return maxi(0, int(lidos[flor])) if lidos is Array and flor < lidos.size() else 0)
+	# Quem tinha prensado para ganhar dano fica com um haxixe no lugar.
+	if lido.get("prensado") == true:
+		predio.extratos[0][Flor.CASA] += 1
 	for i in Predio.VAGAS:
-		predio.vitrine[i] = predio.vitrine[i] if predio.vitrine[i] in Flor.values() else -1
+		predio.vitrine[i] = predio.vitrine[i] if predio.vitrine[i] is int and Extracao.valido(predio.vitrine[i]) else -1
 		predio.precos[i] = clampi(int(predio.precos[i]), 0, Predio.PRECOS.size() - 1)
 	if not predio.festa.is_empty() and not predio.festa.has_all(["quem", "flor", "estrelas", "feita"]):
 		predio.festa = {}

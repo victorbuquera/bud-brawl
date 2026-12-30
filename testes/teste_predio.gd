@@ -152,36 +152,145 @@ func _testar_arvore(andar: int) -> void:
 	await foto("arvore_%d_cheia" % andar)
 
 
+## Joga o minigame passo a passo, sem depender do relógio. `capricho` de 0 a 1.
+func _jogar_na_prensa(tipo: int, capricho: float, fotos := "") -> void:
+	var g := loja._prensagem
+	g.set_process(false)
+	loja._vitrine.set_process(false)
+	g.iniciar()
+	var passo := 1.0 / 60.0
+	var batida := 0
+	var tirou := {}
+	for i in 1500:
+		if g.fase == Prensagem.Fase.JOGA:
+			if tipo == Extracao.Tipo.HAXIXE:
+				if batida < Prensagem.BATIDAS and g._t >= Prensagem.hora_da_batida(batida):
+					if batida < roundi(capricho * Prensagem.BATIDAS):
+						g.tocar()
+					batida += 1
+			else:
+				g.segurando = capricho > 0.0 and g.calor < g.meio_da_faixa()
+		g.avancar(passo)
+		loja._vitrine.prensa.avancar(passo)
+		if fotos != "" and not tirou.has(g.fase) and g._t > { Prensagem.Fase.ENCHE: 0.45, Prensagem.Fase.JOGA: 2.1, Prensagem.Fase.APERTA: 0.4, Prensagem.Fase.FIM: 1.6 }.get(g.fase, 99.0):
+			tirou[g.fase] = true
+			await foto("%s_%d" % [fotos, g.fase])
+		if g.fase == Prensagem.Fase.FIM and g._t > 1.7:
+			break
+	g.set_process(true)
+	loja._vitrine.set_process(true)
+	g.desistir()
+	await quadros()
+
+
+func _testar_prensa() -> void:
+	var haxixe := Extracao.codigo(Extracao.Tipo.HAXIXE, Progresso.Flor.INDICA)
+	var rosin := Extracao.codigo(Extracao.Tipo.ROSIN, Progresso.Flor.INDICA)
+	p.guardar_flores(Progresso.Flor.INDICA, 1, 30)
+	loja._na_prensa = Progresso.Flor.INDICA
+	loja._refazer()
+	verificar("o rosin começa trancado", not p.sabe_extrair(Extracao.Tipo.ROSIN) and botao("Ver") != null)
+	var flores: int = p.estoque[Progresso.Flor.INDICA]
+	verificar("prensar abre o minigame", await tocar("Prensar") and loja._prensagem.visible and loja.cuidando())
+	await foto("haxixe_0")
+	loja._prensagem.desistir()
+	verificar("sair antes de começar não gasta nada", p.estoque[Progresso.Flor.INDICA] == flores and p.tem(haxixe) == 0)
+	await tocar("Prensar")
+	await _jogar_na_prensa(Extracao.Tipo.HAXIXE, 1.0, "haxixe")
+	verificar("no ritmo saem três haxixes por três flores", p.tem(haxixe) == 3 and p.estoque[Progresso.Flor.INDICA] == flores - 3)
+	verificar("a prensa mostra o que se ganhou", loja._recado.contains("3 Haxixe de Indica"))
+	await tocar("Prensar")
+	await _jogar_na_prensa(Extracao.Tipo.HAXIXE, 0.0)
+	verificar("errar tudo ainda rende um", p.tem(haxixe) == 4)
+	var antes: Dictionary = p.predio.arvore.duplicate()
+	p.predio.arvore["rosin"] = 1
+	loja._refazer()
+	loja._prensar(Extracao.Tipo.ROSIN)
+	await _jogar_na_prensa(Extracao.Tipo.ROSIN, 1.0, "rosin")
+	verificar("na faixa dourada saem três rosins por cinco flores", p.tem(rosin) == 3 and p.estoque[Progresso.Flor.INDICA] == flores - 11)
+	loja._prensar(Extracao.Tipo.ROSIN)
+	await _jogar_na_prensa(Extracao.Tipo.ROSIN, 0.0)
+	verificar("sem segurar, o rosin rende um", p.tem(rosin) == 4)
+	verificar("extração vale mais que as flores gastas", p.valor(haxixe) * 2 > p.valor(Progresso.Flor.INDICA) * 3 and p.valor(rosin) * 2 > p.valor(Progresso.Flor.INDICA) * 5)
+	await ver(1, "prensa")
+	var vagas: Array = p.predio.vitrine.duplicate()
+	var estava: Dictionary = p.predio.arvore.duplicate()
+	p.predio.arvore["prateleira"] = 2
+	p.predio.vitrine = [haxixe, rosin, Progresso.Flor.INDICA]
+	p.predio.precos = [1, 1, 1]
+	await ver(0, "vitrine", "vitrine_extracoes")
+	var ouro := p.ouro
+	p.predio.vistoria = false
+	p._movimento_da_loja(100.0)
+	verificar("a vitrine vende extração, mais devagar que flor", p.tem(haxixe) == 3 and p.tem(rosin) == 3 and p.ouro > ouro)
+	p.predio.vitrine = vagas
+	p.predio.arvore = antes
+	p.predio.arvore.merge(estava)
+	p.predio.arvore.erase("rosin")
+	p.predio.arvore["prateleira"] = antes.get("prateleira", 0)
+	loja._ir(1, "prensa")
+
+
+func _testar_turma(turma: Turma) -> void:
+	var v := loja._vitrine
+	verificar("os três estão juntos no quarto", turma.pessoas.all(func(b: Boneco) -> bool: return b.is_visible_in_tree()) and not v._bud.visible)
+	for quem in 3:
+		verificar("tocar em %s acha a pessoa certa" % Predio.TURMA[quem].nome, turma.em(v._no_quadro(turma.to_global(turma.pessoas[quem].position + Vector3.UP)), v._no_quadro) == quem)
+	v.set_process(false)
+	turma.calar()
+	turma._monte.assign(range(Turma.CONVERSAS.size()))
+	var falaram := {}
+	var fora := 0
+	var comeu := {}
+	for i in 60 * 260:
+		turma.avancar(1.0 / 60.0, v._no_quadro, v)
+		if turma._falando >= 0:
+			falaram[turma._texto.text] = turma._falando
+			if i % 20 == 0:
+				fora += int(not Rect2(Vector2.ZERO, v.size).encloses(turma._balao.get_rect()))
+		if turma._para >= 0 and turma._voo > Turma.VOO:
+			comeu[turma._para] = true
+	v.set_process(true)
+	verificar("todos conversam, sem repetir logo (%d falas)" % falaram.size(), [0, 1, 2].all(func(q: int) -> bool: return q in falaram.values()) and falaram.size() > 35)
+	verificar("o balão fica sempre dentro da vitrine", fora == 0)
+	verificar("o biscoito chega no Bud e no Ralado", comeu.has(0) and comeu.has(2))
+	turma.calar()
+
+
 func _testar_primeiro() -> void:
 	await ver(1, "quente")
 	loja._ir(1, "prensa")
 	p.guardar_flores(Progresso.Flor.INDICA, 1, 12)
 	loja._refazer()
-	verificar("prensar gasta flores e deixa o dano pronto", await tocar("Prensar") and p.predio.prensado)
-	verificar("a prensa mostra o que se ganhou", loja._recado.contains("+15%"))
-	await ver(1, "prensa")
+	await _testar_prensa()
 	loja._ir(1, "quarto")
 	var antes := loja.clima.parte()
 	verificar("cochilar muda a hora e descansa", await tocar("Cochilar") and loja.clima.parte() != antes and p.predio.cochilou)
 	verificar("a pista do quartinho aparece com o bilhete", await tocar(Predio.PISTAS[0].botao) and p.predio.pistas[0])
-	verificar("ele dorme no sofá e acorda sozinho", loja._vitrine.cochilando() and loja._vitrine._bud.dormindo)
+	verificar("ele dorme no sofá e acorda sozinho", loja._vitrine.cochilando() and loja._vitrine.turma.pessoas.all(func(b: Boneco) -> bool: return b.dormindo))
 	await esperar(Vitrine.COCHILO + 0.3)
 	verificar("acordou e dá para cochilar de novo", not loja._vitrine.cochilando() and botao("Cochilar") != null)
 	var melhorias: Dictionary = p.predio.arvore.duplicate()
 	p.predio.arvore.erase("cida")
 	p.predio.arvore.erase("ralado")
-	loja._vitrine.tocou.emit()
+	loja._vitrine.tocou.emit(0)
 	var apertado := Salas.estado("quarto", p)
 	verificar("sem gente nova, tocar no sofá só avisa", p.predio.quem == 0 and loja._recado != "")
 	p.predio.arvore["cida"] = 1
-	loja._vitrine.tocou.emit()
+	loja._vitrine.tocou.emit(1)
 	verificar("quem se libera faz o quarto crescer", Salas.estado("quarto", p) != apertado)
-	verificar("tocar em quem está no sofá troca quem sai", p.predio.quem == 1 and loja._vitrine._no_corpo == 1)
+	var turma := loja._vitrine.turma
+	verificar("tocar em alguém troca quem sai", p.predio.quem == 1 and turma._quem_vai == 1 and turma.presentes() == [0, 1])
 	await ver(1, "quarto", "sofa_cida")
-	loja._vitrine.tocou.emit()
-	verificar("e volta para o Bud", p.predio.quem == 0 and loja._vitrine._no_corpo == 0)
-	p.predio.arvore = melhorias
+	loja._vitrine.tocou.emit(0)
+	verificar("e volta para o Bud", p.predio.quem == 0 and turma._quem_vai == 0)
+	p.predio.arvore = melhorias.duplicate()
+	p.predio.arvore["cida"] = 1
+	p.predio.arvore["ralado"] = 1
 	await ver(1, "quarto")
+	await _testar_turma(turma)
+	p.predio.arvore = melhorias
+	loja._refazer()
 	await _testar_arvore(1)
 
 
@@ -243,6 +352,19 @@ func _testar_nomes() -> void:
 	verificar("os nomes novos valem na loja e na vitrine", loja._titulo.text == "Toca da Fumaça" and loja._vitrine._letreiros[0].text + loja._vitrine._letreiros[1].text == "TOCA DAFUMAÇA")
 	var lido := Progresso.new(ARQUIVO)
 	verificar("tudo do prédio volta do arquivo", lido.predio == p.predio)
+	verificar("as extrações voltam do arquivo", lido.tem(Extracao.codigo(Extracao.Tipo.ROSIN, Progresso.Flor.INDICA)) > 0)
+	# Um arquivo de antes das extrações, com a prensa usada e a vitrine só de flores.
+	var antigo := ConfigFile.new()
+	antigo.load(ARQUIVO)
+	var dados: Dictionary = antigo.get_value("predio", "dados")
+	dados.erase("extratos")
+	dados["prensado"] = true
+	dados["vitrine"] = [Progresso.Flor.INDICA, -1, 999]
+	antigo.set_value("predio", "dados", dados)
+	antigo.save(ARQUIVO + ".antigo")
+	lido = Progresso.new(ARQUIVO + ".antigo")
+	verificar("progresso antigo abre e troca o prensado por um haxixe", lido.tem(Extracao.codigo(Extracao.Tipo.HAXIXE, Progresso.Flor.CASA)) == 1 and lido.predio.vitrine == [Progresso.Flor.INDICA, -1, -1])
+	DirAccess.remove_absolute(ARQUIVO + ".antigo")
 	await esperar(0.9)
 	await foto("loja_nome_novo")
 

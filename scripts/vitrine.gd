@@ -4,13 +4,14 @@ extends TextureRect
 ## pelo prédio. O desenho das salas novas mora em `salas.gd`.
 ## Tem mundo próprio, para a cidade poder ficar desligada enquanto a loja abre.
 
-signal tocou
+## Tocaram em alguém da turma, no quartinho.
+signal tocou(quem: int)
 signal acordou
 
 const PECAS := "res://modelos/loja/%s"
 ## Em que sala fica cada vaso, na ordem de Predio.Sala.
 const DOS_VASOS: Array[String] = ["quente", "fria", "sol"]
-const NAS_PAREDES := { "prensa": ["PRENSA DO CAIO", Vector3(0, 6.2, -2.7)], "vitrine": ["NOSSAS FLORES", Vector3(0, 6.1, -2.7)] }
+const NAS_PAREDES := { "prensa": ["PRENSA DO CAIO", Vector3(0, 6.95, -2.7)], "vitrine": ["NOSSAS FLORES", Vector3(0, 6.1, -2.7)] }
 ## O modelo e as cores de cada um de Predio.CONVIDADOS.
 const CONVIDADOS: Array[Array] = [
 	[preload("res://modelos/personagem/freguesa.gltf"), { "Skin": "e0a27a", "Pants": "35608f", "Shirt": "8cf07a", "Detail": "ffd23f", "Belt": "5b3a29", "Face": Vizinho.OLHOS, "Hair": "f4f1ea" }],
@@ -27,7 +28,7 @@ const ALTURA_DA_LUZ := 3.62
 const SUBIDA := 2.05
 ## O cochilo: quanto dura e onde nascem os roncos.
 const COCHILO := 4.2
-const RONCO := Vector3(-0.55, 3.0, -0.3)
+const RONCO := Vector3(0.45, 0.5, 0.4)
 
 var _tela := SubViewport.new()
 var _camera := Camera3D.new()
@@ -48,6 +49,9 @@ var hora := 0
 var _janela := Janela.new(Salas.origem("quarto"))
 var _pele := Malha.material()
 var _dormindo := -1.0
+var prensa: Extracao
+var turma: Turma
+var _nome_da_prensa: Label3D
 var _roncos: Array[Label3D] = []
 var _progresso: Progresso
 var _ar := Environment.new()
@@ -64,8 +68,6 @@ var _letreiros: Array[Label3D] = []
 var _precos: Array[Label3D] = []
 var _convidado: Node3D
 var _quem_veio := -1
-## Quem está vestido no boneco: no sofá, quem sai para a rua; no resto, o Bud.
-var _no_corpo := 0
 ## Quando o minigame está aberto, a cena é desenhada no tamanho dele.
 var _palco: Control
 var _planta: Node3D
@@ -104,8 +106,13 @@ func _process(dt: float) -> void:
 	if not is_visible_in_tree():
 		return
 	_tempo += dt
-	_bud.avancar(dt, 0.0, false)
+	if sala == "quarto":
+		turma.avancar(dt, _no_quadro, self)
+	else:
+		_bud.avancar(dt, 0.0, false)
 	_dormir(dt)
+	if prensa != null:
+		prensa.avancar(dt)
 	if _palco != null:
 		return
 	var k := 1.0 - exp(-7.0 * dt)
@@ -133,9 +140,11 @@ func mostrar(qual: String, ja := false) -> void:
 		atualizar(_progresso)
 	_bud.position = Salas.origem(qual) + Salas.BUD[qual][0]
 	_bud.rotation.y = Salas.BUD[qual][1]
-	_bud.sentar(qual == "quarto", true)
+	# No quartinho quem aparece é a turma, com o Bud dela.
+	_bud.visible = qual != "quarto"
+	if turma != null:
+		turma.calar()
 	mouse_filter = Control.MOUSE_FILTER_STOP if qual == "quarto" else Control.MOUSE_FILTER_IGNORE
-	_vestir()
 	# No quartinho a luz da janela também passa pelo corpo dele.
 	_pele.shader = _janela.sala.shader if qual == "quarto" else Malha.SHADER
 	_enquadrar()
@@ -167,11 +176,11 @@ func _enquadrar() -> void:
 	_alvo_ate = o + Vector3(0, lerpf(3.9, 1.85, larga) + folga.x, -0.6)
 
 
-## No quartinho dá para tocar em quem está no sofá.
+## No quartinho dá para tocar em cada um da turma.
 func _gui_input(evento: InputEvent) -> void:
 	if sala == "quarto" and evento is InputEventMouseButton and evento.pressed and evento.button_index == MOUSE_BUTTON_LEFT:
 		accept_event()
-		tocou.emit()
+		tocou.emit(turma.em(evento.position, _no_quadro))
 
 
 func cochilando() -> bool:
@@ -182,12 +191,13 @@ func cochilando() -> bool:
 ## Quem chama já acertou a hora; aqui é só a imagem.
 func cochilar() -> void:
 	_dormindo = 0.0
-	_bud.dormindo = true
+	turma.dormir(true)
 
 
 func _largar_o_sono() -> void:
 	_dormindo = -1.0
-	_bud.dormindo = false
+	if turma != null:
+		turma.dormir(false)
 	for z in _roncos:
 		z.hide()
 
@@ -201,12 +211,14 @@ func _dormir(dt: float) -> void:
 	_dormindo += dt
 	# A hora já é a de depois: volta uma e vem vindo.
 	_pintar_a_hora(hora - 1.0 + smoothstep(0.5, COCHILO - 0.5, _dormindo))
-	_bud.dormindo = _dormindo < COCHILO - 0.7
+	var dormem := _dormindo < COCHILO - 0.7
+	turma.dormir(dormem)
+	var gente := turma.presentes()
 	for i in _roncos.size():
 		var parte := fposmod(_dormindo * 0.6 - i / 3.0, 1.0)
 		var z := _roncos[i]
-		z.visible = _dormindo * 0.6 > i / 3.0 and _bud.dormindo
-		z.position = RONCO + Vector3(0.5 * parte + 0.15 * sin(parte * 9.0), 1.7 * parte, 0)
+		z.visible = _dormindo * 0.6 > i / 3.0 and dormem
+		z.position = turma.cabeca(gente[i % gente.size()]) + RONCO + Vector3(0.5 * parte + 0.15 * sin(parte * 9.0), 1.7 * parte, 0)
 		z.scale = Vector3.ONE * (0.5 + 0.7 * parte)
 		z.modulate.a = smoothstep(0.0, 0.15, parte) * (1.0 - smoothstep(0.7, 1.0, parte))
 		z.outline_modulate.a = z.modulate.a
@@ -221,16 +233,15 @@ func _pintar_a_hora(instante: float) -> void:
 		_pele.set_shader_parameter(nome, _janela.sala.get_shader_parameter(nome))
 
 
-func _vestir() -> void:
-	var quem: int = _progresso.predio.quem if _progresso != null and sala == "quarto" else 0
-	if quem != _no_corpo:
-		_no_corpo = quem
-		_bud.vestir(Predio.TURMA[quem])
+## Um ponto do mundo, em pontos deste quadro.
+func _no_quadro(ponto: Vector3) -> Vector2:
+	return na_tela(ponto) * size
 
 
 func atualizar(progresso: Progresso) -> void:
 	_progresso = progresso
-	_vestir()
+	if turma != null:
+		turma.atualizar(progresso)
 	# A Quantum Board toma o lugar das lâmpadas velhas.
 	_lampadas.visible = progresso.nivel("quantum") == 0
 	for chave: String in _objetos:
@@ -288,7 +299,7 @@ func _escrever(p: Progresso) -> void:
 		_letreiros[i].font_size = mini(110, 1210 / maxi(1, linhas[i].length()))
 	for i in _precos.size():
 		var flor: int = p.predio.vitrine[i]
-		_precos[i].text = "" if i >= p.vagas() else "Vazio" if flor < 0 else "Escondido" if p.predio.escondido else "Acabou" if p.estoque[flor] == 0 else "%d de ouro" % p.preco_na_vitrine(i)
+		_precos[i].text = "" if i >= p.vagas() else "Vazio" if flor < 0 else "Escondido" if p.predio.escondido else "Acabou" if p.tem(flor) == 0 else "%d de ouro" % p.preco_na_vitrine(i)
 
 
 ## O convidado da festa em pessoa, enquanto o pedido dele vale.
@@ -343,10 +354,27 @@ func aproximar(palco: Control) -> Node3D:
 	return _planta
 
 
+## Chega perto da prensa, no minigame dela.
+func aproximar_da_prensa(palco: Control) -> void:
+	if sala != "prensa":
+		mostrar("prensa", true)
+	for outra: String in _salas:
+		_salas[outra].visible = outra == sala
+	# O quadro do minigame ficaria em cima do letreiro.
+	_nome_da_prensa.hide()
+	_palco = palco
+	palco.resized.connect(_medir)
+	_medir()
+
+
 func afastar() -> void:
+	if _nome_da_prensa != null:
+		_nome_da_prensa.show()
 	_palco.resized.disconnect(_medir)
 	_palco = null
-	_planta.queue_free()
+	if _planta != null:
+		_planta.queue_free()
+		_planta = null
 	for luz: Node3D in [_placas, _lampadas]:
 		luz.position.y = 0.0
 	mostrar(sala, true)
@@ -374,6 +402,9 @@ func _medir() -> void:
 			_olho = _olho_ate
 			_alvo = _alvo_ate
 			_camera.look_at_from_position(_olho, _alvo)
+		elif sala == "prensa":
+			var longe := maxf(6.4, 7.4 * lugar.x / lugar.y) / (2.0 * tan(deg_to_rad(_camera.fov * 0.5)))
+			_camera.look_at_from_position(Salas.origem(sala) + Vector3(0, 3.7, longe), Salas.origem(sala) + Vector3(0, 2.6, 0.3))
 		else:
 			var longe := maxf(4.5, 7.2 * lugar.x / lugar.y) / (2.0 * tan(deg_to_rad(_camera.fov * 0.5)))
 			_camera.look_at_from_position(Salas.origem(sala) + Vector3(0, 3.8, longe), Salas.origem(sala) + Vector3(0, 2.95, -0.7))
@@ -394,7 +425,15 @@ func _montar(qual: String) -> void:
 		Salas.fixo(m, qual)
 		_figura(m.pronta(), _janela.sala if qual == "quarto" else _pintado, no)
 		_vivos[qual] = _figura(null, _pintado, no)
+	if qual == "prensa":
+		prensa = Extracao.new()
+		prensa.position = Vector3(0, 0, -0.6)
+		no.add_child(prensa)
+		prensa.montar(_pintado)
 	if qual == "quarto":
+		turma = Turma.new()
+		no.add_child(turma)
+		turma.montar(_pele, self)
 		var vidro := QuadMesh.new()
 		vidro.size = Janela.VIDRO
 		_figura(vidro, _janela.vidro, no).position = Janela.MEIO + Vector3(0, 0, 0.15)
@@ -402,7 +441,10 @@ func _montar(qual: String) -> void:
 			_roncos.append(_letreiro("Z", RONCO, Color("fff4ec"), Color("3b2f5c"), no))
 			_roncos[i].hide()
 	if NAS_PAREDES.has(qual):
-		_letreiro(NAS_PAREDES[qual][0], NAS_PAREDES[qual][1], Color("ffd23f"), Color("4a2c4a"), no).font_size = 80
+		var nome := _letreiro(NAS_PAREDES[qual][0], NAS_PAREDES[qual][1], Color("ffd23f"), Color("4a2c4a"), no)
+		nome.font_size = 80
+		if qual == "prensa":
+			_nome_da_prensa = nome
 	if qual == "vitrine":
 		for x in Salas.FLORES_DA_VAGA:
 			var l := _letreiro("", Vector3(x, 1.0, 0.0), Color("fff4ec"), Color("21182f"), no)

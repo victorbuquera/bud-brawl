@@ -369,7 +369,7 @@ func _aplicar_melhorias() -> void:
 	jogador.nado = progresso.do_aquario("passo") + 0.02 * progresso.arvore("vento") + (0.0 if passeando else progresso.quem_vai().passo - 1.0)
 	jogador.recarga_total = Jogador.RECARGA_ESQUIVA * (1.0 - 0.08 * progresso.nivel("esquiva")) * (1.0 - progresso.do_aquario("esquiva")) * (1.0 - 0.1 * bonus.get("molas", 0))
 	horda.definir_fator_dano(1.0 + 0.05 * progresso.nivel("dano") + progresso.do_aquario("dano") + 0.08 * bonus.get("adubo", 0) \
-		+ 0.04 * progresso.arvore("prensa") + (Predio.DANO_DA_PRENSA if progresso.predio.prensado else 0.0))
+		+ 0.04 * progresso.arvore("prensa"))
 
 
 func ganhar_bonus(chave: String) -> void:
