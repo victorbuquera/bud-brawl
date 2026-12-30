@@ -329,6 +329,16 @@ Na chuva, Vaso regado e Adubação valem mesmo sem o Regador, e o choque dobrado
 - **Óculos escuros:** o Ralado dá os primeiros a quem já caiu numa blitz com 30% de vermelho ou mais; antes disso, eles nem aparecem na lista dele. Os outros dois estilos custam 60 de ouro cada, só mudam a aparência e depois se trocam de graça. Põe e tira no olho do alto da tela, ou na tecla G.
 - **Passos:** na partida há três pisos com som próprio (rua, calçada e grama); não muda nada no jogo.
 
+## Bar do Arlindo e temporal
+
+- **Telhado:** cobre o balcão e as mesas e fica quase transparente quando Bud chega perto. Debaixo dele não chove.
+- **Mesas:** três, com cadeiras. Sentado, Bud ouve a conversa de quem está no bar. Café: 5 de ouro, só pelo gosto. Pastel: 8 de ouro, o mesmo lanche da barraca.
+- **À noite** estão no bar o Seu Tonho, o Professor Osvaldo, o Zé Bota, o Tião e o Arlindo.
+- **Temporal:** a cada virada do tempo na cidade, 1 chance em 10 de vir chuva ou vento muito fortes, por 60 segundos. Quem está na rua corre para o bar.
+- **No vento:** guarda-sóis e copo voam e seis peças de xadrez caem. Catar todas rende 20 de ouro.
+- **Na chuva:** a luz pisca e há três goteiras. Passar em cada uma põe o balde; as três rendem 20 de ouro.
+- Cada ajuda paga uma vez por partida jogada.
+
 ## Amigos da cidade: missões e segredos
 
 - **Quem são:** Seu Tonho (Dominó), Lila (Banca) e Jurema (Horta). Cada missão feita acende um dos quatro corações e abre assuntos novos. Depois de entregar uma, a próxima só vem após uma partida.

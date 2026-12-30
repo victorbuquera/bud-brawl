@@ -11,6 +11,9 @@ const DURACAO: Array[float] = [0.0, 22.0, 14.0, 10.0, 18.0]
 ## Para a frase da carta: "Mais rápida na chuva".
 const QUANDO: Array[String] = ["", "na chuva", "na ventania", "na chuva de moedas", "no solzão"]
 const PINGOS := 260
+## Só na cidade: de vez em quando o tempo vira temporal, de chuva ou de vento.
+const CHANCE_DE_TEMPORAL := 0.1
+const DURA_O_TEMPORAL := 60.0
 const LADO := 26.0
 const ENTRE_RAJADAS := 1.7
 const ENTRE_MOEDAS := 0.3
@@ -26,6 +29,8 @@ enum Parte { MANHA, TARDE, NOITE }
 
 var jogo: Principal
 var tipo := Tipo.NADA
+## Chuva ou vento muito fortes, só no passeio.
+var temporal := false
 var resta := 0.0
 var _espera := PRIMEIRO
 var _batida := 0.0
@@ -81,6 +86,8 @@ func _ready() -> void:
 
 func limpar() -> void:
 	tipo = Tipo.NADA
+	temporal = false
+	cobrir(Rect2())
 	resta = 0.0
 	_espera = PRIMEIRO
 	_forca = 0.0
@@ -197,18 +204,40 @@ func passear(dt: float) -> bool:
 	hora = fmod(hora + dt, DIA + NOITE)
 	noite = parte() == Parte.NOITE
 	dourado = move_toward(dourado, float(parte() == Parte.TARDE), dt * 0.4)
-	_escurecer(move_toward(escuro, float(noite), dt * 0.4))
+	# No temporal o céu fecha, mesmo de dia.
+	_escurecer(move_toward(escuro, maxf(float(noite), 0.55 if temporal else 0.0), dt * 0.4))
 	resta -= dt
 	var virou := resta <= 0.0 or (noite and tipo == Tipo.SOL)
 	if virou:
 		var outros := [Tipo.NADA, Tipo.CHUVA, Tipo.VENTANIA, Tipo.SOL].filter(func(t: Tipo) -> bool: return t != tipo and not (noite and t == Tipo.SOL))
 		tipo = outros.pick_random()
 		resta = randf_range(50.0, 80.0)
+		temporal = false
+		if randf() < CHANCE_DE_TEMPORAL:
+			armar_temporal([Tipo.CHUVA, Tipo.VENTANIA].pick_random())
 	# Na cidade as folhas voam junto com a rajada que se ouve.
 	if ventania.subiu() and tipo == Tipo.VENTANIA:
 		_ventar(jogo.jogador.plano())
+	if temporal and tipo == Tipo.VENTANIA:
+		_batida -= dt
+		if _batida <= 0.0:
+			_batida = 0.3
+			_ventar(jogo.jogador.plano())
 	_mostrar(dt)
+	if temporal and tipo == Tipo.CHUVA:
+		chuvarada.aperto = 1.0
 	return virou
+
+
+func armar_temporal(qual: Tipo) -> void:
+	tipo = qual
+	temporal = true
+	resta = DURA_O_TEMPORAL
+
+
+## Debaixo deste retângulo de chão a chuva não cai.
+func cobrir(teto: Rect2) -> void:
+	_material.set_shader_parameter("teto", Vector4(teto.position.x, teto.position.y, teto.end.x, teto.end.y))
 
 
 func _ventar(centro: Vector2) -> void:

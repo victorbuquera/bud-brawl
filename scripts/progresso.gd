@@ -43,6 +43,9 @@ const FLORES_DA_TROCA := 2
 const TROCAS_DE_PARCEIRO := 3
 const LANCHES: Array[String] = ["pastel", "picole"]
 const PRECO_LANCHE := 8
+const PRECO_CAFE := 5
+## Ajudar no temporal: uma vez de cada jeito por partida jogada.
+const PAGA_DO_TEMPORAL := 20
 const FLORES_DA_SEMENTE := 3
 ## Quem ouviu o violão começa a partida seguinte com esta vida a mais.
 const VIDA_DO_ASTRAL := 20
@@ -91,7 +94,7 @@ var cidade := { "pedido": {}, "atendidos": 0, "troca": {}, "trocas": 0, "duelo":
 	"skate": { "shape": 0, "eixos": 0, "rodas": 0 }, "pintura": 0, "pinturas": 1,
 	"vara": 0, "isca": 0, "iscas": [0, 0, 0], "peixes": {}, "raros": 0, "pescados": 0, "peca_trocada": false, "recorde_cesta": 0, "recorde_balanco": 0, "recorde_amarelinha": 0, "recorde_gangorra": 0, "ordem": 0, "arremessou": false, "aquario": [], "sem_estilingue": false,
 	"pastel": 0, "picole": 0, "larica": [], "dicas": [false, false], "nando_quer": -1, "trocou_semente": false,
-	"ronda": -1, "blitz": false, "astral": false, "formigas": false, "amigos": Amigos.conferir(null),
+	"ronda": -1, "blitz": false, "astral": false, "formigas": false, "pecas_catadas": false, "baldes_postos": false, "amigos": Amigos.conferir(null),
 	"olho": 0.0, "flagrado": false, "oculos": 0, "estilo": 0, "de_oculos": false,
 	"celular": Highphone.conferir(null), "salvos": {} }
 ## O prédio. `colheita` é a moeda das árvores, guardada até quando se perde.
@@ -390,6 +393,8 @@ func fechar_partida(ganho: int, segundos: float, colhido := 0, entregas := 0) ->
 	cidade.blitz = false
 	cidade.astral = false
 	cidade.formigas = false
+	cidade.pecas_catadas = false
+	cidade.baldes_postos = false
 	cidade.olho = 0.0
 	for quem in Amigos.GENTE.size():
 		var antes := missao_pronta(quem)
@@ -879,6 +884,24 @@ func comprar_lanche(qual: String) -> bool:
 	if cidade[qual] > 0 or not _pagar(PRECO_LANCHE):
 		return false
 	cidade[qual] = 1
+	gravar()
+	return true
+
+
+## O café do Arlindo é só pelo gosto.
+func pedir_cafe() -> bool:
+	if not _pagar(PRECO_CAFE):
+		return false
+	gravar()
+	return true
+
+
+## `qual` é "pecas_catadas" ou "baldes_postos".
+func ajudar_no_temporal(qual: String) -> bool:
+	if cidade[qual]:
+		return false
+	cidade[qual] = true
+	ouro += PAGA_DO_TEMPORAL
 	gravar()
 	return true
 

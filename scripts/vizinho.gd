@@ -72,6 +72,14 @@ func acordar() -> void:
 	_tocador.play("Idle")
 
 
+## Para quem sai correndo do temporal.
+func correr(sim: bool) -> void:
+	var qual := "Run" if sim and _tocador.has_animation("Run") else "Idle"
+	if _tocador.current_animation != qual:
+		_tocador.get_animation(qual).loop_mode = Animation.LOOP_LINEAR
+		_tocador.play(qual, 0.2)
+
+
 func dormir() -> void:
 	rotation.y = _frente
 	_tocador.stop()

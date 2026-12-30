@@ -766,6 +766,26 @@ func _arquibancada() -> void:
 	placar.modulate = Tela.OURO
 
 
+## Mesa de toalha, com três cadeiras de encosto. A do oeste é a do Bud.
+func _mesa_de_bar(p: Vector3, toalha: Color) -> void:
+	var m := _em(p)
+	m.vara(Vector3.ZERO, Vector3(0, 0.74, 0), 0.1, 0.1, 8, MADEIRA.darkened(0.3))
+	m.vara(Vector3(0, 0.72, 0), Vector3(0, 0.82, 0), 0.74, 0.74, 14, MADEIRA.lightened(0.2))
+	m.vara(Vector3(0, 0.815, 0), Vector3(0, 0.835, 0), 0.54, 0.54, 14, toalha)
+	for lado: Vector3 in Bar.CADEIRAS:
+		var o := lado * Bar.CADEIRA
+		var atravessado := Vector3(lado.z, 0, lado.x).abs()
+		m.caixa(o + Vector3(0, 0.41, 0), Vector3(0.52, 0.08, 0.52), MADEIRA)
+		for x: float in [-0.2, 0.2]:
+			for z: float in [-0.2, 0.2]:
+				m.caixa(o + Vector3(x, 0.19, z), Vector3(0.07, 0.38, 0.07), MADEIRA.darkened(0.25))
+		var costas := o + lado * 0.25
+		for x: float in [-0.21, 0.21]:
+			m.caixa(costas + atravessado * x + Vector3(0, 0.72, 0), Vector3(0.07, 0.56, 0.07), MADEIRA.darkened(0.25))
+		m.caixa(costas + Vector3(0, 0.95, 0), lado.abs() * 0.07 + atravessado * 0.52 + Vector3(0, 0.2, 0), MADEIRA)
+	_bloquear(p, 0.8, 0.8)
+
+
 ## O bar do Seu Arlindo: balcão de madeira, prateleira de garrafas e mesinhas.
 func _bar() -> void:
 	for i in 14:
@@ -774,8 +794,6 @@ func _bar() -> void:
 	var m := _em(Vector3(-1.5, 0, -3.0))
 	m.caixa(Vector3(0, 0.55, 0), Vector3(4.0, 1.1, 1.2), escura)
 	m.caixa(Vector3(0, 1.13, 0), Vector3(4.2, 0.1, 1.4), MADEIRA.lightened(0.2))
-	for x: float in [-1.9, 1.9]:
-		m.caixa(Vector3(x, 1.2, -0.5), Vector3(0.12, 2.4, 0.12), escura)
 	# Garrafas em cima do balcão e a torneira de chope.
 	for i in 6:
 		var o := Vector3(-1.6 + i * 0.34, 1.18, -0.15)
@@ -788,13 +806,15 @@ func _bar() -> void:
 		m.vara(Vector3(x, 1.18, 0.35), Vector3(x, 1.42, 0.35), 0.1, 0.12, 7, Tela.OURO)
 		m.vara(Vector3(x, 1.42, 0.35), Vector3(x, 1.5, 0.35), 0.13, 0.13, 7, BRANCO)
 	_bloquear(Vector3(-1.5, 0, -3.0), 2.1, 0.7)
-	_toldo(Vector3(-1.5, 2.45, -3.4), 0.0, 8, VERMELHO, BRANCO)
-	_letreiro("BAR DO ARLINDO", Vector3(-1.5, 3.1, -3.8), 0.0075)
-	_mesa(Vector3(-2.5, 0, 0.6), Tela.OURO, false)
-	_mesa(Vector3(1.4, 0, 0.2), VERMELHO, false)
-	_mesa(Vector3(-0.6, 0, 3.1), Tela.OURO, false)
-	_vaso(Vector3(3.7, 0, -3.6))
-	_vaso(Vector3(3.7, 0, 3.6))
+	for i in Bar.MESAS.size():
+		_mesa_de_bar(Bar.MESAS[i], VERMELHO if i == 1 else Tela.OURO)
+	# Os esteios do telhado; o telhado em si é do `Bar`, que o deixa transparente.
+	for p: Vector3 in Bar.ESTEIOS:
+		var esteio := _em(p)
+		esteio.vara(Vector3.ZERO, Vector3(0, Bar.ALTURA, 0), 0.1, 0.09, 8, escura)
+		_bloquear(p, 0.12, 0.12)
+	_vaso(Vector3(3.2, 0, -3.2))
+	_vaso(Vector3(3.7, 0, 3.4))
 	_lixeira(Vector3(1.3, 0, -3.3), escura)
 
 

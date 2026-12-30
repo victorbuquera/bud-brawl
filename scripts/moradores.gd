@@ -36,7 +36,7 @@ const GENTE: Array[Dictionary] = [
 		"modelo": preload("res://modelos/personagem/freguesa.gltf"),
 		"cores": { "Skin": "7a4e34", "Pants": "2b2636", "Shirt": "e8505b", "Detail": "fff4ec", "Belt": "2b2636", "Face": Vizinho.OLHOS, "Hair": "2b1d1a" } },
 	{ "chave": "osvaldo", "nome": "Professor Osvaldo", "quem": "Aposentado, entende de plantas raras e desconfia da Ordem.",
-		"rotina": ["no jardim", "na feira", "em casa, lendo"],
+		"rotina": ["no jardim", "na feira", "no bar, com o Tonho"],
 		"fala": "Cuidado onde pisa. Essa muda é mais velha que você.",
 		"ama": "sementes raras", "odeia": "plantas pisadas",
 		"modelo": preload("res://modelos/personagem/engravatado.gltf"),
@@ -62,20 +62,20 @@ const PONTOS := {
 	"nina": [FORA, Vector3(-13.6, 0, 13.6), Vector3(-13.6, 0, 13.6)],
 	"arlindo": [Vector3(-12.8, 0, -31.6), Vector3(-12.8, 0, -31.6), Vector3(-12.8, 0, -31.6)],
 	"duda": [FORA, FORA, Vector3(-12.2, 0, 14.0)],
-	"osvaldo": [Vector3(32.8, 0, -10.4), Vector3(-9.2, 0, 33.6), FORA],
+	"osvaldo": [Vector3(32.8, 0, -10.4), Vector3(-9.2, 0, 33.6), Vector3(-6.9, 0, -28.4)],
 }
 
 
 ## Para onde vão, à noite, os vizinhos que já moravam na cidade. De dia ficam
 ## onde sempre estiveram. Seu Tonho joga xadrez no bar.
 const NOITE := {
-	"ze": Vector3(-10.9, 0, -29.4),
+	"ze": Vector3(-10.5, 0, -29.0),
 	"caio": FORA,
 	"tonho": Vector3(-8.4, 0, -30.9),
 	"lila": Vector3(-7.0, 0, 13.6),
 }
 ## Em cima de qual mesa do bar fica o tabuleiro.
-const XADREZ := Vector3(-8.6, 0.82, -29.8)
+const XADREZ := Vector3(-8.6, 0.84, -29.8)
 
 
 ## O tabuleiro do Seu Tonho, com uma partida pela metade.
