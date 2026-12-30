@@ -140,10 +140,12 @@ Botão para usar **enquanto se anda** no celular não pode ser `Button`, que só
 
 ## Testes
 
+Só uma parte: `teste_parte.gd -- sons` (comando no [AGENTS.md](../AGENTS.md)); `tela-e-som` roda todas.
+
 - `_testar_sons()`: todo som da tabela carrega, descanso, pico, menu, canais separados e chuva.
 - `_testar_vento()`, `_testar_chao()` e `_testar_latido()`: vento, passos, rodas e latido.
 - `_testar_jardinagem()`: música no aperto e arma em alta. `_testar_poderes_e_fusoes()`: fichas de poder.
 - `_testar_pausa()`: Esc, encerrar em dois toques, sair do jogo e botão voltar.
 - `_testar_ouro_visivel()`: ouro somado em cima do Bud. `_testar_novidades()`: números de dano, barra do chefe e ícone próprio de 16 armas.
-- `_testar_melhorias()`: cartas cheias cabem na tela. `_rodar()`: escolha das cartas e modo teste.
+- `_testar_melhorias()`: cartas cheias cabem na tela. `_testar_cartas()`: escolha das cartas. `_testar_horda()`: modo teste.
 - As fotos vão para `user://capturas`. Nenhum teste julga se um som é agradável: isso pede ouvir.

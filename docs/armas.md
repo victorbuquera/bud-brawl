@@ -158,6 +158,8 @@ Como a arma nova das cartas, mas **fora** de `por_achar`: ela entra em `Predio.T
 
 ## Testes
 
+Só uma parte: `teste_parte.gd -- combos` (comando no [AGENTS.md](../AGENTS.md)); `armas` roda todas.
+
 Em `testes/teste_jogo.gd`:
 - `_testar_melhorias()`: toda carta melhora algo, e as 17 armas ferem no nível máximo.
 - `_testar_novidades()` e `_icones_diferentes()`: ícones, Isqueiro e fusão em chamas.
@@ -166,5 +168,5 @@ Em `testes/teste_jogo.gd`:
 - `_testar_jardinagem()`: armas de planta, combos delas e ritmo na chuva.
 - `_testar_eventos_novos()`: toda arma tem um clima; Regador e Gambiarra.
 - `_testar_armas_e_itens()`: combos do Cachimbo, Ventilador e todas as armas juntas.
-- `_testar_novos_inimigos()`: a Boca Seca murcha as plantas. `_rodar()`: Estilingue, Folha e cartas.
+- `_testar_novos_inimigos()`: a Boca Seca murcha as plantas. `_testar_controles()`, `_testar_cartas()` e `_testar_horda()`: Estilingue, Folha e cartas.
 - Regras da horda sem o Godot: `native/testes/teste_nucleo.cpp`.

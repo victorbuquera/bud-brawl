@@ -1324,7 +1324,7 @@ func _testar_cruzamento() -> void:
 	jogo.reiniciar()
 
 
-func _testar_bairro(passeio: Passeio) -> void:
+func _testar_ruas(passeio: Passeio) -> void:
 	# A ronda e os eventos vêm na sorte: cada um tem o seu teste, sem atrapalhar os outros.
 	passeio.viatura.falta = 9999.0
 	passeio.piquenique._espera = 9999.0
@@ -1385,6 +1385,11 @@ func _testar_bairro(passeio: Passeio) -> void:
 	jogo.jogador.position = Vector3(-30, 0, -6.6)
 	await _quadros_do_jogo()
 	await foto("cidade_reciclagem")
+
+
+func _testar_bairro(passeio: Passeio) -> void:
+	await _testar_ruas(passeio)
+	var cachorro: Cachorro = passeio.figurantes[0]
 	await _testar_cavar(passeio, cachorro)
 	await _testar_latido(passeio, cachorro)
 	await _testar_bola(passeio, cachorro)
@@ -1397,6 +1402,8 @@ func _testar_bairro(passeio: Passeio) -> void:
 	await _testar_chao(passeio)
 	await _testar_basquete(passeio)
 	await _testar_turma(passeio)
+	await _testar_piquenique(passeio)
+	await _testar_ronda(passeio)
 	await _testar_aquario(passeio)
 	await _testar_pulo(passeio)
 	await _testar_mapinha(passeio)
@@ -2002,8 +2009,6 @@ func _testar_turma(passeio: Passeio) -> void:
 	var de := passeio._nuvens._proxima
 	await esperar(6.5)
 	verificar("eles soltam fumaça", passeio._nuvens._proxima != de)
-	await _testar_piquenique(passeio)
-	await _testar_ronda(passeio)
 
 
 func _testar_piquenique(passeio: Passeio) -> void:
@@ -2836,10 +2841,11 @@ func _testar_fechar_no_meio() -> void:
 	jogo.encerrar()
 	jogo.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
 	volta = Progresso.new(ARQUIVO)
-	verificar("ir, voltar e terminar conta uma vez só", p.ouro == juntou - 60 and volta.ouro == p.ouro and volta.predio.colheita == p.predio.colheita and volta.vasos[0].falta == p.vasos[0].falta)
+	verificar("ir, voltar e terminar conta uma vez só", p.ouro == juntou - 60 and volta.ouro == p.ouro and volta.predio.colheita == p.predio.colheita and is_equal_approx(volta.vasos[0].falta, p.vasos[0].falta))
+	# O arquivo guarda o número com a última casa arredondada: comparar com folga.
 	jogo.passear()
 	jogo.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
-	verificar("sair no passeio não conta como partida", Progresso.new(ARQUIVO).vasos[0].falta == p.vasos[0].falta)
+	verificar("sair no passeio não conta como partida", is_equal_approx(Progresso.new(ARQUIVO).vasos[0].falta, p.vasos[0].falta))
 	jogo.pausa_ao_sair = false
 	jogo.progresso = Progresso.new()
 	jogo.reiniciar()
@@ -3046,7 +3052,7 @@ func _testar_tecla(codigo: Key, rumo: Vector2) -> Dictionary:
 	return { "tecla %s anda para %s" % [OS.get_keycode_string(codigo), rumo]: andou.length() > 0.8 and andou.normalized().dot(rumo) > 0.99 }
 
 
-func _rodar() -> void:
+func _abrir_o_jogo() -> void:
 	# O mouse de quem usa o PC não pode interferir nos toques simulados.
 	root.mouse_passthrough = true
 	root.unfocusable = true
@@ -3054,6 +3060,8 @@ func _rodar() -> void:
 	root.add_child(jogo)
 	await esperar(0.5)
 
+
+func _testar_controles() -> void:
 	var escala := Vector2(root.size) / root.get_visible_rect().size
 	var centro := Vector2(270, 600) * escala
 	var perdeu := [false]
@@ -3092,6 +3100,9 @@ func _rodar() -> void:
 	await esperar(0.2)
 	verificar("encostar na folha equipa a folha", jogo.armas.size() == 2 and jogo.itens.is_empty())
 
+
+func _testar_cartas() -> void:
+	var escala := Vector2(root.size) / root.get_visible_rect().size
 	jogo.reiniciar()
 	jogo.pegar_item(jogo.itens[0])
 	jogo.horda.soltar_gema(jogo.jogador.plano(), Principal.experiencia_para_subir(1))
@@ -3143,8 +3154,12 @@ func _rodar() -> void:
 	mouse(Vector2(270, 100) * escala, false)
 	jogo.reiniciar()
 	verificar("reiniciar zera nível e evoluções", jogo.nivel == 1 and jogo.armas[0].nivel == 0 and jogo.jogador.chinelo == 0)
-	jogo._pegar_tudo()
 
+
+func _testar_horda() -> void:
+	var escala := Vector2(root.size) / root.get_visible_rect().size
+	jogo.reiniciar()
+	jogo._pegar_tudo()
 	var base := Basis(Vector3.UP, 0.7)
 	var ponta := Vector2(0.3, 0.9)
 	var g := base * Vector3(ponta.x, 0, ponta.y)
@@ -3189,6 +3204,23 @@ func _rodar() -> void:
 	jogo.definir_teste(false)
 	await esperar(0.5)
 	verificar("voltar reinicia a horda normal", jogo.horda.total() < 30 and jogo.armas.size() == 1)
+
+
+func _fotografar_folha() -> void:
+	jogo.reiniciar()
+	jogo._pegar_tudo()
+	for n in Folha.NIVEIS.size():
+		jogo._folha().definir_nivel(n)
+		await process_frame
+		await foto("folha_%d" % n)
+
+
+## A rodada completa. Para testar só uma parte: teste_parte.gd.
+func _rodar() -> void:
+	await _abrir_o_jogo()
+	await _testar_controles()
+	await _testar_cartas()
+	await _testar_horda()
 	_testar_heroi_e_cidade()
 	_testar_animacoes()
 	await _testar_dichavador()
@@ -3210,11 +3242,6 @@ func _rodar() -> void:
 	await _testar_sons()
 	await _testar_novidades()
 	await _testar_armas_e_itens()
-	jogo.reiniciar()
-	jogo._pegar_tudo()
-	for n in Folha.NIVEIS.size():
-		jogo._folha().definir_nivel(n)
-		await process_frame
-		await foto("folha_%d" % n)
+	await _fotografar_folha()
 	print("%d falha(s)" % falhas)
 	quit(1 if falhas else 0)

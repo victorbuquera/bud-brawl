@@ -191,6 +191,8 @@ São gravados pelo nome: a `chave` das melhorias, a `chave` da árvore do prédi
 
 ## Testes
 
+Só uma parte: `teste_parte.gd -- ganhos` (comando no [AGENTS.md](../AGENTS.md)); `loja-e-estufa` roda todas.
+
 - `_testar_loja()`: compra, plantio, ida e volta do arquivo, estrelas, melhorias na partida, móveis e tamanho da tela. Chama `_testar_cuidado()`, o minigame inteiro.
 - `_testar_cruzamento()`: liberação aos poucos, receitas, poderes das híbridas e progresso antigo.
 - `_testar_loja_na_pausa()`: compra no meio da partida e ouro sem pagar duas vezes.
