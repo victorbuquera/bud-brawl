@@ -61,6 +61,11 @@ const PULINHO := 0.3
 const FOLGA := 1.4
 const FOLGA_MINIMA := 0.5
 
+## O jardim da música: o lado do Caramelo, a partir do pé da gangorra; o do Bud é
+## o espelho. Atrás e dos lados, onde a pista de notas não tapa.
+const CANTEIRO: Array[Vector2] = [Vector2(0.35, -1.0), Vector2(0.95, -1.35), Vector2(1.45, -0.85), Vector2(1.95, -1.3), Vector2(2.1, -0.6), Vector2(2.2, 0.15), Vector2(2.05, 0.85)]
+const FOLHAS_SECAS: Array[Color] = [Color("8a6238"), Color("b98a4a")]
+
 const CORES: Array[Color] = [Color("ffd23f"), Color("ff5d73"), Color("5fd0ff"), Color("7ed957")]
 const ICONE := preload("res://icones/parquinho.svg")
 
@@ -102,6 +107,14 @@ var _embalo := 0.0
 var _batida := 0.0
 var _atraso := 0.0
 var _rota := PackedVector3Array()
+## O mundo responde à música: um lado do jardim para cada pista, quanto cada
+## planta já cresceu, quem foi lançado e o tranco de quem errou.
+var _jardim: Array[MeshInstance3D] = []
+var _verde: Array[float] = [0.0, 0.0]
+var _cresceu: Array[float] = []
+var _lance: Array[float] = [0.0, 0.0]
+var _tranco := 0.0
+var _por_nota: Array[float] = [0.0, 0.0]
 var ritmo: Ritmo
 var mestre: Mestre
 ## Amarelinha.
@@ -137,6 +150,15 @@ func montar() -> void:
 		g.vara(Vector3(x, 0.5, -0.3), Vector3(x, 0.5, 0.3), 0.04, 0.04, 5, Bairro.AZUL)
 	_tabua = _peca(g, QUADRA + PIVO)
 	_tabua.rotation.z = SOBE
+	for i in CANTEIRO.size() * 2:
+		var v := Malha.new()
+		Planta.muda(v, [4, 1, 6, 3, 5, 8, 7][i % CANTEIRO.size()])
+		var onde := CANTEIRO[i % CANTEIRO.size()] * Vector2(-1.0 if i < CANTEIRO.size() else 1.0, 1.0)
+		var planta := _peca(v, QUADRA + PIVO * Vector3(1, 0, 1) + Vector3(onde.x, 0, onde.y))
+		planta.rotation.y = i * 2.4
+		planta.hide()
+		_jardim.append(planta)
+		_cresceu.append(0.0)
 	var p := Malha.new()
 	p.bola(Vector3(0, 0.08, 0), Vector3(0.24, 0.14, 0.2), 7, 4, Bairro.ROXO)
 	_pedra = _peca(p, QUADRA)
@@ -144,6 +166,7 @@ func montar() -> void:
 	ritmo = Ritmo.new(passeio.jogo.tela._tema, largar)
 	passeio._camada.add_child(ritmo)
 	ritmo.tocou.connect(_tocar_nota)
+	ritmo.tocou_a_toa.connect(_tropecar.bind(0.45))
 	ritmo.acabou.connect(_acabar_a_musica)
 	mestre = Mestre.new(passeio)
 	add_child(mestre)
@@ -243,6 +266,7 @@ func agir() -> void:
 			if not ritmo.tocando:
 				passeio.jogo.sons.tocar("escolher")
 				ritmo.comecar_musica()
+				_limpar_o_jardim()
 				# A tábua emenda no compasso da música sem dar tranco.
 				_atraso = wrapf(_batida - ritmo.batida, -1.0, 1.0)
 				_embalo = 0.2
@@ -285,6 +309,10 @@ func terminar() -> void:
 		passeio.jogo.jogador.position = Vector3(_de.x, 0, _de.z)
 		_soltar_o_bud(true)
 	fase = Fase.FORA
+	_verde.fill(0.0)
+	_cresceu.fill(0.0)
+	for planta in _jardim:
+		planta.hide()
 	if mestre != null:
 		mestre.guardar()
 
@@ -388,6 +416,7 @@ func avancar(dt: float) -> void:
 	_mover_os_balancos(dt)
 	if mestre != null:
 		mestre.avancar(dt)
+	_cuidar_do_jardim(dt)
 	if not ativo():
 		return
 	var j := passeio.jogo.jogador
@@ -815,14 +844,17 @@ func _gangorrar(j: Jogador, dt: float) -> void:
 	else:
 		_batida += A_TOA * dt
 		_embalo = move_toward(_embalo, 0.25, 0.25 * dt)
-	_tabua.rotation.z = inclina(_batida)
+	for i in 2:
+		_lance[i] = move_toward(_lance[i], 0.0, 1.3 * dt)
+	_tranco = move_toward(_tranco, 0.0, 2.2 * dt)
+	_tabua.rotation.z = inclina(_batida) + 0.09 * _tranco * sin(_idade * 42.0)
 	var forca := _embalo * _embalo
 	var no_ar := descola(_batida, 1.0)
-	j.position = _na_gangorra(-1.0).origin + Vector3.UP * 0.42 * forca * no_ar
+	j.position = _na_gangorra(-1.0).origin + Vector3.UP * (0.42 * forca + 0.5 * _lance[0]) * no_ar
 	j.rotation.x = -_tabua.rotation.z
 	var b := j._corpo.brinca
 	# Embaixo ele se encolhe para empurrar; no alto joga as costas para trás.
-	b.deita = (0.1 + 0.3 * _embalo) * cos(_batida * PI)
+	b.deita = (0.1 + 0.3 * _embalo) * cos(_batida * PI) + 0.45 * _tranco * sin(_idade * 30.0)
 	b.pe = Vector3(0.36, 0.09 + maxf(0.0, -j.position.y) / Boneco.ESCALA, 0.5 - 0.22 * _embalo * sin(_batida * PI))
 	var pega := j._corpo.daqui(QUADRA + PIVO + Basis(Vector3.BACK, _tabua.rotation.z) * Vector3(-0.94, 0.52, 0.2))
 	pega.x = absf(pega.x)
@@ -830,8 +862,8 @@ func _gangorrar(j: Jogador, dt: float) -> void:
 	b.mao = pega.lerp(Vector3(0.7, 2.6, 0.1), smoothstep(0.7, 0.9, _embalo) * smoothstep(0.15, 0.7, no_ar))
 	var c := _cachorro()
 	var dele := descola(_batida, 0.0)
-	c.position = _na_gangorra(1.0).origin + Vector3.UP * 0.8 * forca * dele
-	c.rotation = Vector3(_tabua.rotation.z + 0.35 * forca * dele, -PI * 0.5, 0)
+	c.position = _na_gangorra(1.0).origin + Vector3.UP * (0.8 * forca + 0.7 * _lance[1]) * dele
+	c.rotation = Vector3(_tabua.rotation.z + 0.35 * forca * dele, -PI * 0.5, 0.4 * _tranco * sin(_idade * 34.0))
 	if floori(_batida) != floori(antes):
 		var do_bud := posmod(floori(_batida), 2) == 0
 		passeio.jogo.sons.tocar("pouso", 0.8 if do_bud else 1.0, -7.0 if ritmo.tocando else -11.0)
@@ -841,14 +873,56 @@ func _gangorrar(j: Jogador, dt: float) -> void:
 func _tocar_nota(pista: int, nota: float, tom: float) -> void:
 	if nota <= 0.0:
 		_embalo = maxf(0.15, _embalo - 0.22)
-		passeio.jogo.sons.tocar("quique", 0.6, -6.0)
+		_verde[pista] = maxf(0.0, ceilf(_verde[pista]) - 1.0)
+		_tropecar(pista, 1.0)
 		return
 	_embalo = minf(1.0, _embalo + 0.07 * nota)
+	# Quem bate no chão lança o outro, e o jardim do lado dele cresce.
+	_lance[1 - pista] = nota
+	_verde[pista] = minf(CANTEIRO.size(), _verde[pista] + nota * _por_nota[pista])
 	passeio.jogo.sons.tocar("gema", tom, 7.0 if nota >= 1.0 else 3.0)
 	var onde := _na_gangorra(-1.0 if pista == Ritmo.Lado.BUD else 1.0).origin + Vector3.UP * 1.2
 	passeio.jogo.fagulhas.estourar(onde, 7 if nota >= 1.0 else 3, [Ritmo.CORES[pista], Color.WHITE] as Array[Color], 2.6, 0.12, 0.45)
 	if ritmo.seguidas % 8 == 0:
 		_cachorro().latir_de_alegria()
+
+
+func _tropecar(pista: int, quanto: float) -> void:
+	_tranco = maxf(_tranco, quanto)
+	_lance.fill(0.0)
+	passeio.jogo.sons.tocar("quique", 0.6, -6.0 + 6.0 * quanto)
+	_poeira(QUADRA + PIVO * Vector3(1, 0, 1) + Vector3(PONTA * (pista * 2 - 1), 0, 0), int(8 * quanto))
+
+
+## O jardim começa do zero a cada música e fica até o passeio acabar.
+func _limpar_o_jardim() -> void:
+	_verde.fill(0.0)
+	_lance.fill(0.0)
+	_tranco = 0.0
+	# Com nove em cada dez notas o lado floresce inteiro.
+	for lado in 2:
+		_por_nota[lado] = CANTEIRO.size() / (0.9 * ritmo.quantas(lado))
+
+
+func _cuidar_do_jardim(dt: float) -> void:
+	for i in _jardim.size():
+		var lado := i / CANTEIRO.size()
+		var ate := clampf(_verde[lado] - i % CANTEIRO.size(), 0.0, 1.0)
+		var antes := _cresceu[i]
+		if antes == ate:
+			continue
+		var planta := _jardim[i]
+		_cresceu[i] = move_toward(antes, ate, (4.0 if ate > antes else 2.5) * dt)
+		var k := _cresceu[i]
+		planta.visible = k > 0.0
+		planta.scale = Vector3.ONE * maxf(0.01, 1.35 * k)
+		# Murchando, ela tomba.
+		planta.rotation.z = 1.2 * (1.0 - k) if ate < antes else 0.0
+		if antes == 0.0:
+			passeio.jogo.sons.tocar("brotar", 1.3, -6.0)
+			passeio.jogo.fagulhas.estourar(planta.position + Vector3.UP * 0.3, 6, [Planta.CLARO, Ritmo.CORES[lado]] as Array[Color], 2.2, 0.11, 0.5)
+		elif k < antes and antes == 1.0:
+			passeio.jogo.fagulhas.estourar(planta.position + Vector3.UP * 0.6, 9, FOLHAS_SECAS, 2.2, 0.14, 0.8, 5.0)
 
 
 func _acabar_a_musica() -> void:
@@ -864,6 +938,9 @@ func _acabar_a_musica() -> void:
 	_contar("%s %d%% das notas, %d seguidas." % [["Valeu a tentativa!", "Boa música!", "Show da dupla!"][n - 1], quanto, maior], "Seu recorde é %d%%." % p.cidade.recorde_gangorra, recorde)
 	if n == 3:
 		_cachorro().latir_de_alegria()
+		for planta in _jardim:
+			if planta.visible:
+				passeio.jogo.fagulhas.estourar(planta.position + Vector3.UP * 0.8, 5, Fagulhas.FESTA, 3.0, 0.12, 0.8, 6.0)
 
 
 # --- Amarelinha

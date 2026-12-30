@@ -6,6 +6,8 @@ extends Control
 
 ## `nota` vai de 0 (errou) a 1 (na mosca).
 signal tocou(pista: int, nota: float, tom: float)
+## Tocou sem nota nenhuma por perto.
+signal tocou_a_toa(pista: int)
 signal acabou
 
 enum Lado { BUD, CARAMELO }
@@ -139,6 +141,11 @@ func acerto() -> int:
 	return roundi(soma * 100.0 / _notas.size())
 
 
+## Quantas notas a música tem numa pista.
+func quantas(pista: int) -> int:
+	return _notas.filter(func(n: Dictionary) -> bool: return n.pista == pista).size()
+
+
 static func estrelas(quanto: int) -> int:
 	return 3 if quanto >= PARA_TRES else 2 if quanto >= PARA_DUAS else 1
 
@@ -188,6 +195,11 @@ func tocar(pista: int) -> void:
 		# Toque à toa só perde a sequência.
 		if batida > -0.5:
 			seguidas = 0
+			if _dito_ha > 0.25:
+				_dito = "Fora do ritmo!"
+				_dito_cor = Tela.PERIGO
+				_dito_ha = 0.0
+			tocou_a_toa.emit(pista)
 		return
 	qual.nota = julgar(erro)
 	dizer(qual.nota, pista)

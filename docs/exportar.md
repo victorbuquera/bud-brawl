@@ -15,6 +15,10 @@ Exporte sempre nessas pastas. `pc-novo`, `pc-proxima` e `windows` são versões 
 
 Feche o jogo e abra `Gerar versao de PC.bat`, na pasta do projeto. Ele chama o `exportar.ps1`, que compila o C++ e gera `exportado/pc/`; a janela fica aberta no fim com o resultado. Leva a pasta como está, com o que ainda não foi salvo no Git.
 
+## Número da versão
+
+Mora só em `config/version`, no `project.godot`. O menu Opções, a versão de PC e o APK (`version/name` vazio no `export_presets.cfg`) leem dali. Sobe um a cada leva de novidades (0.1, 0.2...), e a 1.0 é o lançamento. A 0.1 é a versão antiga que o Victor mandou para os amigos, sem número na tela; a 0.2 é a primeira que mostra.
+
 ## Antes de começar
 
 1. **Escolha a versão.** O normal é a última salva no Git (`HEAD`). O roteiro abaixo exporta uma cópia limpa dela, então mudanças pela metade na pasta não entram no jogo.

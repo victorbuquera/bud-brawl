@@ -1967,7 +1967,29 @@ func _testar_brinquedos(passeio: Passeio) -> void:
 		if not q.ritmo.tocando:
 			break
 		q.avancar(1.0 / 60)
+	verificar("sem acerto não nasce nada no jardim", q._jardim.all(func(planta: Node3D) -> bool: return not planta.visible))
 	verificar("música sem acerto acaba e não apaga o recorde", not q.ritmo.tocando and q.fase == Parquinho.Fase.BRINCANDO and p.cidade.recorde_gangorra == 70)
+	# O mundo responde: acerto lança o outro e faz nascer, erro dá tranco e murcha.
+	q.agir()
+	var primeira := q.ritmo._notas[0]
+	q.ritmo.batida = primeira.batida
+	q.ritmo.tocar(primeira.pista)
+	verificar("acerto lança quem está na outra ponta", q._lance[1 - primeira.pista] == 1.0 and q._tranco == 0.0)
+	for i in 60 * 60:
+		if q.ritmo.batida > 40.0:
+			break
+		for n in q.ritmo._notas:
+			if n.nota < 0.0 and n.batida <= q.ritmo.batida:
+				q.ritmo.tocar(n.pista)
+		q.avancar(1.0 / 60)
+	var nascidas := q._jardim.filter(func(planta: Node3D) -> bool: return planta.visible).size()
+	q._tocar_nota(0, 0.0, 1.0)
+	verificar("erro dá tranco na tábua", q._tranco == 1.0 and q._lance[0] == 0.0 and q._lance[1] == 0.0)
+	for i in 60:
+		q._cuidar_do_jardim(1.0 / 60)
+	var restam := q._jardim.filter(func(planta: Node3D) -> bool: return planta.visible).size()
+	verificar("o jardim cresce com os acertos e murcha com o erro (%d e %d)" % [nascidas, restam], nascidas >= 9 and restam < nascidas)
+	q.largar()
 	# Toque sem parar nas duas pistas não pode render nota boa.
 	q.agir()
 	for i in 60 * 60:

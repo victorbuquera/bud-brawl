@@ -75,6 +75,9 @@ func _init(quais: Sons, tema: Theme) -> void:
 	pronto.add_theme_stylebox_override("normal", Tela.caixa(Color("3f9e3b"), Tela.VERDE, 3, 18))
 	pronto.add_theme_stylebox_override("hover", Tela.caixa(Color("4fb84a"), Tela.VERDE, 3, 18))
 	coluna.add_child(pronto)
+	var versao := Loja._rotulo("Versão %s" % ProjectSettings.get_setting("application/config/version"), 17, Color(1, 1, 1, 0.6))
+	versao.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	coluna.add_child(versao)
 
 
 func abrir() -> void:
