@@ -3,6 +3,11 @@ extends RefCounted
 ## Como o corpo do Seda dá cada golpe. Ângulos em radianos no plano do chão, com
 ## zero para a frente e negativo para o lado da mão direita.
 
+## Em guarda, as duas mãos no cabo e a lâmina para a frente e para o alto. Para trás
+## ou para baixo da mão, parece pegada de faca ou bengala.
+const CABO_EM_GUARDA := Vector3(-0.3, 1.15, 0.5)
+const LAMINA_EM_GUARDA := Vector3(-0.1, 0.55, 0.83)
+
 enum Tipo { GUARDA, DIREITO, REVES, PESADO, AVANCO, GIRO, ERGUE, FINCA, SOPRA, FLOREIO }
 
 
@@ -42,8 +47,8 @@ static func pose(tipo: int, t: float) -> Dictionary:
 			# Traz a brasa para perto da boca, enche o peito e sopra.
 			var traz := smoothstep(0.0, 0.3, t) * (1.0 - smoothstep(0.85, 1.0, t))
 			var sopra := smoothstep(0.42, 0.52, t) * (1.0 - smoothstep(0.7, 0.85, t))
-			return { "cabo": Vector3(-0.62, 1.25, 0.32).lerp(Vector3(-1.05, 1.05, 0.55), traz),
-				"lamina": Vector3(-0.55, -0.3, 0.75).lerp(Vector3(0.68, 0.72, 0.14), traz), "torce": -0.2 * (1.0 - traz),
+			return { "cabo": CABO_EM_GUARDA.lerp(Vector3(-1.05, 1.05, 0.55), traz),
+				"lamina": LAMINA_EM_GUARDA.lerp(Vector3(0.68, 0.72, 0.14), traz), "torce": -0.2 * (1.0 - traz),
 				"inclina": lerpf(0.05, -0.1, traz) + 0.22 * sopra, "gira": 0.0, "agacha": 0.1, "duas_maos": false }
 		Tipo.FLOREIO:
 			# Duas voltas ao lado do corpo e por cima do ombro, para as costas.
@@ -52,9 +57,8 @@ static func pose(tipo: int, t: float) -> Dictionary:
 			return { "cabo": Vector3(-0.8, 1.45, 0.4).lerp(Vector3(-0.42, 2.25, -0.05), guarda),
 				"lamina": Vector3(-0.2, sin(a), cos(a)).lerp(Vector3(0.45, -0.75, -0.5), guarda), "torce": -0.25 * (1.0 - guarda),
 				"inclina": -0.06, "gira": 0.0, "agacha": 0.1, "duas_maos": false }
-	# Em guarda: ponta baixa, à direita, pronta para subir.
-	return { "cabo": Vector3(-0.62, 1.25, 0.32), "lamina": Vector3(-0.55, -0.3, 0.75), "torce": -0.2,
-		"inclina": 0.05, "gira": 0.0, "agacha": 0.15, "duas_maos": false }
+	return { "cabo": CABO_EM_GUARDA, "lamina": LAMINA_EM_GUARDA, "torce": -0.2,
+		"inclina": 0.05, "gira": 0.0, "agacha": 0.15, "duas_maos": true }
 
 
 static func _em_volta(a: float, altura: float, sobe: float, torce: float, inclina: float, gira: float, agacha: float, duas: bool) -> Dictionary:

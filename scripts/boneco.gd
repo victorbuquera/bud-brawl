@@ -3,6 +3,12 @@ extends Node3D
 
 ## Tempo para sair de um golpe de corpo inteiro para a guarda ou para outro golpe.
 const EMENDA := 0.25
+## A ponta da espada não desce mais que isto, a não ser na Queda da Brasa.
+const PONTA_BAIXA := 0.3
+## Radianos por segundo a partir dos quais o gume vira para o lado do corte.
+const CORTANDO := 12.0
+## Nestes, o gume aponta para a frente e para baixo, sem seguir o movimento.
+const GUME_A_FRENTE := [GolpesDeEspada.Tipo.GUARDA, GolpesDeEspada.Tipo.ERGUE, GolpesDeEspada.Tipo.SOPRA]
 const CENA := preload("res://modelos/personagem/casual.gltf")
 const ESCALA := 0.72
 ## Velocidade do pé no chão na animação de corrida, para ele não patinar.
@@ -114,8 +120,10 @@ var _tamanho_da_espada := 1.0
 var _antes := {}
 var _lamina := Vector3.UP
 var _emenda := 0.0
+var _duas_maos := false
 ## Para que lado está o fio, e a lâmina do quadro anterior.
-var _lado_do_fio := 1.0
+## Para onde o gume aponta, visto do corpo inteiro.
+var _fio := Vector3.BACK
 var _lamina_antes := Vector3.UP
 ## Do punho ao meio da palma, nas medidas do modelo.
 const MEIO_DA_PALMA := 0.12
@@ -587,7 +595,7 @@ func _esgrimir(dt: float) -> void:
 		_emendar(inteira.lamina, 1.0 - exp(-60.0 * dt))
 		_emenda = EMENDA
 		_postura.clear()
-		_por_na_mao(_lamina)
+		_por_na_mao(_lamina, dt)
 		return
 	var alvo := GolpesDeEspada.pose(_golpe, minf(_golpe_t, 1.0))
 	if _postura.is_empty():
@@ -610,6 +618,10 @@ func _esgrimir(dt: float) -> void:
 		_levar_pe("L", Vector3(0.36, 0.1 * _postura.agacha, 0.4 * _postura.agacha), parado)
 		_levar_pe("R", Vector3(-0.36, 0.1 * _postura.agacha, -0.42 * _postura.agacha), parado)
 	_levar_mao(_postura.cabo, 1.0, "R")
+	# A outra mão chega ao cabo, ou sai dele, sem estalo.
+	if alvo.duas_maos != _duas_maos:
+		_duas_maos = alvo.duas_maos
+		_emenda = EMENDA
 	if alvo.duas_maos:
 		# A segunda mão pega o cabo logo abaixo da primeira.
 		_levar_mao(_postura.cabo - _postura.lamina.normalized() * 0.22, 1.0, "L")
@@ -619,7 +631,7 @@ func _esgrimir(dt: float) -> void:
 		_levar_mao(Vector3(0.85, 1.35 + 0.3 * _postura.agacha, -0.3), 0.85, "L")
 	_emenda = maxf(0.0, _emenda - dt)
 	_emendar(_postura.lamina.normalized(), k if _emenda > 0.0 else 1.0)
-	_por_na_mao(_lamina)
+	_por_na_mao(_lamina, dt)
 
 
 ## Golpe de corpo inteiro. Correndo, as pernas seguem correndo e só o tronco golpeia.
@@ -661,15 +673,45 @@ func _emendar(lamina: Vector3, k: float) -> void:
 	_lamina = _lamina.slerp(lamina, k) if k < 1.0 and _lamina.dot(lamina) > -0.95 else lamina
 
 
-func _por_na_mao(y: Vector3) -> void:
+## A lâmina só desce até a ponta chegar perto do chão, mesmo com o corpo inclinado.
+func _acima_do_chao(y: Vector3) -> Vector3:
+	var daqui_para_ca := global_transform.affine_inverse() * _esqueleto.global_transform
+	var gira := daqui_para_ca.basis.orthonormalized()
+	var punho := daqui_para_ca * _esqueleto.get_bone_global_pose(_ossos["Fist.R"]).origin
+	var comprida := 1.8 * 1.15 * _tamanho_da_espada * daqui_para_ca.basis.get_scale().y
+	var desce := maxf((PONTA_BAIXA - punho.y) / comprida, -0.95)
+	var rumo := gira * y
+	if rumo.y >= desce:
+		return y
+	var deitada := Vector2(rumo.x, rumo.z).normalized() * sqrt(1.0 - desce * desce)
+	return (gira.inverse() * Vector3(deitada.x, desce, deitada.y)).normalized()
+
+
+## O gume vai na frente do corte; em guarda, aponta para a frente e para baixo.
+func _virar_o_gume(y: Vector3, dt: float) -> Vector3:
+	var gira := (global_transform.affine_inverse() * _esqueleto.global_transform).basis.orthonormalized()
+	var lamina := (gira * y).normalized()
+	var anda := lamina - _lamina_antes
+	_fio = (Quaternion(_lamina_antes, lamina) * _fio).slide(lamina)
+	# O gume nunca fica na linha da lâmina: sem isto, a espada sumiria.
+	_fio = _fio.normalized() if _fio.length() > 0.01 else (Vector3.RIGHT if absf(lamina.x) < 0.9 else Vector3.BACK).cross(lamina).normalized()
+	_lamina_antes = lamina
+	var quer := _fio
+	if _golpe in GUME_A_FRENTE:
+		quer = (gira * Vector3.RIGHT).cross(lamina)
+	elif anda.length() > CORTANDO * dt:
+		quer = anda.slide(lamina)
+	if quer.length() > 0.01:
+		_fio = _fio.rotated(lamina, _fio.signed_angle_to(quer.normalized(), lamina) * (1.0 - exp(-60.0 * dt)))
+	return (gira.inverse() * _fio).slide(y).normalized()
+
+
+func _por_na_mao(y: Vector3, dt: float) -> void:
+	if _golpe != GolpesDeEspada.Tipo.FINCA:
+		y = _acima_do_chao(y)
 	var palma := _fechar_no_cabo("R", y)
-	var z := Vector3.UP.slide(y)
-	z = Vector3.BACK.slide(y).normalized() if z.length() < 0.2 else z.normalized()
-	var anda := y - _lamina_antes
-	_lamina_antes = y
-	if anda.length() > 0.06:
-		_lado_do_fio = -1.0 if anda.dot(y.cross(z)) > 0.0 else 1.0
-	_na_espada.transform = Transform3D(Basis(y.cross(z) * _lado_do_fio, y, z * _lado_do_fio).scaled_local(_escala_da_espada() * 1.15), palma + y * 0.04)
+	var dorso := -_virar_o_gume(y, dt)
+	_na_espada.transform = Transform3D(Basis(dorso, y, dorso.cross(y)).scaled_local(_escala_da_espada() * 1.15), palma + y * 0.04)
 	_na_espada.show()
 	_nas_costas.hide()
 
