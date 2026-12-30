@@ -27,6 +27,11 @@ const TERRA: Array[Color] = [Color("7a4e30"), Color("5a3822"), Color("96683f")]
 
 var seguindo := 0.0
 var bola: Bola
+var nome := "" :
+	set(novo):
+		nome = novo
+		_placa.text = novo
+var _placa := Label3D.new()
 var _cansado := 0.0
 var _cava_em := INF
 var _cavando := 0.0
@@ -51,6 +56,15 @@ func _init() -> void:
 	position = CASA
 	_sombra(0.3, 0.5)
 	add_child(_corpo)
+	_placa.font_size = 60
+	_placa.outline_size = 22
+	_placa.pixel_size = 0.0065
+	_placa.modulate = CLARO
+	_placa.outline_modulate = Tela.ESCURO
+	_placa.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_placa.no_depth_test = true
+	_placa.position.y = 1.65
+	add_child(_placa)
 	var m := Malha.new()
 	m.bola(Vector3(0, 0.5, 0), Vector3(0.21, 0.2, 0.42), 9, 6, CARAMELO)
 	m.bola(Vector3(0, 0.45, 0.24), Vector3(0.17, 0.19, 0.2), 8, 5, CLARO)

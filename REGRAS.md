@@ -44,15 +44,15 @@ O primeiro clima vem aos 50 s. Depois que um acaba, o próximo demora 35 s. Os q
 | Clima | Dura | Armas que ficam mais rápidas | O que mais acontece |
 |---|---|---|---|
 | Chuva | 22 s | Regador +50%, Trepadeira +40%, Sementes +30%, Vaso +30%, Gambiarra +15% | Plantas ficam regadas mesmo sem Regador. A Gambiarra dá o dobro em todos. Ninguém continua queimando. Mata a sede da Boca Seca. |
-| Ventania | 14 s | Ventilador +60%, Pólen +40%, Folha +35%, Cachimbo +35%, Tesoura +30%, Folha em chamas +25% | Uma rajada a cada 1,7 s empurra a horda inteira por perto, sempre para o mesmo lado. |
-| Chuva de moedas | 10 s | Estilingue, Bastão, Dichavador e Bandeja +40%, Trituradora +25% | Cai uma moeda perto de Bud a cada 0,3 s. |
+| Ventania | 14 s | Ventilador +60%, Pólen +40%, Folha +35%, Cachimbo +35%, Skate Bumerangue +35%, Tesoura +30%, Folha em chamas +25% | Uma rajada a cada 1,7 s empurra a horda inteira por perto, sempre para o mesmo lado. |
+| Chuva de moedas | 10 s | Estilingue, Bastão, Dichavador, Bandeja e Globo do Bingo +40%, Trituradora +25% | Cai uma moeda perto de Bud a cada 0,3 s. |
 | Solzão | 18 s | Isqueiro +50%, Vaporizador +40%, Quantum Board +40%, Folha em chamas +25% | Só a luz da tela muda. |
 
 **O que o clima não faz:** não fere Bud, não deixa arma nenhuma mais lenta e não dá bônus às armas fora da linha dele. A única perda é o fogo na chuva: Isqueiro, Folha em chamas e combos de fogo ainda dão o golpe, mas sem a queimadura depois.
 
 ## As armas, uma por uma
 
-São 17: o Estilingue inicial, a Folha no chão, as 14 das cartas e a Quantum Board da loja. Todas têm 5 níveis. "Ritmo +20%" quer dizer que a espera entre os ataques ficou menor. O número antes do parêntese é o nível a que a carta leva.
+São 19: o Estilingue do Bud, o Globo do Bingo da Dona Cida e o Skate Bumerangue do Ralado (cada pessoa começa com a sua), a Folha no chão, as 14 das cartas e a Quantum Board da loja. Todas têm 5 níveis. "Ritmo +20%" quer dizer que a espera entre os ataques ficou menor. O número antes do parêntese é o nível a que a carta leva.
 
 **Estilingue**
 - Faz: Arma inicial. Atira sozinho no inimigo mais próximo, até 11 de distância (ou na mira, com o tiro automático desligado).
@@ -60,6 +60,18 @@ São 17: o Estilingue inicial, a Folha no chão, as 14 das cartas e a Quantum Bo
 - Do nível 1 ao 5: dano 1 → 2; um tiro a cada 0,28 → 0,17 s.
 - Cada carta: 2) Ritmo +33%; 3) Sementes 1 → 2; 4) Dano +100%; 5) Sementes 2 → 3, Ritmo +24%.
 - Bônus máximo: a cada 5 disparos, 10 sementes em roda.
+
+**Globo do Bingo** (Dona Cida)
+- Faz: Solta bolinhas no inimigo mais próximo, até 9 de distância, que quicam de um para outro a até 4,5.
+- Não faz: Não aparece nas cartas. Sem ninguém ao alcance, não solta.
+- Do nível 1 ao 5: dano 1,4 → 2,9; bolinhas 1 → 3; alvos por bolinha 3 → 7; espera 0,75 → 0,45 s.
+- Bônus máximo: a cada 6 rodadas, BINGO: estoura em volta.
+
+**Skate Bumerangue** (Ralado)
+- Faz: O skate vai em linha e volta para a mão, atropelando nos dois sentidos.
+- Não faz: Não aparece nas cartas. Não sai de novo antes de voltar.
+- Do nível 1 ao 5: dano 1,6 → 4; alcance 5,5 → 8; largura 0,85 → 1,25; espera depois da volta 0,75 → 0,28 s.
+- Bônus máximo: um segundo skate vai para trás.
 
 **Folha**
 - Faz: Fica no chão no começo da partida. Gira em volta de Bud e corta quem encosta. O mesmo inimigo só leva um corte dela a cada 0,25 s.
@@ -191,6 +203,8 @@ São 17: o Estilingue inicial, a Folha no chão, as 14 das cartas e a Quantum Bo
 | Pólen fluorescente | Pólen + Quantum Board | O pólen fere 2,2x mais. |
 | Estufa portátil | Quantum Board + Regador | Bud recupera 2,5 de vida por segundo dentro da luz. |
 | Primavera | Pólen + Ventilador | A nuvem de pólen fica 35% maior. |
+| Bola elétrica | Globo do Bingo + Gambiarra | A bolinha solta um raio onde bate. |
+| Skate em brasa | Skate Bumerangue + Isqueiro | O skate queima quem atropela. |
 | Bandeja empoeirada | Bandeja + Pólen | A bandejada deixa tonto por 2 s quem está em volta. |
 
 Na chuva, Vaso regado e Adubação valem mesmo sem o Regador, e o choque dobrado vale para todos.
@@ -213,7 +227,35 @@ Na chuva, Vaso regado e Adubação valem mesmo sem o Regador, e o choque dobrado
 - **Entregas:** a primeira aos 10 s, prazo de 40 s. Mais estrelas na flor dão mais ouro (1x, 1,5x, 2x) e poder mais longo (1x, 1,35x, 1,7x).
 - **Esquiva:** 0,18 s sem levar mordida; recarrega em 3 s.
 
+## Prédio do dispensário
+
+**Andares**, um de cada vez, depois da primeira partida: 1º por 80 de ouro, 2º por 600, terraço por 1500. Quem já jogava abre com dois; quem já cruzava plantas, com três.
+
+**Colheita.** Toda partida, mesmo perdida, guarda 10% da experiência colhida e 2 por entrega. Só serve para as melhorias do prédio, e o preço cresce com o nível.
+
+| Andar | Melhorias |
+|---|---|
+| Térreo | +5% de ouro por entrega (5 níveis); mais uma flor na vitrine (2). +10% de colheita (5); escondido, ainda vende metade (1) |
+| 1º | +8 de vida (8); plantas 10% mais rápidas (3); recupera 0,2 de vida por segundo por nível (3). +4% de dano (8); armas 4% mais rápidas (3); começa com uma arma sorteada a mais (1) |
+| 2º | Dona Cida; Ralado. Semente roxa; mais um vaso na sala fria (2); semente Geada |
+| Terraço | Anda 2% mais rápido (5); mais um vaso no sol (2). A festa paga 15% a mais (4); +1 de colheita por entrega (3) |
+
+- **Quem sai para a rua:** Bud; Dona Cida, com +30 de vida e passo 8% mais lento; Ralado, com -20 de vida e passo 12% mais rápido. Na cidade quem anda é sempre o Bud. A troca é no quartinho do 1º andar: tocar em quem está no sofá ou escolher na lista. O quarto começa pequeno; cada pessoa liberada abre um lado e traz os móveis dela.
+- **Vitrine:** vende sozinha durante a partida. Barato: 70% do preço, uma flor a cada 25 s. Justo: 100%, a cada 45 s. Caro: 160%, a cada 95 s.
+- **Vistoria:** 35% de chance por partida. Leva um quarto das flores à vista, no máximo 6. Com o estoque no alçapão não leva nada, mas nada se vende nem se entrega. Só a antena consertada avisa antes.
+- **Prensa:** gasta 3 flores e dá +15% de dano na próxima partida. A tela diz o que se ganhou.
+- **Sofá:** cochilar pula para o próximo pedaço do dia na cidade e dá +10 de vida na próxima partida. Não acumula.
+- **Sala fria:** só nela nascem a Roxinha e a Geada, e só elas. **Terraço:** cresce 1,4 vez mais rápido.
+- **Poderes na entrega:** Roxinha, couro grosso e ímã. Geada, trava a horda a até 9 de distância por 4 s. Herança, vida, couro grosso e pé ligeiro.
+- **Festa:** um convidado por partida pede 3 flores de um tipo, de 1 ou 2 estrelas para cima. Paga bem mais e dá 8 de colheita.
+- **Porta trancada:** o bilhete está no alçapão; depois dele aparecem três pistas (quartinho, bancada, antena), que são os números do cadeado. Errar não custa nada. Dentro está a semente da Herança.
+- **Antena:** quatro peças. Haste na Reciclagem, bobina na Caixa d'água, cabo com o Zé Bota (80 de ouro) e válvula com a Dona Cida, depois de 2 pedidos atendidos. Consertada, mostra no mapa a rua e a hora da polícia e avisa da vistoria.
+- **Nomes:** o lápis, no alto da loja, troca o nome da loja e o do cachorro (até 18 letras). Só aparência.
+
 ## O que a cidade muda na partida
 
+- **Manobras por gesto:** não mudam nada na partida. Em cima do skate, um tranco do dedo faz sempre a mesma manobra: cima ollie, esquerda kickflip, direita heelflip, baixo shove-it. No PC, igual, segurando qualquer botão do mouse e puxando. Conta como tranco andar 15% do lado menor da tela em até 0,15 s; mais devagar é só guiar. A manobra não muda o rumo nem o embalo, vale na pista e na rua, e não gasta a recarga do dash. Na rua, só o dash pula obstáculo.
+
 - **Rodinha de violão:** ficar parado 8 s perto dela, no piquenique, dá +20 de vida máxima na próxima partida, uma vez por partida. O bônus some quando ela acaba.
+- **Hora do dia:** só existe na cidade: 50 s de manhã, 50 s de tarde e 70 s de noite, correndo sozinhos. Num banco, as opções aparecem logo que o Bud acende; sentar e fumar não muda a hora; já sentado, "Passar o tempo" pula para o próximo pedaço do dia, de graça e sem limite. Na partida não muda nada.
 - **Passos:** na partida há três pisos com som próprio (rua, calçada e grama); não muda nada no jogo.

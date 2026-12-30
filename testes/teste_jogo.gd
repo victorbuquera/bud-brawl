@@ -333,13 +333,13 @@ func _testar_animacoes() -> void:
 
 func _icones_diferentes() -> bool:
 	var vistos := {}
-	for tipo: Script in [Estilingue, Folha, Isqueiro, Cachimbo, Vaso, Ventilador, Bastao, Dichavador, FolhaEmChamas, Trituradora, Gambiarra, Regador, Tesoura, Vaporizador, Trepadeira, Sementes]:
+	for tipo: Script in [Estilingue, Folha, Isqueiro, Cachimbo, Vaso, Ventilador, Bastao, Dichavador, FolhaEmChamas, Trituradora, Gambiarra, Regador, Tesoura, Vaporizador, Trepadeira, Sementes, Bingo, Shape]:
 		var a: Arma = tipo.new()
 		if a.icone() == null:
 			return false
 		vistos[a.icone().resource_path] = true
 		a.free()
-	return vistos.size() == 16
+	return vistos.size() == 18
 
 
 ## Avança a partida um número certo de quadros e tira a foto.
@@ -559,7 +559,7 @@ func _testar_eventos_novos() -> void:
 				break
 		verificar("o clima %d começa e termina" % tipo, jogo.clima.tipo == Clima.Tipo.NADA)
 	var nunca := []
-	for a: Script in [Estilingue, Folha, Isqueiro, Cachimbo, Ventilador, Vaso, Bastao, Dichavador, Gambiarra, Regador, Tesoura, Vaporizador, Trepadeira, Sementes, FolhaEmChamas, Trituradora, QuantumBoard, Bandeja, Polen]:
+	for a: Script in [Estilingue, Folha, Isqueiro, Cachimbo, Ventilador, Vaso, Bastao, Dichavador, Gambiarra, Regador, Tesoura, Vaporizador, Trepadeira, Sementes, FolhaEmChamas, Trituradora, QuantumBoard, Bandeja, Polen, Bingo, Shape]:
 		if not jogo.clima._ajuda.values().any(func(d: Dictionary) -> bool: return a in d):
 			nunca.append(a.get_global_name())
 	verificar("toda arma tem um clima que ajuda %s" % [nunca], nunca.is_empty())
@@ -674,7 +674,7 @@ func _testar_socorro() -> void:
 
 
 func _testar_melhorias() -> void:
-	var todas: Array[Script] = [Estilingue, Folha, Isqueiro, Cachimbo, Ventilador, Vaso, Bastao, Dichavador, Gambiarra, Regador, Tesoura, Vaporizador, Trepadeira, Sementes, QuantumBoard, Bandeja, Polen]
+	var todas: Array[Script] = [Estilingue, Folha, Isqueiro, Cachimbo, Ventilador, Vaso, Bastao, Dichavador, Gambiarra, Regador, Tesoura, Vaporizador, Trepadeira, Sementes, QuantumBoard, Bandeja, Polen, Bingo, Shape]
 	var piores := []
 	for tipo in todas:
 		var a: Arma = tipo.new()
@@ -823,6 +823,7 @@ func _testar_loja() -> void:
 	DirAccess.remove_absolute(ARQUIVO)
 	verificar("o teste não usa o progresso de verdade", jogo.progresso._arquivo == "")
 	var p := Progresso.new(ARQUIVO)
+	p.predio.andares = 2
 	var vida := Progresso.MELHORIAS[0]
 	verificar("sem ouro a loja não vende", not p.comecou() and not p.comprar(vida) and not p.plantar(0, Progresso.Flor.INDICA))
 	p.ouro = 1000
@@ -848,8 +849,8 @@ func _testar_loja() -> void:
 	verificar("a flor de três estrelas sai primeiro", p.melhor(Progresso.Flor.INDICA) == 3 and p.melhor(Progresso.Flor.CASA) == 1)
 	p.entregar_flor(Progresso.Flor.INDICA, 3)
 	verificar("entregar tira só a flor daquela estrela", p.estoque[1] == 2 and p.quantas(1, 3) == 2 and p.quantas(1, 1) == 0)
-	p._finas.assign([[0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]])
-	p.estoque.assign([0, 1, 0, 0, 0, 0])
+	p._finas.assign(range(9).map(func(_i: int) -> Array: return [0, 0]))
+	p.estoque.assign([0, 1, 0, 0, 0, 0, 0, 0, 0])
 	jogo.entregas.avancar(Entregas.PRIMEIRA + 1.0)
 	jogo.jogador.position = jogo.entregas._ponto.position
 	jogo.entregas.avancar(0.01)
@@ -1246,8 +1247,9 @@ func _testar_cruzamento() -> void:
 	loja._trocar(true)
 	verificar("antes da primeira partida a estufa está fechada", not loja.na_estufa and loja._abas[1].disabled)
 	p.fechar_partida(0, 10.0)
+	verificar("o primeiro andar se compra", p.abrir_andar())
 	loja._trocar(true)
-	verificar("depois da primeira partida a estufa abre e avisa", loja.na_estufa and loja._novidade().begins_with("A estufa abriu"))
+	verificar("com o primeiro andar a estufa abre e avisa", loja.na_estufa and loja._novidade().begins_with("A estufa abriu"))
 	for q in 40:
 		await process_frame
 	await foto("estufa_nova")
@@ -1263,7 +1265,8 @@ func _testar_cruzamento() -> void:
 	p.vasos[0].falta = 0.0
 	p.colher(0)
 	p.guardar_flores(Progresso.Flor.INDICA, 1, 1)
-	loja._refazer()
+	p.predio.andares = 3
+	loja._ir(2, "bancada")
 	verificar("a colheita de três estrelas ensina a cruzar", p.sabe_cruzar() and p.pode_cruzar(Progresso.Flor.MEIO_A_MEIO) and not p.pode_cruzar(Progresso.Flor.PUXA_PAPO))
 	for q in 5:
 		await process_frame
@@ -1287,13 +1290,13 @@ func _testar_cruzamento() -> void:
 		p.comprar(Progresso.MELHORIAS[5])
 	p.niveis["vaso"] = 3
 	p._completar_vasos()
-	p.vasos[2] = { "flor": Progresso.Flor.PUXA_PAPO, "falta": 5.0, "regado": false, "estrelas": 1 }
+	p.vasos[p.vasos_da(Predio.Sala.QUENTE)[2]] = { "flor": Progresso.Flor.PUXA_PAPO, "falta": 5.0, "regado": false, "estrelas": 1, "sala": 0 }
 	for flor in [3, 4, 5]:
 		p.guardar_flores(flor, 3, 2)
 	p.gravar()
 	var lido := Progresso.new(ARQUIVO)
 	verificar("sementes e marcos voltam do arquivo", lido.hibridas == p.hibridas and lido.marcos == p.marcos and lido.estoque == p.estoque and lido.vasos == p.vasos)
-	loja._refazer()
+	loja._ir(1, "quente")
 	for q in 5:
 		await process_frame
 	verificar("a lista com tudo aberto não passa da largura", loja._lista.size.x <= loja.size.x and loja._lista.get_children().all(func(c: Control) -> bool: return c.get_global_rect().end.x <= loja.size.x))
@@ -1314,7 +1317,7 @@ func _testar_cruzamento() -> void:
 	velho.set_value("estufa", "estoque", [2, 1, 0])
 	velho.save(ARQUIVO)
 	lido = Progresso.new(ARQUIVO)
-	verificar("progresso antigo mantém a estufa aberta e as flores", lido.estufa_aberta() and lido.estoque == [2, 1, 0, 0, 0, 0] and not lido.sabe_cruzar())
+	verificar("progresso antigo mantém a estufa aberta e as flores", lido.estufa_aberta() and lido.estoque == [2, 1, 0, 0, 0, 0, 0, 0, 0] and not lido.sabe_cruzar())
 	DirAccess.remove_absolute(ARQUIVO)
 	jogo.progresso = Progresso.new()
 	jogo.set_process(true)
@@ -1388,6 +1391,7 @@ func _testar_bairro(passeio: Passeio) -> void:
 	_testar_vento(passeio)
 	await _testar_guardar(passeio)
 	await _testar_noite(passeio)
+	await _testar_banquinho(passeio)
 	await _testar_pista(passeio)
 	await _testar_chao(passeio)
 	await _testar_basquete(passeio)
@@ -1404,6 +1408,7 @@ func _testar_bairro(passeio: Passeio) -> void:
 func _testar_cavar(passeio: Passeio, cachorro: Cachorro) -> void:
 	var p := jogo.progresso
 	jogo.set_process(false)
+	p.predio.andares = 2
 	p.cidade.cavou = false
 	p.cidade.raras = 0
 	cachorro.vir(true)
@@ -1431,6 +1436,7 @@ func _testar_cavar(passeio: Passeio, cachorro: Cachorro) -> void:
 	p.fechar_partida(0, 1.0)
 	verificar("depois de outra partida há outra", p.achar_semente() and p.cidade.raras == 2)
 	var q := Progresso.new("")
+	q.predio.andares = 2
 	q.cidade.raras = 2
 	verificar("a rara planta de graça uma híbrida de duas estrelas", q.plantar_rara(0) and Progresso.RECEITAS.has(q.vasos[0].flor) and q.vasos[0].estrelas == 2 and q.cidade.raras == 1 and q.ouro == 0)
 	verificar("mas não libera a semente para sempre", q.hibridas.is_empty())
@@ -1569,6 +1575,90 @@ func _testar_noite(passeio: Passeio) -> void:
 	verificar("e amanhece de novo", not c.noite and c.escuro == 0.0 and not passeio.bairro._luzes.visible)
 	c.hora = hora
 	jogo.set_process(true)
+
+
+func _testar_banquinho(passeio: Passeio) -> void:
+	var c := jogo.clima
+	var j := jogo.jogador
+	var b := passeio.banquinho
+	var hora := c.hora
+	var preso: bool = jogo.progresso.cidade.sem_estilingue
+	c.tipo = Clima.Tipo.NADA
+	c.resta = 999.0
+	c.hora = 5.0
+	var bancos := passeio.bairro.bancos
+	verificar("a cidade tem bancos para sentar", bancos.size() >= 10)
+	# Em cada banco há um lado livre em que o botão aparece.
+	var alcancam := true
+	for r in bancos:
+		var algum := false
+		for lado: Vector2 in [Vector2.DOWN, Vector2.UP, Vector2.LEFT, Vector2.RIGHT]:
+			var p := r.get_center() + lado * (r.size * 0.5 + Vector2.ONE * 0.5)
+			algum = algum or (jogo.horda.afastar(p, Jogador.RAIO).distance_to(p) < 0.05 and not b.perto_de(p).is_empty())
+		alcancam = alcancam and algum
+	verificar("dá para chegar em todos os bancos", alcancam)
+	var meio := bancos[0].get_center()
+	j.position = Vector3(meio.x, 0, bancos[0].end.y + 0.5)
+	await _quadros_do_jogo()
+	var de := j.position
+	verificar("perto do banco aparece sentar e fumar", passeio._assento.visible and passeio._assento.text.begins_with("Sentar e fumar"))
+	await foto("banco_antes")
+	tecla(KEY_F, true)
+	tecla(KEY_F, false)
+	await esperar(2.2)
+	verificar("sentado ele fuma e não sai andando", b.fase == Banquinho.Fase.FUMANDO and j.plano().distance_to(meio) < 0.05 and j._corpo._baseado.visible and passeio.ocupado())
+	verificar("as opções já aparecem enquanto ele fuma", passeio._passar.visible and passeio._acao.text.begins_with("Fumar mais um") and passeio._assento.text.begins_with("Levantar"))
+	await foto("banco_tragando")
+	await esperar(2.3)
+	await foto("banco_fumaca")
+	await esperar(4.0)
+	verificar("só fumar não muda a hora do dia", b.esperando() and c.parte() == Clima.Parte.MANHA and c.hora < 5.0 + 12.0)
+	verificar("sentado ele escolhe fumar mais, passar o tempo ou levantar", passeio._acao.visible and passeio._acao.text.begins_with("Fumar mais um") and passeio._passar.visible and passeio._passar.text.begins_with("Passar o tempo até a tarde") and passeio._assento.text.begins_with("Levantar"))
+	await foto("banco_opcoes")
+	c.hora = 5.0
+	tecla(KEY_E, true)
+	tecla(KEY_E, false)
+	await _quadros_do_jogo()
+	verificar("a tecla E fuma mais um", b.fase == Banquinho.Fase.FUMANDO)
+	await esperar(5.5)
+	verificar("e o segundo baseado também não muda a hora", b.esperando() and c.parte() == Clima.Parte.MANHA and c.hora < 5.0 + 8.0)
+	tecla(KEY_T, true)
+	tecla(KEY_T, false)
+	await esperar(6.0)
+	verificar("passar o tempo leva da manhã para a tarde", c.parte() == Clima.Parte.TARDE and b.esperando() and c.dourado == 1.0 and not c.noite)
+	await foto("banco_tarde")
+	passeio._passar.pressed.emit()
+	await esperar(6.0)
+	verificar("de novo, leva para a noite, com as luzes acesas", c.parte() == Clima.Parte.NOITE and c.noite and c.escuro == 1.0 and c.dourado == 0.0 and passeio.bairro._luzes.visible)
+	await foto("banco_noite")
+	root.size = Vector2i(1280, 720)
+	await _quadros_do_jogo()
+	verificar("deitado os três botões cabem na tela", root.get_visible_rect().encloses(passeio._passar.get_global_rect()) and root.get_visible_rect().encloses(passeio._acao.get_global_rect()) and root.get_visible_rect().encloses(passeio._assento.get_global_rect()))
+	await foto("banco_deitado")
+	root.size = Vector2i(540, 960)
+	passeio._passar.pressed.emit()
+	await esperar(6.0)
+	verificar("e o terceiro amanhece", c.parte() == Clima.Parte.MANHA and c.escuro == 0.0)
+	tecla(KEY_S, true)
+	tecla(KEY_S, false)
+	await esperar(1.8)
+	verificar("andar levanta o Bud no lugar de onde veio", not b.ativo() and j.position.distance_to(de) < 0.3 and not j._corpo._baseado.visible)
+	verificar("sentar não muda a escolha do estilingue", jogo.progresso.cidade.sem_estilingue == preso and j.guardou() == preso)
+	j.position = Passeio.LAGO + Vector3(0, 0, -3.8)
+	await _quadros_do_jogo()
+	verificar("no banco do lago dá para pescar ou sentar", passeio._acao.text.begins_with("Pescar") and passeio._assento.visible and not passeio._assento.get_global_rect().intersects(passeio._esquiva.get_global_rect()) and not passeio._assento.get_global_rect().intersects(passeio._acao.get_global_rect()))
+	await foto("banco_lago")
+	var de_lado := bancos.filter(func(r: Rect2) -> bool: return r.size.y > r.size.x)
+	j.position = Vector3(de_lado[0].end.x + 0.5, 0, de_lado[0].get_center().y)
+	await _quadros_do_jogo()
+	passeio.banquinho.sentar()
+	await esperar(3.0)
+	await foto("banco_de_lado")
+	b.terminar()
+	await _quadros_do_jogo()
+	verificar("sair no meio não deixa o Bud sentado", not b.ativo() and not j._corpo._baseado.visible and j._corpo._no_banco == 0.0)
+	j.guardar(preso, true)
+	c.hora = hora
 
 
 func _testar_pista(passeio: Passeio) -> void:

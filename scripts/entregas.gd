@@ -11,10 +11,15 @@ const RAIO := 1.5
 const MOEDAS := 10
 const MARGEM := 3.0
 const CURA := 30.0
+const RAIO_DA_GEADA := 9.0
+const DURA_A_GEADA := 4.0
 const RESUMOS := {
 	Progresso.Flor.MEIO_A_MEIO: "Couro grosso e pé ligeiro.",
 	Progresso.Flor.COLO_DE_VO: "Vida de volta e couro grosso.",
 	Progresso.Flor.PUXA_PAPO: "Pé ligeiro, e vem tudo junto.",
+	Progresso.Flor.ROXA: "Couro grosso, e vem tudo junto.",
+	Progresso.Flor.GEADA: "Congelou a larica em volta!",
+	Progresso.Flor.HERANCA: "Vida, couro grosso e pé ligeiro.",
 }
 const PEDIDOS: Array[String] = ["potinho de flor", "beque pré-enrolado", "óleo pro joelho da vó", "seda e piteira, de novo", "dichavador novo", "cinzeiro em forma de pé"]
 
@@ -107,7 +112,7 @@ func avancar(dt: float) -> void:
 
 func premio() -> int:
 	var preco: float = 1.0 if flor < 0 else Progresso.FLORES[flor].preco * Progresso.PAGA[estrelas - 1]
-	return roundi(MOEDAS * (2 + mini(feitas, 4)) * preco * (1.0 + 0.15 * jogo.progresso.nivel("entrega") + jogo.progresso.do_aquario("entrega")))
+	return roundi(MOEDAS * (2 + mini(feitas, 4)) * preco * (1.0 + 0.15 * jogo.progresso.nivel("entrega") + 0.05 * jogo.progresso.arvore("troco") + jogo.progresso.do_aquario("entrega")))
 
 
 ## Para onde a seta da tela aponta; nulo sem pedido.
@@ -132,17 +137,21 @@ func _entregar() -> void:
 
 func _dar_poder(valor: int) -> void:
 	var dura := Progresso.DURA[estrelas - 1]
-	if flor in [Progresso.Flor.INDICA, Progresso.Flor.MEIO_A_MEIO, Progresso.Flor.COLO_DE_VO]:
+	if flor in [Progresso.Flor.INDICA, Progresso.Flor.MEIO_A_MEIO, Progresso.Flor.COLO_DE_VO, Progresso.Flor.ROXA, Progresso.Flor.HERANCA]:
 		jogo.usar_item(ItemChao.Tipo.INDICA)
 		jogo.resistente *= dura
-	if flor in [Progresso.Flor.SATIVA, Progresso.Flor.MEIO_A_MEIO, Progresso.Flor.PUXA_PAPO]:
+	if flor in [Progresso.Flor.SATIVA, Progresso.Flor.MEIO_A_MEIO, Progresso.Flor.PUXA_PAPO, Progresso.Flor.HERANCA]:
 		jogo.usar_item(ItemChao.Tipo.SATIVA)
 		jogo.ligeiro *= dura
-	if flor == Progresso.Flor.COLO_DE_VO:
+	if flor in [Progresso.Flor.COLO_DE_VO, Progresso.Flor.HERANCA]:
 		jogo.vida = minf(jogo.vida_maxima(), jogo.vida + CURA * dura)
-	if flor == Progresso.Flor.PUXA_PAPO:
+	if flor in [Progresso.Flor.PUXA_PAPO, Progresso.Flor.ROXA]:
 		jogo.usar_item(ItemChao.Tipo.IMA)
-	if Progresso.RECEITAS.has(flor):
+	if flor == Progresso.Flor.GEADA:
+		jogo.horda.enredar(jogo.jogador.plano(), RAIO_DA_GEADA, 1.0, DURA_A_GEADA * dura)
+		jogo.efeitos.onda(jogo.jogador.plano(), RAIO_DA_GEADA, Color(0.7, 0.92, 1.0, 0.9))
+		jogo.fagulhas.estourar(jogo.jogador.position + Vector3.UP, 40, Fagulhas.VENTO, 8.0, 0.2, 0.9, 2.0)
+	if RESUMOS.has(flor):
 		jogo.avisar("%s: +%d de ouro!\n%s" % [Progresso.FLORES[flor].nome, valor, RESUMOS[flor]], 3.0, Loja.FLORES[flor], Tela.OURO)
 
 

@@ -332,7 +332,7 @@ func mostrar_teste(ligado: bool) -> void:
 	_botao_teste.text = "Voltar" if ligado else "Teste"
 
 
-func mostrar_fim(nivel: int, derrotados: int, ouro: int, entregas: int, segundos: int, titulo := "A larica venceu!") -> void:
+func mostrar_fim(nivel: int, derrotados: int, ouro: int, entregas: int, segundos: int, titulo := "A larica venceu!", colheita := 0) -> void:
 	_titulo_fim.text = titulo
 	_esvaziar(_resumo)
 	for par: Array in [
@@ -341,6 +341,7 @@ func mostrar_fim(nivel: int, derrotados: int, ouro: int, entregas: int, segundos
 		[preload("res://icones/abates.svg"), "Derrotados", str(derrotados)],
 		[preload("res://icones/ouro.svg"), "Ouro", str(ouro)],
 		[preload("res://icones/pacote.svg"), "Entregas", str(entregas)],
+		[preload("res://icones/colheita.svg"), "Guardado no prédio", "+%d" % colheita],
 	]:
 		_resumo.add_child(_imagem(par[0], 40))
 		for i in [1, 2]:

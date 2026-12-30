@@ -154,6 +154,46 @@ def croc(graos, dur, corte):
 
 DO, RE, MI, FA, SOL, LA, SI = 523.25, 587.33, 659.25, 698.46, 783.99, 880.0, 987.77
 
+def ressoa(s, freq, largura, ganho):
+    """Uma ressonância do focinho; freq é função da parte tocada: a boca abre e fecha."""
+    y1 = y2 = 0.0
+    r = math.exp(-math.pi * largura / TAXA)
+    saida = []
+    for i, x in enumerate(s):
+        y = (1 - r) * x * 2 + 2 * r * math.cos(math.tau * freq(i / len(s)) / TAXA) * y1 - r * r * y2
+        y2, y1 = y1, y
+        saida.append(y * ganho)
+    return saida
+
+
+def au(dur, base, forca, acaso):
+    """Um latido: a garganta em pulsos roucos, passada por três ressonâncias."""
+    n = int(dur * TAXA)
+    fase = ar = 0.0
+    garganta = []
+    for i in range(n):
+        p = i / n
+        # A voz sobe num estalo e despenca, com a rouquidão tremendo o tom.
+        fase += base * (0.72 + 0.62 * math.sin(math.pi * min(1, p * 1.25) ** 0.6)) * (1 + 0.035 * acaso.uniform(-1, 1)) / TAXA
+        c = fase % 1.0
+        pulso = (1 - c / 0.38) * math.sin(math.pi * c / 0.38) if c < 0.38 else -0.12
+        ar = 0.55 * ar + 0.45 * acaso.uniform(-1, 1)
+        forma = min(1, i / (0.007 * TAXA)) * (1 - p) ** 1.3 * min(1, (n - i) / (0.02 * TAXA))
+        garganta.append((pulso * (0.8 + 0.2 * math.sin(math.pi * fase)) + ar * (0.55 * math.exp(-p * 9) + 0.16)) * forma)
+    boca = lambda p: math.sin(math.pi * min(1, p * 1.15) ** 0.7)
+    s = juntar((0, ressoa(garganta, lambda p: 480 + 520 * boca(p), 150, 1.0)), (0, ressoa(garganta, lambda p: 1150 + 550 * boca(p), 220, 0.75)),
+        (0, ressoa(garganta, lambda p: 2700, 420, 0.35)), (0, [0.1 * v for v in garganta]))
+    pico = max(map(abs, s))
+    return [math.tanh(1.9 * v / pico) * forca for v in s]
+
+
+def latido():
+    """Au, au: com um eco curto da rua, para não soar colado no ouvido."""
+    acaso = random.Random(7)
+    dois = juntar((0, au(0.17, 300, 1.0, acaso)), (0.27, au(0.21, 265, 0.9, acaso)))
+    return juntar((0, dois), (0.047, [0.13 * v for v in dois]))
+
+
 SONS = {
     # O elástico estala e a madeira responde.
     "estilingue": lambda: juntar((0, tom(0.11, desce(640, 190, 0.6), "tri", 0.9, 0.001, 6)), (0, ruido(0.03, 3000, 0.7, 0.0005, 5)), (0.01, tom(0.07, 1250, "seno", 0.25, queda=9))),
@@ -244,7 +284,7 @@ SONS = {
     "rolar_metal": lambda: rolar(lambda d: juntar((0, firme(d, 2850, 0.7, 0.18)), (0, firme(d, 1720, 0.6, 0.12)), (0, firme(d, 4300, 0.35, 0.2)))),
     "violao": violao,
     "sirene": lambda: tom(1.5, lambda p: 620 + 300 * math.sin(math.pi * ((p * 2) % 1)), "tri", 0.8, 0.05, 1.2),
-    "latido": lambda: juntar(*[(t, juntar((0, tom(0.15, lambda p: 330 + 330 * math.sin(math.pi * min(1, p * 1.5)), "serra", 0.9, 0.006, 3.5)), (0, ruido(0.12, 1300, 0.6, 0.004, 5)))) for t in (0, 0.21)]),
+    "latido": latido,
     "toque": lambda: tom(0.045, desce(900, 620), "tri", 0.8, 0.001, 4),
 }
 

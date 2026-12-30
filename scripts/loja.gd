@@ -1,6 +1,7 @@
 class_name Loja
 extends ColorRect
-## O dispensário entre as partidas: melhorias de um lado, estufa do outro.
+## O dispensário entre as partidas: os andares do prédio, as salas de cada um e
+## o que se faz nelas. As regras são do Progresso; o 3D é da Vitrine.
 
 signal porta_aberta
 signal passeio_pedido
@@ -8,6 +9,14 @@ signal som_pedido
 signal mexeu(som: String)
 
 const ESPERA := 400
+const ICONES_DAS_SALAS := {
+	"loja": preload("res://icones/ouro.svg"), "vitrine": preload("res://icones/pacote.svg"), "alcapao": preload("res://icones/alcapao.svg"), "aquario": preload("res://icones/peixe.svg"),
+	"quente": preload("res://icones/flor.svg"), "prensa": preload("res://icones/dichavador.svg"), "quarto": preload("res://icones/sofa.svg"),
+	"fria": preload("res://icones/roxa.svg"), "bancada": preload("res://icones/sementes.svg"), "porta": preload("res://icones/cadeado.svg"),
+	"sol": preload("res://icones/sol.svg"), "festa": preload("res://icones/violao.svg"), "antena": preload("res://icones/antena.svg"), "arvore": preload("res://icones/colheita.svg"),
+}
+## O que a vitrine mostra na aba de melhorias de cada andar.
+const NA_ARVORE: Array[String] = ["loja", "prensa", "bancada", "festa"]
 const ICONES := {
 	"vida": preload("res://icones/coracao.svg"),
 	"dano": preload("res://icones/estilingue.svg"),
@@ -18,15 +27,29 @@ const ICONES := {
 	"chance": preload("res://icones/larica.svg"),
 	"quantum": preload("res://icones/quantum.svg"),
 }
-const FLORES: Array[Texture2D] = [preload("res://icones/flor.svg"), preload("res://icones/indica.svg"), preload("res://icones/sativa.svg"), preload("res://icones/meio_a_meio.svg"), preload("res://icones/colo_de_vo.svg"), preload("res://icones/puxa_papo.svg")]
+const FLORES: Array[Texture2D] = [preload("res://icones/flor.svg"), preload("res://icones/indica.svg"), preload("res://icones/sativa.svg"), preload("res://icones/meio_a_meio.svg"), preload("res://icones/colo_de_vo.svg"), preload("res://icones/puxa_papo.svg"), preload("res://icones/roxa.svg"), preload("res://icones/geada.svg"), preload("res://icones/heranca.svg")]
 
 var progresso: Progresso
 var na_estufa := false
 var no_aquario := false
+var andar := 0
+var sala := "loja"
+## A hora do dia da cidade, que o cochilo no quartinho adianta.
+var clima: Clima
+var _titulo: Label
+var _colheita := Label.new()
+var _abas_das_salas := HBoxContainer.new()
+var _nomes := PanelContainer.new()
+var _nome_da_loja := LineEdit.new()
+var _nome_do_cachorro := LineEdit.new()
+var _codigo := [1, 1, 1]
+## O que a última pista ou tentativa disse, até sair da sala.
+var _recado := ""
 var _aquario := Aquario.new()
 ## Última semente cruzada, anunciada no alto da estufa até sair da aba.
 var _nasceu := -1
 var _ouro := Label.new()
+## Um botão por andar.
 var _abas: Array[Button] = []
 var _lista := VBoxContainer.new()
 var _corpo := BoxContainer.new()
@@ -54,9 +77,16 @@ func _init(tema: Theme) -> void:
 	_corpo.add_child(frente)
 	var topo := HBoxContainer.new()
 	frente.add_child(topo)
-	var titulo := _rotulo("Dispensário do Bud", 30, Tela.OURO)
-	titulo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	topo.add_child(titulo)
+	_titulo = _rotulo("", 28, Tela.OURO)
+	_titulo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_titulo.clip_text = true
+	_titulo.resized.connect(_caber_o_titulo)
+	topo.add_child(_titulo)
+	var lapis := _botao("", _abrir_nomes)
+	lapis.icon = preload("res://icones/lapis.svg")
+	lapis.add_theme_constant_override("icon_max_width", 24)
+	lapis.custom_minimum_size = Vector2(44, 44)
+	topo.add_child(lapis)
 	var bolso := PanelContainer.new()
 	bolso.add_theme_stylebox_override("panel", Tela.caixa(Color("0e1f1b"), Tela.OURO, 2, 18, 5))
 	topo.add_child(bolso)
@@ -66,9 +96,15 @@ func _init(tema: Theme) -> void:
 	Tela._texto(_ouro, 25)
 	_ouro.add_theme_color_override("font_color", Tela.OURO)
 	moedas.add_child(_ouro)
+	moedas.add_child(Tela._imagem(preload("res://icones/colheita.svg"), 30))
+	Tela._texto(_colheita, 25)
+	_colheita.add_theme_color_override("font_color", Tela.VERDE)
+	moedas.add_child(_colheita)
 	topo.add_child(Tela.botao_de_som(func() -> void: som_pedido.emit()))
 	_vitrine.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	frente.add_child(_vitrine)
+	_vitrine.tocou.connect(_proxima_pessoa)
+	_vitrine.acordou.connect(_acordar)
 	frente.add_child(_aquario)
 	_vitrine.add_child(Toldo.new())
 	var lado := VBoxContainer.new()
@@ -76,16 +112,19 @@ func _init(tema: Theme) -> void:
 	lado.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	lado.add_theme_constant_override("separation", 10)
 	_corpo.add_child(lado)
-	var abas := HBoxContainer.new()
-	lado.add_child(abas)
-	for i in 3:
-		var b := _botao(["Loja", "Estufa", "Aquário"][i], func() -> void: _trocar(i == 1, i == 2))
+	var andares := HBoxContainer.new()
+	andares.add_theme_constant_override("separation", 6)
+	lado.add_child(andares)
+	for i in Predio.ANDARES.size():
+		var b := _botao("", func() -> void: _ir(i))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.icon = [preload("res://icones/ouro.svg"), preload("res://icones/flor.svg"), preload("res://icones/peixe.svg")][i]
-		b.add_theme_constant_override("icon_max_width", 28)
-		b.add_theme_font_size_override("font_size", 22)
-		abas.add_child(b)
+		b.custom_minimum_size.y = 48
+		b.add_theme_constant_override("icon_max_width", 24)
+		b.add_theme_font_size_override("font_size", 17)
+		andares.add_child(b)
 		_abas.append(b)
+	_abas_das_salas.add_theme_constant_override("separation", 6)
+	lado.add_child(_abas_das_salas)
 	_lista.add_theme_constant_override("separation", 8)
 	_lista.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var rolagem := ScrollContainer.new()
@@ -111,6 +150,7 @@ func _init(tema: Theme) -> void:
 	saidas.add_child(abrir)
 	lado.add_child(saidas)
 	add_child(_cuidado)
+	_montar_nomes()
 	_cuidado.som.connect(func(qual: String) -> void: mexeu.emit(qual))
 	_cuidado.acabou.connect(func(estrelas: int) -> void:
 		if estrelas > 0:
@@ -127,12 +167,14 @@ func _init(tema: Theme) -> void:
 func abrir(dados: Progresso, no_meio := false) -> void:
 	_porta.text = "Voltar para a partida" if no_meio else "Abrir a porta!"
 	progresso = dados
-	_passear.visible = not no_meio and progresso.estufa_aberta()
+	_passear.visible = not no_meio and progresso.ja_saiu()
+	progresso.receber()
+	_nomes.hide()
 	_aceita_em = Time.get_ticks_msec() + ESPERA
 	show()
 	_arrumar()
-	_vitrine.mostrar_estufa(false, true)
-	_trocar(false)
+	_vitrine.mostrar("loja", true)
+	_ir(0)
 
 
 ## Em pé, a vitrine fica em cima; deitado, ao lado da lista.
@@ -150,23 +192,72 @@ func _arrumar() -> void:
 func folga_do_topo(quanto: int) -> void:
 	_margem.add_theme_constant_override("margin_top", quanto)
 	_cuidado.folga = quanto
+	_nomes.add_theme_constant_override("margin_top", quanto)
 
 
+## Atalho: a sala quente, o aquário ou o balcão.
 func _trocar(estufa: bool, aquario := false) -> void:
-	no_aquario = aquario and progresso.estufa_aberta()
-	na_estufa = estufa and progresso.estufa_aberta()
-	estufa = na_estufa
+	_ir(1 if estufa and progresso.estufa_aberta() else 0, "quente" if estufa else "aquario" if aquario else "loja")
+
+
+## As salas que já dá para usar; as do térreo aparecem aos poucos.
+func _salas_do(qual: int) -> Array:
+	return Predio.SALAS[qual].filter(func(par: Array) -> bool:
+		match par[0]:
+			"aquario":
+				return progresso.ja_saiu()
+			"arvore":
+				return progresso.ja_saiu()
+			"vitrine", "alcapao":
+				return progresso.predio.andares >= 2
+		return true)
+
+
+## Vai para um andar e uma sala dele. Andar ainda fechado mostra a obra.
+func _ir(qual: int, para := "") -> void:
+	andar = qual
+	var salas := _salas_do(qual)
+	if qual >= progresso.predio.andares:
+		sala = "obra"
+	else:
+		sala = para if salas.any(func(par: Array) -> bool: return par[0] == para) else salas[0][0]
+	no_aquario = sala == "aquario"
+	na_estufa = sala == "quente"
 	_nasceu = -1
-	for i in [1, 2]:
-		_abas[i].disabled = not progresso.estufa_aberta()
+	_recado = ""
 	_vitrine.visible = not no_aquario
 	_aquario.visible = no_aquario
-	_vitrine.mostrar_estufa(estufa)
-	for i in 3:
-		var acesa: bool = i == (2 if no_aquario else int(estufa))
-		for estado: String in ["normal", "hover"]:
-			_abas[i].add_theme_stylebox_override(estado, Tela.caixa(Color("3f7d55") if acesa else Color("1f4038"), Tela.OURO if acesa else Color("3a6b5a"), 3 if acesa else 2, 14))
+	if not no_aquario:
+		_vitrine.mostrar(NA_ARVORE[andar] if sala == "arvore" else salas[0][0] if sala == "obra" else sala)
+	Tela._esvaziar(_abas_das_salas)
+	_abas_das_salas.visible = sala != "obra" and salas.size() > 1
+	for par: Array in salas:
+		var b := _botao(par[1], func() -> void: _ir(andar, par[0]))
+		b.icon = ICONES_DAS_SALAS[par[0]]
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		b.add_theme_constant_override("icon_max_width", 30)
+		b.add_theme_font_size_override("font_size", 15)
+		b.custom_minimum_size = Vector2(0, 70)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.clip_text = true
+		_acender_aba(b, par[0] == sala)
+		_abas_das_salas.add_child(b)
 	_refazer()
+
+
+## O nome da loja encolhe até caber entre a borda e o lápis.
+func _caber_o_titulo() -> void:
+	var tamanho := 28
+	while tamanho > 13 and _titulo.get_theme_font("font").get_string_size(_titulo.text, HORIZONTAL_ALIGNMENT_LEFT, -1, tamanho).x > _titulo.size.x - 8.0:
+		tamanho -= 1
+	if _titulo.get_theme_font_size("font_size") != tamanho:
+		_titulo.add_theme_font_size_override("font_size", tamanho)
+
+
+static func _acender_aba(b: Button, acesa: bool) -> void:
+	for estado: String in ["normal", "hover"]:
+		b.add_theme_stylebox_override(estado, Tela.caixa(Color("3f7d55") if acesa else Color("1f4038"), Tela.OURO if acesa else Color("3a6b5a"), 3 if acesa else 2, 14, 7))
 
 
 func cuidando() -> bool:
@@ -180,7 +271,9 @@ func _cuidar(i: int) -> void:
 
 
 func _sair() -> void:
-	if cuidando():
+	if _nomes.visible:
+		_nomes.hide()
+	elif cuidando():
 		_cuidado.desistir()
 	elif visible and Time.get_ticks_msec() >= _aceita_em:
 		hide()
@@ -188,54 +281,441 @@ func _sair() -> void:
 
 
 func _refazer() -> void:
-	_ouro.text = str(progresso.ouro)
-	_abas[1].text = "Estufa" if progresso.marcos.has("plantou") else "Estufa nova!" if progresso.estufa_aberta() else "Jogue para abrir"
-	_abas[2].text = "Aquário!" if range(Pescaria.PEIXES.size()).any(progresso.pode_morar) else "Aquário"
-	_vitrine.atualizar(progresso)
-	_aquario.atualizar(progresso)
+	var p := progresso
+	_ouro.text = str(p.ouro)
+	_colheita.text = str(p.predio.colheita)
+	_titulo.text = p.predio.nome_loja
+	_caber_o_titulo.call_deferred()
+	for i in _abas.size():
+		var aberto: bool = i < p.predio.andares
+		var proximo: bool = i == p.predio.andares and p.ja_saiu()
+		_abas[i].disabled = not aberto and not proximo
+		_abas[i].text = ["Térreo", "1º", "2º", "Terraço"][i] if aberto else str(Predio.ANDARES[i].custo) if proximo else ""
+		_abas[i].icon = null if aberto else preload("res://icones/ouro.svg") if proximo else preload("res://icones/cadeado.svg")
+		_abas[i].icon_alignment = HORIZONTAL_ALIGNMENT_LEFT if proximo else HORIZONTAL_ALIGNMENT_CENTER
+		_acender_aba(_abas[i], i == andar)
+	_vitrine.hora = clima.parte() if clima != null else 0
+	_vitrine.atualizar(p)
+	_aquario.atualizar(p)
 	Tela._esvaziar(_lista)
-	if no_aquario:
-		var peixario := Peixario.new()
-		peixario.montar(progresso, func(qual: int) -> void:
-			if progresso.colocar_no_aquario(qual):
-				mexeu.emit("agua")
-				_refazer.call_deferred())
-		_lista.add_child(peixario)
-	elif na_estufa:
+	if _recado != "":
+		_lista.add_child(_faixa(_recado))
+	match sala:
+		"loja":
+			_mostrar_loja()
+		"vitrine":
+			_mostrar_vitrine()
+		"alcapao":
+			_mostrar_alcapao()
+		"aquario":
+			var peixario := Peixario.new()
+			peixario.montar(p, func(qual: int) -> void:
+				if p.colocar_no_aquario(qual):
+					mexeu.emit("agua")
+					_refazer.call_deferred())
+			_lista.add_child(peixario)
+		"quente", "fria", "sol":
+			_mostrar_plantas(["quente", "fria", "sol"].find(sala))
+		"prensa":
+			_mostrar_prensa()
+		"quarto":
+			_mostrar_quarto()
+		"bancada":
+			_mostrar_bancada()
+		"porta":
+			_mostrar_porta()
+		"festa":
+			_mostrar_festa()
+		"antena":
+			_mostrar_antena()
+		"arvore":
+			_mostrar_arvore()
+		"obra":
+			_mostrar_obra()
+
+
+func _mostrar_loja() -> void:
+	for texto: String in progresso.predio.recados:
+		_lista.add_child(_faixa(texto, false))
+	_avisar_vistoria()
+	if progresso.pode_abrir_andar():
+		var obra: Dictionary = Predio.ANDARES[progresso.predio.andares]
+		_lista.add_child(_faixa("Dá para abrir o %s! Toque no preço ali em cima." % obra.nome if obra.nome != "Terraço" else "Dá para abrir o terraço! Toque no preço ali em cima."))
+	_grade = GridContainer.new()
+	_grade.columns = 2
+	_grade.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_grade.add_theme_constant_override("h_separation", 8)
+	_grade.add_theme_constant_override("v_separation", 8)
+	_lista.add_child(_grade)
+	for m in Progresso.MELHORIAS:
+		_grade.add_child(_melhoria(m))
+
+
+## Só a antena consertada conta que vem vistoria.
+func _avisar_vistoria() -> void:
+	if progresso.predio.antena and progresso.predio.vistoria:
+		_lista.add_child(_faixa("A antena pegou o rádio da polícia:\nvem vistoria na próxima partida!" if not progresso.predio.escondido else "Vem vistoria, mas o estoque está escondido."))
+
+
+func _mostrar_obra() -> void:
+	var obra: Dictionary = Predio.ANDARES[andar]
+	_lista.add_child(_faixa("%s\n%s" % [obra.nome, obra.texto], false))
+	var b := _botao("Abrir por %d" % obra.custo, func() -> void:
+		if progresso.abrir_andar():
+			mexeu.emit("conquista")
+			_ir(andar)
+			_vitrine.festejar())
+	b.disabled = not progresso.pode_abrir_andar()
+	b.custom_minimum_size.y = 70
+	b.add_theme_font_size_override("font_size", 25)
+	_por_moeda(b)
+	_pintar_de_verde(b)
+	_lista.add_child(b)
+	if b.disabled:
+		_lista.add_child(_faixa("Faltam %d de ouro." % (obra.custo - progresso.ouro), false))
+
+
+func _mostrar_vitrine() -> void:
+	var p := progresso
+	_lista.add_child(_faixa("A vitrine vende sozinha enquanto você joga.\nMais barato vende mais rápido.", false))
+	if p.predio.escondido:
+		_lista.add_child(_faixa("O estoque está no alçapão: %s." % ("vende pela metade" if p.arvore("fundo") > 0 else "nada à venda")))
+	for vaga in p.vagas():
+		var flor: int = p.predio.vitrine[vaga]
+		var trocar := _botao("Escolher" if flor < 0 else "Trocar", func() -> void:
+			p.trocar_exposta(vaga)
+			mexeu.emit("toque")
+			_refazer())
+		var botoes := [trocar]
+		if flor >= 0:
+			botoes.append(_botao(Predio.PRECOS[p.predio.precos[vaga]].nome, func() -> void:
+				p.mudar_preco(vaga)
+				mexeu.emit("caixa")
+				_refazer()))
+		var texto := "Toque para pôr uma flor" if flor < 0 else "%d de ouro cada, uma a cada %d s. Tem %d." % [p.preco_na_vitrine(vaga), Predio.PRECOS[p.predio.precos[vaga]].espera, p.estoque[flor]]
+		_lista.add_child(_linha(preload("res://icones/pacote.svg") if flor < 0 else FLORES[flor], "Vaga livre" if flor < 0 else Progresso.FLORES[flor].nome, texto, botoes))
+	if p.vagas() < Predio.VAGAS:
+		_lista.add_child(_faixa("Tem lugar para mais flor: veja em Melhorias.", false))
+	_lista.add_child(_estoque())
+
+
+func _mostrar_alcapao() -> void:
+	var p := progresso
+	_avisar_vistoria()
+	var dentro: bool = p.predio.escondido
+	var b := _botao("Tirar" if dentro else "Esconder", func() -> void:
+		p.esconder(not dentro)
+		_tentar(true, "porta"))
+	_pintar_de_verde(b)
+	_lista.add_child(_linha(preload("res://icones/alcapao.svg"), "Estoque escondido" if dentro else "Estoque à vista",
+		"A polícia não acha nada. Mas também não dá para vender nem entregar flor." if dentro else "Vende e entrega. Se a polícia fizer vistoria, leva uma parte.", [b]))
+	if not p.predio.bilhete:
+		if not dentro:
+			_lista.add_child(_linha(preload("res://icones/bilhete.svg"), "Tem um papel ali no fundo", "", [_botao("Ler", func() -> void:
+				p.ler_bilhete()
+				_tentar(true, "achou"))]))
+	else:
+		_lista.add_child(_faixa(Predio.BILHETE))
+	_lista.add_child(_estoque())
+
+
+func _mostrar_plantas(qual: int) -> void:
+	var p := progresso
+	if qual == Predio.Sala.QUENTE:
 		var novidade := _novidade()
 		if novidade != "":
 			_lista.add_child(_faixa(novidade))
-		for i in progresso.vasos.size():
-			_lista.add_child(_vaso(i))
-		_lista.add_child(_estoque())
-		if progresso.sabe_cruzar():
-			for flor: int in Progresso.RECEITAS:
-				_lista.add_child(_receita(flor))
-		elif progresso.marcos.has("cuidou"):
-			_lista.add_child(_faixa("Colha uma planta de 3 estrelas\npara aprender a cruzar variedades.", false))
+	elif qual == Predio.Sala.SOL:
+		_lista.add_child(_faixa("No sol, a planta cresce bem mais rápido.", false))
+	elif p.arvore("roxa") == 0 and p.arvore("geada") == 0:
+		_lista.add_child(_faixa("Aqui só nasce planta do frio.\nA semente roxa está em Melhorias."))
+	for i: int in p.vasos_da(qual):
+		_lista.add_child(_vaso(i))
+	_lista.add_child(_estoque())
+	if qual == Predio.Sala.QUENTE and p.marcos.has("cuidou") and not p.sabe_cruzar():
+		_lista.add_child(_faixa("Colha uma planta de 3 estrelas\npara aprender a cruzar variedades.", false))
+
+
+func _mostrar_prensa() -> void:
+	var p := progresso
+	var feito: bool = p.predio.prensado
+	var b := _botao("Prensado!" if feito else "Prensar", func() -> void:
+		var qual := p.estoque.find(p.estoque.max())
+		var deu := p.prensar()
+		if deu:
+			_recado = "Você ganhou: +%d%% de dano na próxima partida!\nForam %d flores de %s." % [roundi(Predio.DANO_DA_PRENSA * 100), Predio.FLORES_DA_PRENSA, Progresso.FLORES[qual].nome]
+		_tentar(deu, "triturar", "prensa"))
+	b.disabled = not p.pode_prensar()
+	_pintar_de_verde(b)
+	_lista.add_child(_linha(preload("res://icones/dichavador.svg"), "Prensa do Caio", "+%d%% de dano na próxima partida" % roundi(Predio.DANO_DA_PRENSA * 100) if feito else "Gasta %d flores da que mais sobra: +%d%% de dano na próxima partida" % [Predio.FLORES_DA_PRENSA, roundi(Predio.DANO_DA_PRENSA * 100)], [b]))
+	_lista.add_child(_estoque())
+
+
+func _mostrar_quarto() -> void:
+	var p := progresso
+	var ate := (clima.parte() + 1) % 3 if clima != null else 0
+	var dormindo := _vitrine.cochilando()
+	var b := _botao("Zzz..." if dormindo else "Cochilar", func() -> void:
+		clima.acertar(clima.hora + clima.ate_o_proximo())
+		p.cochilar()
+		_recado = ""
+		_vitrine.cochilar()
+		_tentar(true, "baforada"))
+	b.disabled = dormindo
+	if dormindo:
+		ate = clima.parte()
+	_pintar_de_verde(b)
+	_lista.add_child(_linha(preload("res://icones/sofa.svg"), "Cochilar até " + Banquinho.ATE[ate], "Muda a hora na cidade. Descansado, sai com +%d de vida na próxima partida%s." % [Predio.VIDA_DO_COCHILO, " (já vale)" if p.predio.cochilou else ""], [b]))
+	_mostrar_pista(0)
+	_lista.add_child(_faixa("Quem sai para a rua?\nToque em quem está no sofá ou escolha aqui.", false))
+	for quem in Predio.TURMA.size():
+		_lista.add_child(_pessoa(quem))
+
+
+func _acordar() -> void:
+	if sala == "quarto":
+		_recado = "%s %s acordou com tudo." % [["Amanheceu!", "Caiu a tarde!", "Anoiteceu!"][clima.parte()], progresso.quem_vai().nome]
+		mexeu.emit("escolher")
+		_refazer()
+
+
+func _mostrar_bancada() -> void:
+	var p := progresso
+	if _nasceu >= 0:
+		_lista.add_child(_faixa("Nasceu a %s!\nA semente é sua para sempre." % Progresso.FLORES[_nasceu].nome))
+	if p.sabe_cruzar():
+		for flor: int in Progresso.RECEITAS:
+			_lista.add_child(_receita(flor))
 	else:
-		_grade = GridContainer.new()
-		_grade.columns = 2
-		_grade.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_grade.add_theme_constant_override("h_separation", 8)
-		_grade.add_theme_constant_override("v_separation", 8)
-		_lista.add_child(_grade)
-		for m in Progresso.MELHORIAS:
-			_grade.add_child(_melhoria(m))
+		_lista.add_child(_faixa("Colha uma planta de 3 estrelas\npara aprender a cruzar variedades.", false))
+	_mostrar_pista(1)
+
+
+## A pista só chama a atenção de quem leu o bilhete.
+func _mostrar_pista(i: int) -> void:
+	var d := progresso.predio
+	if not d.bilhete or d.cofre:
+		return
+	if d.pistas[i]:
+		_lista.add_child(_faixa(Predio.PISTAS[i].achou % d.codigo[i], false))
+	else:
+		_lista.add_child(_botao(Predio.PISTAS[i].botao, func() -> void: _tentar(progresso.ver_pista(i), "achou")))
+
+
+func _mostrar_porta() -> void:
+	var p := progresso
+	if p.predio.cofre:
+		_lista.add_child(_linha(FLORES[Progresso.Flor.HERANCA], "Semente da Herança", "A mais valiosa do prédio. Plante na sala quente ou no terraço.", []))
+		return
+	_lista.add_child(_faixa("O dono antigo trancou com um cadeado\nde três números." + ("\nPistas achadas: %d de 3" % p.predio.pistas.count(true) if p.predio.bilhete else "\nEle deve ter deixado algum recado no prédio."), false))
+	var linha := HBoxContainer.new()
+	linha.alignment = BoxContainer.ALIGNMENT_CENTER
+	linha.add_theme_constant_override("separation", 14)
+	_lista.add_child(linha)
+	for i in _codigo.size():
+		var b := _botao(str(_codigo[i]), func() -> void:
+			_codigo[i] = _codigo[i] % 9 + 1
+			mexeu.emit("toque")
+			_refazer())
+		b.custom_minimum_size = Vector2(92, 84)
+		b.add_theme_font_size_override("font_size", 42)
+		linha.add_child(b)
+	var abrir := _botao("Tentar abrir", func() -> void:
+		var deu := p.abrir_cofre(_codigo)
+		_recado = "Abriu! Lá dentro tinha uma semente rara." if deu else "Não foi dessa vez."
+		mexeu.emit("conquista" if deu else "desistiu")
+		_refazer()
+		if deu:
+			_vitrine.festejar())
+	abrir.custom_minimum_size.y = 60
+	_pintar_de_verde(abrir)
+	_lista.add_child(abrir)
+
+
+func _mostrar_festa() -> void:
+	var p := progresso
+	var f: Dictionary = p.predio.festa
+	if f.is_empty():
+		_lista.add_child(_faixa("Hoje não veio ninguém.", false))
+		return
+	var quem: Dictionary = Predio.CONVIDADOS[f.quem]
+	_lista.add_child(_faixa("%s\n\"%s\"" % [quem.nome, quem.fala], false))
+	if f.feita:
+		_lista.add_child(_faixa("Festa boa! Depois da próxima partida vem outra pessoa."))
+	else:
+		var b := _botao("Servir", func() -> void: _tentar(p.servir(), "caixa"))
+		b.disabled = not p.pode_servir()
+		_pintar_de_verde(b)
+		_lista.add_child(_linha(FLORES[f.flor], "%d de %s" % [Predio.FLORES_DA_FESTA, Progresso.FLORES[f.flor].nome],
+			"De %d estrela%s ou mais (tem %d). Paga %d de ouro e %d de colheita." % [f.estrelas, "" if f.estrelas == 1 else "s", p.a_partir_de(f.flor, f.estrelas), p.paga_da_festa(), Predio.COLHEITA_DA_FESTA], [b], -1.0, f.estrelas))
+	_lista.add_child(_estoque())
+
+
+func _mostrar_antena() -> void:
+	var p := progresso
+	_avisar_vistoria()
+	if p.predio.antena:
+		_lista.add_child(_faixa("Funcionando! A rua e a hora da polícia aparecem\nno mapa da cidade, e a vistoria é avisada aqui.", false))
+	else:
+		_lista.add_child(_faixa("Consertada, ela pega o rádio da polícia.", false))
+		for i in Predio.PECAS.size():
+			var tem: bool = p.predio.pecas[i]
+			var linha := _linha(Predio.PECAS[i].icone, Predio.PECAS[i].nome, "Já está aqui" if tem else Predio.PECAS[i].onde, [])
+			if not tem:
+				linha.get_child(0).get_child(0).modulate = Color(0.35, 0.35, 0.45)
+			_lista.add_child(linha)
+		var b := _botao("Consertar", func() -> void: _tentar(p.consertar_antena(), "conquista"))
+		b.disabled = false in p.predio.pecas
+		b.custom_minimum_size.y = 60
+		_pintar_de_verde(b)
+		_lista.add_child(b)
+	_mostrar_pista(2)
+
+
+## Dois galhos lado a lado; cada melhoria abre a de baixo.
+func _mostrar_arvore() -> void:
+	_lista.add_child(_faixa("Toda partida guarda um pouco de colheita,\nmesmo perdendo. Aqui se compra com ela.", false))
+	var galhos := HBoxContainer.new()
+	galhos.add_theme_constant_override("separation", 8)
+	_lista.add_child(galhos)
+	for galho: Dictionary in Predio.ARVORES[andar]:
+		var coluna := VBoxContainer.new()
+		coluna.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		coluna.size_flags_stretch_ratio = 1.0
+		coluna.add_theme_constant_override("separation", 0)
+		galhos.add_child(coluna)
+		var nome := _rotulo(galho.nome, 20, Tela.OURO)
+		nome.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		coluna.add_child(nome)
+		for n: Dictionary in galho.nos:
+			if n != galho.nos[0]:
+				coluna.add_child(Ramo.new(progresso.no_aberto(n.chave)))
+			coluna.add_child(_no(n))
+	if andar == 2 and range(1, Predio.TURMA.size()).any(progresso.pode_escalar):
+		_lista.add_child(_botao("Trocar quem sai, no sofá do 1º andar", func() -> void: _ir(1, "quarto")))
+
+
+## Toca em quem está no sofá: senta o próximo que já foi liberado.
+func _proxima_pessoa() -> void:
+	if _vitrine.cochilando():
+		return
+	var livres := range(Predio.TURMA.size()).filter(progresso.pode_escalar)
+	if livres.size() < 2:
+		_recado = "Por enquanto só tem o Bud.\nGente nova se libera no 2º andar."
+		mexeu.emit("desistiu")
+		_refazer()
+		return
+	_tentar(progresso.escalar(livres[(livres.find(progresso.predio.quem) + 1) % livres.size()]), "escolher")
+
+
+func _pessoa(quem: int) -> Control:
+	var dados := Predio.TURMA[quem]
+	if not progresso.pode_escalar(quem):
+		var ver := [_botao("Ver", func() -> void: _ir(2, "arvore"))] if progresso.predio.andares > 2 else []
+		return _linha(preload("res://icones/cadeado.svg"), dados.nome, "Libera no 2º andar, em Melhorias.", ver)
+	var vai: bool = progresso.predio.quem == quem
+	var b := _botao("Vai" if vai else "Escolher", func() -> void: _tentar(progresso.escalar(quem), "escolher", dados.chave))
+	b.disabled = vai or _vitrine.cochilando()
+	_pintar_de_verde(b)
+	return _linha([preload("res://icones/estilingue.svg"), preload("res://icones/bingo.svg"), preload("res://icones/bumerangue.svg")][quem], dados.nome, dados.texto, [b])
+
+
+func _no(n: Dictionary) -> Control:
+	var nivel := progresso.arvore(n.chave)
+	var aberto := progresso.no_aberto(n.chave)
+	var antes := Predio.antes_de(n.chave)
+	var texto: String = n.texto if aberto else "Pede %s no nível %d" % [antes.nome, n.pede] if n.pede > 1 else "Pede %s" % antes.nome
+	var quadro := _cartao(n.icone, n.nome, texto, nivel, n.maximo, progresso.custo_do_no(n.chave), progresso.pode_crescer(n.chave), preload("res://icones/colheita.svg"), func() -> void:
+		if progresso.crescer(n.chave):
+			mexeu.emit("caixa")
+			_vitrine.mostrar(Salas.sala_do(n.chave))
+			_refazer()
+			_vitrine.festejar(n.chave))
+	if not aberto:
+		quadro.modulate = Color(0.62, 0.62, 0.7)
+	return quadro
+
+
+## O pedaço de galho entre duas melhorias.
+class Ramo:
+	extends Control
+
+	var vivo := false
+
+	func _init(aceso: bool) -> void:
+		vivo = aceso
+		custom_minimum_size.y = 18
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var cor := Tela.VERDE if vivo else Color("35604f")
+		draw_line(Vector2(size.x * 0.5, 0), Vector2(size.x * 0.5, size.y), cor, 7.0)
+		for lado: float in [-1.0, 1.0]:
+			draw_circle(Vector2(size.x * 0.5 + lado * 9.0, size.y * 0.5), 5.0, cor, true, -1.0, true)
+
+
+static func _pintar_de_verde(b: Button) -> void:
+	b.add_theme_stylebox_override("normal", Tela.caixa(Color("3f9e3b"), Tela.VERDE, 2, 12))
+	b.add_theme_stylebox_override("hover", Tela.caixa(Color("4fb84a"), Tela.VERDE, 2, 12))
+
+
+func _montar_nomes() -> void:
+	_nomes.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_nomes.add_theme_stylebox_override("panel", Tela.caixa(Color(0.05, 0.1, 0.09, 0.93), Color.TRANSPARENT, 0, 0, 20))
+	_nomes.hide()
+	add_child(_nomes)
+	# No alto, para o teclado do celular não cobrir.
+	var coluna := VBoxContainer.new()
+	coluna.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	coluna.custom_minimum_size.x = 420
+	coluna.add_theme_constant_override("separation", 12)
+	_nomes.add_child(coluna)
+	var folga := Control.new()
+	folga.custom_minimum_size.y = 60
+	coluna.add_child(folga)
+	for par: Array in [["Nome da loja", _nome_da_loja], ["Nome do cachorro", _nome_do_cachorro]]:
+		coluna.add_child(_rotulo(par[0], 22, Tela.OURO))
+		var campo: LineEdit = par[1]
+		campo.max_length = Predio.LETRAS
+		campo.custom_minimum_size.y = 58
+		campo.add_theme_font_size_override("font_size", 26)
+		campo.add_theme_stylebox_override("normal", Tela.caixa(Color("fdf6e6"), Color("c9a86a"), 3, 12, 10))
+		campo.add_theme_stylebox_override("focus", Tela.caixa(Color.TRANSPARENT, Tela.OURO, 4, 12, 10))
+		for cor: String in ["font_color", "caret_color"]:
+			campo.add_theme_color_override(cor, Color("21182f"))
+		campo.select_all_on_focus = true
+		campo.text_submitted.connect(func(_t: String) -> void: _batizar())
+		coluna.add_child(campo)
+	var pronto := _botao("Pronto", _batizar)
+	pronto.custom_minimum_size.y = 64
+	pronto.add_theme_font_size_override("font_size", 25)
+	_pintar_de_verde(pronto)
+	coluna.add_child(pronto)
+
+
+func _abrir_nomes() -> void:
+	_nome_da_loja.text = progresso.predio.nome_loja
+	_nome_do_cachorro.text = progresso.predio.nome_cachorro
+	_nomes.show()
+	mexeu.emit("toque")
+
+
+func _batizar() -> void:
+	progresso.batizar(_nome_da_loja.text, _nome_do_cachorro.text)
+	_nomes.hide()
+	_tentar(true, "escolher")
 
 
 ## Uma dica por vez, só enquanto a pessoa ainda não fez aquilo.
 func _novidade() -> String:
-	if _nasceu >= 0:
-		return "Nasceu a %s!\nA semente é sua para sempre." % Progresso.FLORES[_nasceu].nome
 	if not progresso.marcos.has("plantou"):
 		return "A estufa abriu! Plante uma flor:\nela cresce enquanto você joga."
 	if not progresso.marcos.has("cuidou") and range(progresso.vasos.size()).any(progresso.pode_cuidar):
 		return "Toque em Cuidar: capricho vira estrela,\ne estrela vira ouro na entrega."
 	if progresso.cidade.raras > 0:
-		return "O cachorro achou uma semente rara!\nPlante em Rara: é uma híbrida de 2 estrelas."
+		return "%s achou uma semente rara!\nPlante em Rara: é uma híbrida de 2 estrelas." % progresso.predio.nome_cachorro
 	if progresso.sabe_cruzar() and progresso.hibridas.is_empty():
-		return "Agora você sabe cruzar!\nJunte duas flores e libere outra semente."
+		return "Agora você sabe cruzar!\nA bancada fica no 2º andar."
 	return ""
 
 
@@ -245,6 +725,7 @@ static func _faixa(texto: String, destaque := true) -> Control:
 	quadro.add_theme_stylebox_override("panel", Tela.caixa(Color("4a3a16") if destaque else Color("1f4038"), Tela.OURO if destaque else Color("3a6b5a"), 2, 16, 8))
 	var l := _rotulo(texto, 18, Tela.OURO if destaque else Color("c9e8d4"))
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	quadro.add_child(l)
 	return quadro
 
@@ -269,17 +750,21 @@ func _receita(flor: int) -> Control:
 
 
 func _melhoria(m: Dictionary) -> Control:
-	var nivel := progresso.nivel(m.chave)
-	var cheia: bool = nivel >= m.maximo
 	var custo := progresso.custo(m)
-	var b := _botao("No máximo" if cheia else str(custo), func() -> void: _tentar(progresso.comprar(m), "caixa", m.chave))
-	b.disabled = cheia or progresso.ouro < custo
+	return _cartao(ICONES[m.chave], m.nome, m.texto, progresso.nivel(m.chave), m.maximo, custo, progresso.nivel(m.chave) < m.maximo and progresso.ouro >= custo, preload("res://icones/ouro.svg"),
+		func() -> void: _tentar(progresso.comprar(m), "caixa", m.chave))
+
+
+## Uma melhoria à venda, em ouro ou em colheita.
+func _cartao(icone: Texture2D, nome: String, texto: String, nivel: int, maximo: int, custo: int, da: bool, moeda: Texture2D, ao_comprar: Callable) -> Control:
+	var cheia := nivel >= maximo
+	var b := _botao("No máximo" if cheia else str(custo), ao_comprar)
+	b.disabled = not da
 	if not cheia:
-		_por_moeda(b)
-	var da := not cheia and progresso.ouro >= custo
+		b.icon = moeda
+		b.add_theme_constant_override("icon_max_width", 26)
 	if da:
-		b.add_theme_stylebox_override("normal", Tela.caixa(Color("3f9e3b"), Tela.VERDE, 2, 12))
-		b.add_theme_stylebox_override("hover", Tela.caixa(Color("4fb84a"), Tela.VERDE, 2, 12))
+		_pintar_de_verde(b)
 	b.custom_minimum_size.y = 42
 	b.mouse_filter = Control.MOUSE_FILTER_PASS
 	var quadro := PanelContainer.new()
@@ -293,13 +778,13 @@ func _melhoria(m: Dictionary) -> Control:
 	linha.add_theme_constant_override("separation", 8)
 	linha.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	coluna.add_child(linha)
-	linha.add_child(Casa.new(ICONES[m.chave], nivel - 1, m.maximo - 1, 62))
+	linha.add_child(Casa.new(icone, nivel - 1, maximo - 1, 62))
 	var meio := VBoxContainer.new()
 	meio.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	meio.alignment = BoxContainer.ALIGNMENT_CENTER
 	meio.add_theme_constant_override("separation", 0)
 	linha.add_child(meio)
-	for par: Array in [[m.nome, 18, Color.WHITE], [m.texto, 14, Color("c9e8d4")]]:
+	for par: Array in [[nome, 18, Color.WHITE], [texto, 14, Color("c9e8d4")]]:
 		var l := _rotulo(par[0], par[1], par[2])
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.add_theme_constant_override("line_spacing", -2)
@@ -313,7 +798,7 @@ func _vaso(i: int) -> Control:
 	if v.flor < 0:
 		var opcoes: Array[Button] = []
 		for flor in Progresso.FLORES.size():
-			if not progresso.liberada(flor):
+			if not progresso.liberada(flor) or not Progresso.nasce_em(flor, progresso.sala_de(i)):
 				continue
 			var custo: int = Progresso.FLORES[flor].custo
 			var b := _botao("Grátis" if custo == 0 else str(custo), func() -> void: _tentar(progresso.plantar(i, flor), "plantar", "", i))
@@ -321,7 +806,7 @@ func _vaso(i: int) -> Control:
 			b.add_theme_constant_override("icon_max_width", 34)
 			b.disabled = progresso.ouro < custo
 			opcoes.append(b)
-		if progresso.cidade.raras > 0:
+		if progresso.cidade.raras > 0 and progresso.sala_de(i) != Predio.Sala.FRIA:
 			var rara := _botao("Rara x%d" % progresso.cidade.raras, func() -> void: _tentar(progresso.plantar_rara(i), "plantar", "", i))
 			rara.icon = preload("res://icones/sementes.svg")
 			rara.add_theme_constant_override("icon_max_width", 34)

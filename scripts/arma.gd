@@ -6,7 +6,7 @@ extends Node3D
 ## Nome de cada número da tabela NIVEIS na carta; contagens viram "1 → 2".
 const CONTAGENS := {
 	"sementes": "Sementes", "mudas": "Mudas", "folhas": "Folhas", "pontas": "Pontas", "nuvens": "Nuvens", "vasos": "Vasos",
-	"galhos": "Galhos", "unidades": "Moedores", "saltos": "Alvos", "cortes": "Cortes", "jatos": "Jatos", "batidas": "Batidas",
+	"galhos": "Galhos", "unidades": "Moedores", "saltos": "Alvos", "cortes": "Cortes", "bolinhas": "Bolinhas", "quiques": "Quiques", "jatos": "Jatos", "batidas": "Batidas",
 }
 const MEDIDAS := {
 	"dano": "Dano", "alcance": "Alcance", "raio": "Tamanho", "tamanho": "Tamanho", "orbita": "Órbita", "meia_abertura": "Largura",

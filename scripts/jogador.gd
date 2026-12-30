@@ -41,6 +41,9 @@ var embalo := Vector2.ZERO
 ## Na cidade, a física das rampas; `na_pista` diz se é ela que manda agora.
 var pista: Pista
 var na_pista := false
+## O que falta descer de um voo cortado, e o baque do pouso.
+var _resto := 0.0
+var _baque := 0.0
 ## Na cidade o chão é pintado: o Bud pisa em cima da tinta.
 var chao := 0.0
 var _sombra := MeshInstance3D.new()
@@ -76,6 +79,8 @@ func avancar(dt: float) -> void:
 	elif skate.visible and not pulando:
 		embalo = embalo.move_toward(direcao * skate.rapidez(), (skate.arranque() if direcao != Vector2.ZERO else Skate.ROLAR) * dt)
 		passo = embalo * dt
+	_baque = pista.baque if na_pista else maxf(0.0, _baque - dt * 4.0)
+	_resto = move_toward(_resto, 0.0, dt * 8.0)
 	if pista != null and not na_pista:
 		pista.parar()
 	position.x = clampf(position.x + passo.x, -limite, limite)
@@ -136,28 +141,39 @@ func esquivar() -> bool:
 ## boneco o que ele está fazendo em cima da prancha.
 func _posar_no_skate(dt: float) -> void:
 	var tomba := Basis.IDENTITY
-	var alto := _corpo.position.y - Skate.ALTO
+	var alto := _corpo.position.y - Skate.ALTO + _resto
 	var gira := Basis.IDENTITY
+	# O corpo ajuda cada manobra de um jeito: vira, tomba e chuta com o pé da frente.
+	var ginga := Basis.IDENTITY
+	var chute := 0.0
 	var p := pista if na_pista else null
 	if p != null:
 		tomba = Basis(Quaternion(Vector3.UP, p.normal.rotated(Vector3.UP, -rotation.y)))
 		alto = p.y
 		_sombra.position.y = Pista.chao_em(plano())
-		if p.no_ar and not p.voltando and p.virada < 1.0:
+		if p.no_ar and p.virada < 1.0:
 			var parte := smoothstep(0.1, 0.9, p.virada)
+			var meio := sin(p.virada * PI)
 			match p.manobra:
 				Pista.Manobra.OLLIE:
-					gira = Basis(Vector3.RIGHT, -0.75 * sin(p.virada * PI) * (1.0 - p.virada))
+					gira = Basis(Vector3.RIGHT, -1.2 * meio * (1.0 - p.virada))
 				Pista.Manobra.FLIP:
 					gira = Basis(Vector3.BACK, TAU * parte)
+					ginga = Basis(Vector3.BACK, -0.3 * meio) * Basis(Vector3.UP, 0.35 * meio)
+					chute = -meio
+				Pista.Manobra.HEEL:
+					gira = Basis(Vector3.BACK, -TAU * parte)
+					ginga = Basis(Vector3.BACK, 0.3 * meio) * Basis(Vector3.UP, -0.5 * meio)
+					chute = meio
 				Pista.Manobra.SHOVE:
 					gira = Basis(Vector3.UP, TAU * parte)
+					ginga = Basis(Vector3.UP, -0.45 * meio)
 	_cruza = lerpf(_cruza, PI * 0.5 if p != null and p.no_trilho and p.atravessado else 0.0, 1.0 - exp(-16.0 * dt))
 	tomba = tomba * Basis(Vector3.BACK, -_deitado) * Basis(Vector3.UP, _cruza)
 	# A prancha roda em torno do próprio meio, não das rodas.
 	var eixo := Vector3(0, 0.2, 0)
 	skate.transform = Transform3D(tomba * gira, Vector3(0, alto, 0) + tomba * (eixo - gira * eixo))
-	_corpo.transform = Transform3D(tomba * Basis(Vector3.UP, DE_LADO), Vector3(0, alto, 0) + tomba.y * Skate.ALTO)
+	_corpo.transform = Transform3D(tomba * ginga * Basis(Vector3.UP, DE_LADO), Vector3(0, alto, 0) + tomba.y * Skate.ALTO)
 	var no_ar := pulando or (p != null and p.no_ar)
 	_corpo.pose.no_ar = no_ar
 	_corpo.pose.agarra = p != null and p.no_ar and (p.voltando or p._no_ar_ha > 0.22) and p.virada >= 1.0
@@ -166,7 +182,8 @@ func _posar_no_skate(dt: float) -> void:
 	_corpo.pose.rema = direcao != Vector2.ZERO and not no_ar and (p == null or (not p.no_trilho and p.normal.y > 0.99)) and embalo.dot(direcao) > 0.5
 	_corpo.pose.ladeira = p.normal.y < 0.97 if p != null else false
 	_corpo.pose.solta = p.virada if p != null and p.manobra != Pista.Manobra.OLLIE else 1.0
-	_corpo.pose.baque = p.baque if p != null else 0.0
+	_corpo.pose.chute = chute
+	_corpo.pose.baque = _baque
 
 
 func _aprumar() -> void:
@@ -181,11 +198,18 @@ func montar_no_skate(subir: bool) -> void:
 	na_pista = false
 	_deitado = 0.0
 	_cruza = 0.0
+	_resto = 0.0
+	_baque = 0.0
 	_corpo.no_skate = subir
 	skate.visible = subir
 	embalo = Vector2.ZERO
 	_corpo.position.y = Skate.ALTO if subir else 0.0
 	_corpo.rotation.y = DE_LADO if subir else 0.0
+
+
+## O voo do gesto acabou antes do chão: o corpo termina de descer sem pulo na imagem.
+func aterrar(de: float) -> void:
+	_resto = de
 
 
 ## Bateu ou raspou: o embalo fica só com o que andou de verdade.
@@ -221,6 +245,28 @@ func guardar(sim: bool, ja := false) -> void:
 	_corpo.guardar(sim, ja)
 
 
+## Sentado num banco, com um baseado na mão.
+func sentar(sim: bool, ja := false) -> void:
+	_corpo.sentar(sim, ja)
+
+
+## De 0, a mão no joelho, a 1, o baseado na boca.
+func tragar(quanto: float) -> void:
+	_corpo.tragada = quanto
+
+
+func boca() -> Vector3:
+	return _corpo.boca()
+
+
+func vestir(pessoa: Dictionary) -> void:
+	_corpo.vestir(pessoa)
+
+
+func guardando() -> bool:
+	return _corpo.guardando()
+
+
 func guardou() -> bool:
 	return _corpo.guardado
 
@@ -231,6 +277,10 @@ func atirou(intervalo: float) -> void:
 
 func comemorar() -> void:
 	_corpo.comemorar()
+
+
+func pulo() -> float:
+	return _corpo.pulo()
 
 
 func cair() -> void:

@@ -31,6 +31,14 @@ const NAS_COSTAS := Vector3(-0.08, 1.5, -0.42)
 ## Ponta de cada braço da forquilha, no desenho do estilingue.
 const PONTA := Vector2(0.27, 0.46)
 
+## Sentado: altura do quadril em cima do banco e onde ficam pés e mãos, no
+## espaço do esqueleto. O lado esquerdo é +x.
+const QUADRIL_NO_BANCO := 0.82
+const PE_SENTADO := Vector3(0.27, 0.05, 0.62)
+const MAO_NO_JOELHO := Vector3(0.36, 1.0, 0.5)
+## A boca, vista da cabeça em repouso.
+const BOCA := Vector3(0, 2.35, 0.58)
+
 ## Segundos entre uma remada e outra.
 const REMADA := 1.05
 ## Altura do tornozelo com o pé levantado e com ele no chão, na corrida.
@@ -63,7 +71,7 @@ var pisou := false
 var _no_alto := {}
 ## O que o corpo faz em cima do skate; quem preenche é o Jogador.
 var no_skate := false
-var pose := { "no_ar": false, "agarra": false, "trilho": false, "rapidez": 0.0, "rema": false, "ladeira": false, "solta": 1.0, "baque": 0.0 }
+var pose := { "no_ar": false, "agarra": false, "trilho": false, "rapidez": 0.0, "rema": false, "ladeira": false, "solta": 1.0, "chute": 0.0, "baque": 0.0 }
 var _suave := { "no_ar": 0.0, "agarra": 0.0, "trilho": 0.0, "rapidez": 0.0, "ladeira": 0.0 }
 var _em_cima := 0.0
 var _remada := 0.0
@@ -73,7 +81,21 @@ var _canela := {}
 var _guarda := 0.0
 var _tranco := 0.0
 var _corpo: MeshInstance3D
+## O corpo de outra pessoa da turma, no mesmo esqueleto; vazio é o Bud.
+var _outra: ArrayMesh
+var _pele: Skin
+var _chapeu: BoneAttachment3D
+static var _prontas := {}
 var _solto := MeshInstance3D.new()
+var sentado := false
+var tragada := 0.0
+var _no_banco := 0.0
+## Sentado, cabeceia até acordar.
+var dormindo := false
+var _sono := 0.0
+var _respira := 0.0
+var _baseado := MeshInstance3D.new()
+var _brasa := MeshInstance3D.new()
 
 
 func montar(material: Material) -> void:
@@ -93,12 +115,14 @@ func montar(material: Material) -> void:
 		_malha = _pintar(corpo, esqueleto, tocador, true)
 		_malha_livre = _pintar(corpo, esqueleto, tocador, false)
 	_corpo = corpo
+	_pele = corpo.skin
 	corpo.mesh = _malha
 	_solto.mesh = _estilingue_solto()
 	_solto.material_override = material
 	_solto.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_solto.hide()
 	esqueleto.add_child(_solto)
+	_enrolar()
 	corpo.material_override = material
 	corpo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for nome: String in ["Idle", "Run"]:
@@ -126,6 +150,7 @@ func avancar(dt: float, ritmo: float, mirando: bool) -> void:
 	_desde_o_tiro += dt
 	_puxar_elastico()
 	_guardar(dt)
+	_sentar(dt)
 	_balancar(dt, ritmo)
 
 
@@ -183,6 +208,9 @@ func _andar_de_skate(dt: float) -> void:
 	# Os pés moram na prancha: o direito na frente, o esquerdo atrás.
 	for lado: String in ["R", "L"]:
 		var na_prancha := Vector3(0.02, 0.0, 0.3 if lado == "R" else -0.33)
+		if lado == "R":
+			# O pé da frente chuta a beira da prancha para ela girar.
+			na_prancha += Vector3(0.42 * pose.chute, 0.0, 0.14 * absf(pose.chute))
 		var alvo := _da_prancha(na_prancha) + Vector3(0, 0.03 + 0.24 * solta, 0)
 		if lado == "L" and pe_fora > 0.0:
 			# Pisa ao lado, na frente, e empurra o chão para trás.
@@ -257,6 +285,34 @@ func guardar(sim: bool, ja := false) -> void:
 		_guardar(0.0)
 
 
+## Troca o corpo pelo de alguém de Predio.TURMA. Os modelos do pacote têm
+## todos os mesmos ossos, então as animações continuam valendo.
+func vestir(pessoa: Dictionary) -> void:
+	_outra = null
+	_corpo.skin = _pele
+	if _chapeu != null:
+		_chapeu.queue_free()
+		_chapeu = null
+	if pessoa.has("modelo"):
+		if not _prontas.has(pessoa.chave):
+			var cena: Node = pessoa.modelo.instantiate()
+			var corpo: MeshInstance3D = cena.find_children("*", "MeshInstance3D", true, false)[0]
+			_prontas[pessoa.chave] = [Vizinho._pintar(corpo.mesh, pessoa.cores), corpo.skin]
+			cena.free()
+		_outra = _prontas[pessoa.chave][0]
+		_corpo.skin = _prontas[pessoa.chave][1]
+		if pessoa.chave == "ralado":
+			_chapeu = BoneAttachment3D.new()
+			_esqueleto.add_child(_chapeu)
+			_chapeu.bone_name = "Head"
+			var bone := MeshInstance3D.new()
+			bone.mesh = Vizinho.bone()
+			bone.material_override = _corpo.material_override
+			bone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_chapeu.add_child(bone)
+	_guardar(0.0)
+
+
 func guardando() -> bool:
 	return _guarda != float(guardado)
 
@@ -267,8 +323,8 @@ func _guardar(dt: float) -> void:
 	if antes < PRENDE_EM and _guarda >= PRENDE_EM:
 		_tranco = 1.0
 	_tranco = maxf(0.0, _tranco - dt * 5.0)
-	_solto.visible = _guarda > 0.0
-	_corpo.mesh = _malha_livre if _solto.visible else _malha
+	_solto.visible = _guarda > 0.0 and _outra == null
+	_corpo.mesh = _outra if _outra != null else _malha_livre if _solto.visible else _malha
 	if not _solto.visible:
 		return
 	var vai := smoothstep(RODA_ATE, PRENDE_EM, _guarda)
@@ -288,8 +344,87 @@ func _guardar(dt: float) -> void:
 	_solto.transform = na_mao.interpolate_with(costas, vai)
 
 
+## Sem sombra nem peso: um cone de papel com a brasa na ponta, em +z.
+func _enrolar() -> void:
+	var m := Malha.new()
+	m.vara(Vector3.ZERO, Vector3(0, 0, 0.52), 0.045, 0.08, 7, Color("fff4ec"))
+	_baseado.mesh = m.pronta()
+	m = Malha.new()
+	m.bola(Vector3.ZERO, Vector3(0.09, 0.09, 0.07), 7, 5, Color("ff7a2f"))
+	_brasa.mesh = m.pronta()
+	_brasa.position.z = 0.55
+	for no: MeshInstance3D in [_baseado, _brasa]:
+		no.material_override = Malha.material()
+		no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_baseado.add_child(_brasa)
+	_baseado.hide()
+	_esqueleto.add_child(_baseado)
+
+
+func sentar(sim: bool, ja := false) -> void:
+	sentado = sim
+	tragada = 0.0
+	if ja:
+		_no_banco = float(sim)
+		_baseado.visible = sim
+
+
+func _boca() -> Vector3:
+	var cabeca: int = _ossos["Head"]
+	return _esqueleto.get_bone_global_pose(cabeca) * _esqueleto.get_bone_global_rest(cabeca).affine_inverse() * BOCA
+
+
+func boca() -> Vector3:
+	return _esqueleto.global_transform * _boca()
+
+
+## Quadril no banco, pés no chão, uma mão no joelho e a outra no baseado.
+func _sentar(dt: float) -> void:
+	_no_banco = move_toward(_no_banco, float(sentado), dt * 2.5)
+	_baseado.visible = _no_banco > 0.0 and _guarda >= 1.0
+	if _no_banco <= 0.0:
+		return
+	var peso := smoothstep(0.0, 1.0, _no_banco)
+	var bacia: int = _ossos["Body_2"]
+	var desce := _esqueleto.get_bone_global_pose(_ossos["UpperLeg.L"]).origin.y - QUADRIL_NO_BANCO
+	_esqueleto.set_bone_pose_position(bacia, _esqueleto.get_bone_pose_position(bacia) + _para_o_osso(bacia, Vector3(0, -desce * peso, 0)))
+	for lado: String in ["R", "L"]:
+		var s := Vector3(1.0 if lado == "L" else -1.0, 1, 1)
+		_levar_pe(lado, PE_SENTADO * s, peso)
+		if lado == "R" and _guarda < 1.0:
+			continue
+		var alvo := MAO_NO_JOELHO * s
+		if lado == "R":
+			alvo = alvo.lerp(_boca() + Vector3(-0.3, -0.24, 0.14), tragada)
+		var mao := _esqueleto.get_bone_global_pose(_ossos["Fist." + lado]).origin
+		_levar_mao(mao.lerp(alvo, peso), peso, lado)
+	var pega := _esqueleto.get_bone_global_pose(_ossos["Fist.R"]).origin + Vector3(-0.02, 0.1, 0.1)
+	# Virado para o lado de fora, senão a câmera de cima só veria a ponta.
+	var na_boca := Transform3D(Basis(Vector3.UP, -0.75), _boca())
+	_baseado.transform = Transform3D(Basis(Vector3.UP, -1.1) * Basis(Vector3.RIGHT, -0.5), pega).interpolate_with(na_boca, smoothstep(0.75, 1.0, tragada))
+	_brasa.scale = Vector3.ONE * (1.0 + 0.6 * smoothstep(0.9, 1.0, tragada))
+	_cochilar(dt)
+
+
+func _cochilar(dt: float) -> void:
+	_sono = move_toward(_sono, float(dormindo), dt * (1.2 if dormindo else 3.0))
+	if _sono <= 0.0:
+		return
+	_respira += dt
+	var peso := smoothstep(0.0, 1.0, _sono)
+	var cai := Basis(Vector3.BACK, 0.2 * peso) * Basis(Vector3.RIGHT, (0.3 + 0.07 * sin(_respira * 2.6)) * peso)
+	for osso: String in ["Neck", "Head"]:
+		var qual: int = _ossos[osso]
+		_girar(qual, cai * _esqueleto.get_bone_global_pose(qual).basis.orthonormalized())
+
+
 func comemorar() -> void:
 	_salto = DURACAO_DO_SALTO
+
+
+## Quanto o salto de comemorar já tirou ele do chão.
+func pulo() -> float:
+	return _cena.position.y
 
 
 ## A mão esquerda pega o elástico, puxa até o queixo e solta na hora do tiro.

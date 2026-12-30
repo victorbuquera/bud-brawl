@@ -48,6 +48,14 @@ static func vestir(modelo: PackedScene, cores: Dictionary) -> Node3D:
 	return cena
 
 
+## O boné do Ralado, virado para trás.
+static func bone() -> ArrayMesh:
+	var m := Malha.new()
+	m.bola(Vector3(0, 0.62, -0.02), Vector3(0.7, 0.56, 0.76), 10, 6, Color("8e5bd6"))
+	m.caixa(Vector3(0, 0.55, -0.86), Vector3(0.7, 0.07, 0.5), Tela.OURO)
+	return m.pronta()
+
+
 func na_cabeca(malha: Mesh) -> void:
 	var osso := BoneAttachment3D.new()
 	find_children("*", "Skeleton3D", true, false)[0].add_child(osso)

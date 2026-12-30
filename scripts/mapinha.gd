@@ -70,7 +70,7 @@ func _draw() -> void:
 	if inteiro:
 		for n in Bairro.NOMES.size():
 			_escrever(fonte, na_tela(Bairro.meio_da_quadra(n) + Vector3(0, 0, NOME_A)), Bairro.NOMES[n], 14, Color.WHITE)
-		_escrever(fonte, na_tela(Passeio.PORTA) - Vector2(0, 18), "Dispensário", 15, Tela.OURO)
+		_escrever(fonte, na_tela(Passeio.PORTA) - Vector2(0, 18), passeio.jogo.progresso.predio.nome_loja, 15, Tela.OURO)
 	var eu := na_tela(passeio.jogo.jogador.position)
 	var giro := passeio.jogo.jogador.rotation.y
 	var frente := Vector2(sin(giro), cos(giro))
@@ -84,11 +84,10 @@ func _draw() -> void:
 		_escrever(fonte, Vector2(size.x * 0.5, size.y - 6), "Mapa" if OS.has_feature("mobile") else "Mapa  [M]", 14, Tela.OURO)
 
 
-## O que a turma contou: por que rua a polícia passa e daqui a quanto tempo.
+## O que a turma ou a antena contou: por que rua a polícia passa e daqui a quanto tempo.
 func _marcar_ronda(area: Rect2) -> void:
 	var v := passeio.viatura
-	var dicas: Array = passeio.jogo.progresso.cidade.dicas
-	if dicas[0]:
+	if passeio.jogo.progresso.sabe_da_ronda(0):
 		var dentro := area.grow(-3)
 		var por: Array = Viatura.RUAS[v.rua].por
 		for i in por.size() - 1:
@@ -108,7 +107,7 @@ func _marcar_ronda(area: Rect2) -> void:
 
 func _escrever_ronda(area: Rect2, fonte: Font) -> void:
 	var v := passeio.viatura
-	if passeio.jogo.progresso.cidade.dicas[1]:
+	if passeio.jogo.progresso.sabe_da_ronda(1):
 		var alto := 26.0 if inteiro else 20.0
 		draw_rect(Rect2(area.position, Vector2(area.size.x, alto)), Color(Tela.ESCURO, 0.85))
 		_escrever(fonte, Vector2(area.get_center().x, area.position.y + alto - 6), "Polícia passando!" if v.visible else "Polícia em " + Tela._tempo(ceili(v.falta)), 18 if inteiro else 13, Color("ff9aa4"))

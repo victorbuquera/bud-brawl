@@ -39,6 +39,8 @@ const DURA_SATIVA := 10.0
 const DURA_BASEADO := 6.0
 ## No meio da horda o passo fica mais baixo que na cidade.
 const PASSO_NA_PARTIDA := -5.0
+## Vida por segundo, em cada nível do Chá da casa.
+const CHA_DA_CASA := 0.2
 ## Com a indica só entra esta parte da mordida.
 const COURO_GROSSO := 0.4
 const PRESSA := 1.3
@@ -175,6 +177,7 @@ func _ready() -> void:
 	tela.mostrar_som(sons.ligado)
 	tela.loja_na_pausa_pedida.connect(_abrir_loja_na_pausa)
 	tela.loja_pedida.connect(func() -> void: tela.loja.abrir(progresso))
+	tela.loja.clima = clima
 	tela.loja.passeio_pedido.connect(passear)
 	tela.loja.mexeu.connect(func(som: String) -> void: sons.tocar(som))
 	tela.loja.porta_aberta.connect(func() -> void:
@@ -237,6 +240,9 @@ func passear() -> void:
 	horda.definir_alvo(0)
 	musica.tensa = false
 	passeando = true
+	# Na cidade quem anda é sempre o Bud: os outros já moram lá.
+	jogador.vestir(Predio.TURMA[0])
+	_aplicar_melhorias()
 	tela._margem.hide()
 	tela.marcas.hide()
 	controle.area_esquiva = Rect2()
@@ -286,6 +292,8 @@ func reiniciar() -> void:
 	bonus.clear()
 	_ouro_guardado = 0
 	_segundas_chances = progresso.nivel("chance")
+	jogador.vestir(progresso.quem_vai())
+	mapa.letreiro.text = progresso.predio.nome_loja.to_upper()
 	_aplicar_melhorias()
 	vida = vida_maxima()
 	camera.look_at_from_position(CAMERA_BASE * _zoom, Vector3.ZERO)
@@ -323,10 +331,14 @@ func reiniciar() -> void:
 	_experiencia_vista = 0
 	horda.definir_anel(14.0, 18.0)
 	_recolher_armas()
-	equipar(Estilingue.new())
+	equipar(progresso.quem_vai().arma.new())
 	_equipar_da_loja()
 	colocar_item(Folha.new(), LUGAR_DA_FOLHA)
 	por_achar.assign([Isqueiro, Cachimbo, Vaso, Ventilador, Bastao, Dichavador, Gambiarra, Regador, Tesoura, Vaporizador, Trepadeira, Sementes, Bandeja, Polen])
+	if progresso.arvore("ferramenta") > 0:
+		var extra: Script = por_achar.pick_random()
+		por_achar.erase(extra)
+		equipar(extra.new())
 	medidor.zerar()
 
 
@@ -348,14 +360,16 @@ func proteger(segundos: float) -> void:
 
 
 func vida_maxima() -> float:
-	return VIDA_MAXIMA + 10.0 * progresso.nivel("vida") + progresso.do_aquario("vida") + 15.0 * bonus.get("couro", 0) + (Progresso.VIDA_DO_ASTRAL if progresso.cidade.astral else 0.0)
+	return VIDA_MAXIMA + 10.0 * progresso.nivel("vida") + progresso.do_aquario("vida") + 15.0 * bonus.get("couro", 0) + (Progresso.VIDA_DO_ASTRAL if progresso.cidade.astral else 0.0) \
+		+ 8.0 * progresso.arvore("raiz") + progresso.quem_vai().vida + (Predio.VIDA_DO_COCHILO if progresso.predio.cochilou else 0)
 
 
 func _aplicar_melhorias() -> void:
 	jogador.tenis = progresso.nivel("passo")
-	jogador.nado = progresso.do_aquario("passo")
+	jogador.nado = progresso.do_aquario("passo") + 0.02 * progresso.arvore("vento") + (0.0 if passeando else progresso.quem_vai().passo - 1.0)
 	jogador.recarga_total = Jogador.RECARGA_ESQUIVA * (1.0 - 0.08 * progresso.nivel("esquiva")) * (1.0 - progresso.do_aquario("esquiva")) * (1.0 - 0.1 * bonus.get("molas", 0))
-	horda.definir_fator_dano(1.0 + 0.05 * progresso.nivel("dano") + progresso.do_aquario("dano") + 0.08 * bonus.get("adubo", 0))
+	horda.definir_fator_dano(1.0 + 0.05 * progresso.nivel("dano") + progresso.do_aquario("dano") + 0.08 * bonus.get("adubo", 0) \
+		+ 0.04 * progresso.arvore("prensa") + (Predio.DANO_DA_PRENSA if progresso.predio.prensado else 0.0))
 
 
 func ganhar_bonus(chave: String) -> void:
@@ -475,6 +489,7 @@ func _cuidar_dos_poderes(dt: float) -> void:
 	ligeiro = maxf(0.0, ligeiro - dt)
 	invencivel = maxf(0.0, invencivel - dt)
 	jogador.pressa = PRESSA if ligeiro > 0.0 else 1.0
+	vida = minf(vida_maxima(), vida + CHA_DA_CASA * progresso.arvore("cha") * dt)
 	for par: Array in [[resistente, Fagulhas.INDICA], [ligeiro, Fagulhas.SATIVA], [invencivel, Fagulhas.PAPEL]]:
 		if par[0] > 0.0 and randf() < dt * 28.0:
 			var volta := Vector2.from_angle(randf() * TAU) * 0.6
@@ -650,9 +665,9 @@ func morder(quantos: int) -> void:
 
 func _acabar(titulo: String) -> void:
 	acabou = true
-	progresso.fechar_partida(horda.ouro() - _ouro_guardado, _tempo)
+	var guardou := progresso.fechar_partida(horda.ouro() - _ouro_guardado, _tempo, horda.experiencia(), entregas.feitas)
 	controle.soltar()
-	tela.mostrar_fim(nivel, abates(), horda.ouro(), entregas.feitas, int(_tempo), titulo)
+	tela.mostrar_fim(nivel, abates(), horda.ouro(), entregas.feitas, int(_tempo), titulo, guardou)
 
 
 func pausar() -> void:
@@ -976,7 +991,7 @@ func _process(dt: float) -> void:
 		especiais.avancar(dt)
 	_cuidar_dos_poderes(dt)
 	for a in armas:
-		a.avancar(dt * jogador.pressa * clima.ajuda(a) * especiais.rega(a) * (1.0 + 0.06 * bonus.get("cafe", 0)))
+		a.avancar(dt * jogador.pressa * clima.ajuda(a) * especiais.rega(a) * (1.0 + 0.06 * bonus.get("cafe", 0) + 0.04 * progresso.arvore("chapa")))
 	if not modo_teste:
 		horda.definir_alvo(mini(HORDA_MAXIMA, HORDA_INICIAL + int(_tempo * 0.8 + _tempo * _tempo * 0.009)))
 	var folha := _folha()
@@ -1004,8 +1019,12 @@ func _process(dt: float) -> void:
 
 
 func _andar(dt: float) -> void:
+	controle.gestos = passeando and jogador.skate.visible
 	controle.atualizar()
 	jogador.direcao = controle.direcao
+	if controle.gesto != Vector2.ZERO and jogador.pista.manobrar(controle.gesto):
+		controle.gesto = Vector2.ZERO
+		fagulhas.estourar(jogador.position + Vector3.UP * 0.2, 6, Fagulhas.POEIRA, 2.0, 0.14, 0.35)
 	if controle.esquivar:
 		controle.esquivar = false
 		if jogador.esquivar():

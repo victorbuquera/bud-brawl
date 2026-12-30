@@ -18,8 +18,14 @@ const JEITOS: Array[Dictionary] = [
 	{ "claro": Color("86cfb4"), "escuro": Color("4f9a88"), "largo": 0.21, "dedos": 5, "caule": 0.75, "grosso": 0.08, "saias": [[0.35, 0.66, 6, 0.55], [0.62, 0.55, 6, 0.3]] },
 	# Puxa-Papo: três braços abertos, de folhas para cima.
 	{ "claro": Color("3fc79a"), "escuro": Color("1f7f78"), "largo": 0.12, "dedos": 5, "caule": 0.55, "grosso": 0.07, "saias": [[0.15, 0.6, 5, -0.35], [0.4, 0.46, 5, -0.7]] },
+	# Roxinha: até a folha é roxa.
+	{ "claro": Color("9a4fc4"), "escuro": Color("5a2a86"), "largo": 0.16, "dedos": 7, "caule": 0.8, "grosso": 0.08, "saias": [[0.15, 0.72, 6, 0.05], [0.42, 0.58, 6, -0.2], [0.66, 0.4, 5, -0.5]] },
+	# Geada: folha azulada e dura, espetada para cima.
+	{ "claro": Color("a9e4f2"), "escuro": Color("4f9fc0"), "largo": 0.1, "dedos": 5, "caule": 0.9, "grosso": 0.07, "saias": [[0.2, 0.62, 5, -0.45], [0.5, 0.52, 5, -0.7]] },
+	# Herança: velha de casa, caule grosso e folha dourada.
+	{ "claro": Color("d8c24a"), "escuro": Color("6f8f2f"), "largo": 0.2, "dedos": 7, "caule": 0.95, "grosso": 0.14, "saias": [[0.25, 0.76, 6, 0.25], [0.55, 0.62, 6, 0.0], [0.8, 0.42, 5, -0.35]] },
 ]
-const FLORES: Array[Color] = [Color("7cc95a"), Color("8f66dc"), Color("c8f04a"), Color("ffd84a"), Color("ff8fc0"), Color("4fd0c0")]
+const FLORES: Array[Color] = [Color("7cc95a"), Color("8f66dc"), Color("c8f04a"), Color("ffd84a"), Color("ff8fc0"), Color("4fd0c0"), Color("d23fd0"), Color("e6f8ff"), Color("ffc21f")]
 const DEDOS: Array[Vector2] = [Vector2(0, 1.0), Vector2(0.5, 0.9), Vector2(-0.5, 0.9), Vector2(1.0, 0.68), Vector2(-1.0, 0.68), Vector2(1.6, 0.4), Vector2(-1.6, 0.4)]
 
 
@@ -118,6 +124,31 @@ static func florada(m: Malha, qual: int, pe: Vector3, escala: float) -> void:
 				flor(m, 0.13, 0.26, cor)
 			em.call(Vector3.ZERO)
 			flor(m, 0.12, 0.38, cor.lightened(0.15))
+		Progresso.Flor.ROXA:
+			# Um cacho pesado que afina para cima, com brilho de resina.
+			for i in 4:
+				em.call(Vector3(0, 0.13 * i - 0.08, 0))
+				flor(m, 0.3 - 0.055 * i, 0.2, cor if i % 2 else cor.darkened(0.25))
+			em.call(Vector3.ZERO)
+			for i in 9:
+				var a := i * 2.4
+				m.bola(Vector3(cos(a) * 0.27 * (1.0 - i * 0.07), i * 0.06, sin(a) * 0.27 * (1.0 - i * 0.07)), Vector3.ONE * 0.035, 4, 3, Color("ffe9ff"))
+		Progresso.Flor.GEADA:
+			# Pontas de gelo em volta de um miolo branco.
+			m.bola(Vector3(0, 0.12, 0), Vector3(0.2, 0.24, 0.2), 7, 5, cor)
+			for i in 11:
+				var a := i * 2.4
+				var rumo := Vector3(cos(a), 0.25 + 0.14 * i, sin(a)).normalized()
+				m.vara(Vector3(0, 0.1, 0) + rumo * 0.12, Vector3(0, 0.1, 0) + rumo * 0.42, 0.06, 0.004, 4, Color("8fd8f5") if i % 2 else cor)
+		Progresso.Flor.HERANCA:
+			# Cinco flores douradas numa coroa e a maior no meio.
+			for i in 5:
+				var a := TAU * i / 5.0
+				em.call(Vector3(cos(a) * 0.29, -0.04, sin(a) * 0.29))
+				flor(m, 0.13, 0.2, cor.darkened(0.18))
+			em.call(Vector3.ZERO)
+			flor(m, 0.24, 0.46, cor)
+			m.bola(Vector3(0, 0.62, 0), Vector3.ONE * 0.07, 6, 4, Color("fff4b0"))
 		_:
 			flor(m, 0.27, 0.4, cor)
 	m.transformacao = antes

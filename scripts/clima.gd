@@ -14,8 +14,13 @@ const ENTRE_RAJADAS := 1.7
 const ENTRE_MOEDAS := 0.3
 ## O dia da cidade, em segundos. A hora continua de um passeio para o outro.
 const DIA := 100.0
+## O dia claro se divide em manhã e tarde.
+const TARDE := 50.0
 const NOITE := 70.0
 const LUAR := Color(0.56, 0.59, 0.82)
+const DOURADO := Color(1.0, 0.84, 0.64)
+
+enum Parte { MANHA, TARDE, NOITE }
 
 var jogo: Principal
 var tipo := Tipo.NADA
@@ -32,14 +37,16 @@ var noite := false
 var hora := 0.0
 ## De 0, dia claro, a 1, noite fechada.
 var escuro := 0.0
+## De 0 a 1, a luz dourada da tarde.
+var dourado := 0.0
 var _breu := ColorRect.new()
 var ventania := Ventania.new()
 var chuvarada := Chuvarada.new()
 ## Quanto mais rápido cada arma trabalha em cada tempo.
 var _ajuda := {
 	Tipo.CHUVA: { Sementes: 1.3, Vaso: 1.3, Trepadeira: 1.4, Regador: 1.5, Gambiarra: 1.15 },
-	Tipo.VENTANIA: { Ventilador: 1.6, Folha: 1.35, FolhaEmChamas: 1.25, Cachimbo: 1.35, Tesoura: 1.3, Polen: 1.4 },
-	Tipo.MOEDAS: { Estilingue: 1.4, Bastao: 1.4, Dichavador: 1.4, Trituradora: 1.25, Bandeja: 1.4 },
+	Tipo.VENTANIA: { Ventilador: 1.6, Folha: 1.35, FolhaEmChamas: 1.25, Cachimbo: 1.35, Tesoura: 1.3, Polen: 1.4, Shape: 1.35 },
+	Tipo.MOEDAS: { Estilingue: 1.4, Bastao: 1.4, Dichavador: 1.4, Trituradora: 1.25, Bandeja: 1.4, Bingo: 1.4 },
 	Tipo.SOL: { Isqueiro: 1.5, Vaporizador: 1.4, FolhaEmChamas: 1.25, QuantumBoard: 1.4 },
 }
 
@@ -80,6 +87,7 @@ func limpar() -> void:
 	_clarao.color.a = 0.0
 	_fila.clear()
 	noite = false
+	dourado = 0.0
 	_escurecer(0.0)
 	if jogo and jogo.horda:
 		jogo.horda.definir_chuva(false)
@@ -152,14 +160,28 @@ func _mostrar(dt: float) -> void:
 
 func _escurecer(quanto: float) -> void:
 	escuro = quanto
-	_breu.visible = quanto > 0.0
-	_breu.color = Color.WHITE.lerp(LUAR, quanto)
+	_breu.visible = quanto > 0.0 or dourado > 0.0
+	_breu.color = Color.WHITE.lerp(DOURADO, dourado).lerp(LUAR, quanto)
+
+
+func parte() -> Parte:
+	return Parte.NOITE if hora >= DIA else Parte.TARDE if hora >= TARDE else Parte.MANHA
+
+
+## Segundos até a próxima virada: manhã, tarde, noite e manhã de novo.
+func ate_o_proximo() -> float:
+	return [TARDE, DIA, DIA + NOITE][parte()] - hora
+
+
+func acertar(nova: float) -> void:
+	hora = fmod(nova, DIA + NOITE)
 
 
 ## Na cidade o tempo também vira, sem horda e sem moedas do céu.
 func passear(dt: float) -> bool:
 	hora = fmod(hora + dt, DIA + NOITE)
-	noite = hora >= DIA
+	noite = parte() == Parte.NOITE
+	dourado = move_toward(dourado, float(parte() == Parte.TARDE), dt * 0.4)
 	_escurecer(move_toward(escuro, float(noite), dt * 0.4))
 	resta -= dt
 	var virou := resta <= 0.0 or (noite and tipo == Tipo.SOL)

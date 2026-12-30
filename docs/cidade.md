@@ -1,0 +1,155 @@
+# Cidade (o passeio)
+
+A cidade é o que se faz entre as partidas: o Bud anda sem horda, conversa com vizinhos, pesca, joga basquete, anda de skate e volta para o dispensário. Só roda quando `Principal.passeando` é verdadeiro. Usa o mesmo mundo da partida (jogador, câmera, `horda`, `clima`), mas troca as praças da partida pelo `Bairro`.
+
+## Arquivos
+
+Tudo em `scripts/`.
+
+| Arquivo | O que faz | Quem cria ou chama |
+|---|---|---|
+| `passeio.gd` | Centro da parte: vizinhos, conversas, botões, avisos, setas e a ordem de tudo a cada quadro | `Principal` cria; `_passear()` chama `avancar()` |
+| `bairro.gd` | As 20 quadras, a rua a mais ao sul, `obstaculos`, `bancos`, luz dos postes, tipo de chão | `Passeio._montar_bairro()`, só no primeiro passeio |
+| `pecas.gd` | Base de `Bairro`: junta modelos e desenhos em poucas malhas e guarda o que bloqueia | `Bairro` herda; `Mapa` usa duas (`_fixas` e `partida`) |
+| `mapinha.gd` | Minimapa e mapa inteiro, sobre uma foto do cenário | `Passeio` (`_mini` e `_grande`) |
+| `vizinho.gd` | Morador com conversa; `vestir()` repinta qualquer modelo de pessoa | `Passeio._ready()`; `vestir()` também nos figurantes |
+| `figurante.gd` | Base de quem se mexe sozinho: percurso, freio, sombra, braços e pernas dobrados por código | Herdada por `cachorro.gd`, `ciclista.gd`, `sorveteiro.gd`, `viatura.gd`, `bola.gd` e `fumante.gd` |
+| `cachorro.gd` | Segue o Bud, corre atrás da bola, cava a semente rara, late para a polícia | `_montar_bairro()`, `figurantes[0]` |
+| `ciclista.gd` | Dá voltas nas ruas do meio; desenha também as bicicletas paradas | `figurantes[1]` |
+| `sorveteiro.gd` | Roda o chafariz; perto dele se compra picolé | `figurantes[2]` |
+| `viatura.gd` | Ronda da polícia por uma rua de `RUAS` e a blitz (sinal `parou`) | `figurantes[3]` |
+| `bola.gd` | Bola do campinho (sinal `gol`) e a de basquete solta | `_montar_bairro()`: `bola` e `quicada` |
+| `fumante.gd` | Uma pessoa sentada do piquenique | `Passeio._chamar_a_turma()`, lista `turma` |
+| `piquenique.gd` | Conversas da turma e eventos (violão, risada, formigas) | `_chamar_a_turma()` |
+| `banquinho.gd` | Sentar no banco, fumar e passar o tempo | `Passeio._montar_tela()` |
+| `pescaria.gd` | Minigame da pesca e as tabelas de peixes, varas e iscas | `_montar_tela()` |
+| `cesta.gd` | Minigame do basquete | `_montar_tela()` |
+| `skate.gd` | Peças, preços e desenho do skate | `Jogador.skate` |
+| `pista.gd` | Física do skate: rampas, corrimão, ollie e manobras | `Passeio.comecar()` cria e põe em `Jogador.pista` |
+
+Também participam: `principal.gd` (`passear()`, `voltar_do_passeio()`, `_passear()`, `_andar()`), `progresso.gd` (dicionário `cidade` e regras), `clima.gd` (`passear()`), `controle.gd` (botões e gesto), `jogador.gd` e `boneco.gd` (corpo no skate, no banco e guardando o estilingue), `rolagem.gd` (som das rodas), `nevoa.gd` (fumaça). `peixario.gd` e `aquario.gd` mostram os peixes.
+
+## Como funciona
+
+**Entrar e sair**
+1. O botão "Passear" da loja emite `passeio_pedido` e o `Principal` chama `passear()`: `reiniciar()`, recolhe as armas, zera o alvo da horda, liga `passeando`, esconde a tela da partida e chama `Passeio.comecar()`.
+2. O botão aparece depois da primeira partida (`Progresso.ja_saiu()`).
+3. `comecar()` chama `Progresso.visitar()` (sorteia pedido, troca, larica e ronda que faltarem), monta o bairro se for a primeira vez, esconde `mapa.partida`, troca os obstáculos da `horda` pelos do bairro, aumenta `limite_sul` e põe o Bud em `CHEGADA`.
+4. `voltar_do_passeio()` ou `reiniciar()` levam a `terminar()`, que desfaz tudo isso. O que `comecar()` mudar fora de `Passeio` precisa voltar em `terminar()`.
+
+**Cada quadro**, em `Principal._passear(dt)`:
+1. Se `ocupado()`, solta o controle e só anima o Bud. Senão, `_andar()`: controle, manobra ou dash, `jogador.avancar()`, `horda.afastar()` para tirá-lo das paredes. No basquete (`na_cesta()`) ele anda, sem dash, dentro de `Cesta.CHAO`.
+2. `horda.avancar()` e `fagulhas.avancar()`.
+3. `passeio.avancar()`, nesta ordem: bairro, aviso, banco, clima, skate, som do chão, pesca, basquete, fumaça, câmera, figurantes, piquenique, bolas; por fim calcula o que está perto e quais botões aparecem.
+4. A câmera usa `passeio.desvio` e `passeio.zoom`.
+
+Quase nada aqui tem `_process()`: quem não é chamado por `avancar()` fica parado. Exceções: `Rolagem` e os sons de chuva e vento.
+
+**Botões.** `_acao` (tecla E) serve para tudo o que fica perto. A prioridade é pessoa, lanche, lago, quadra, porta, repetida no texto (`avancar()`) e em `agir()`. `_assento` (F) e `_passar` (T) são do banco. Skate (Q), guardar o estilingue (R) e dash são `BotaoEsquiva`: só desenho; quem lê o toque é o `Controle`, pelas `area_*`, para funcionar com o outro dedo andando.
+
+**Conversas.** `falar(quem)` guarda `falando` e chama `_mostrar()`, que desenha o dicionário de `_assunto(quem)`. O botão do negócio chama `_fechar_negocio()`: executa `acao`, toca `som`, comemora e redesenha. De `TURMA` para cima, `quem` é alguém do piquenique e o assunto vem de `Piquenique.assunto()`. Chaves do dicionário:
+- `fala`: obrigatória.
+- `ganha`: `[ícone, valor]`; `da`: `[ícone, quantidade]`, que só aparece junto de `ganha` e exige `tem` e `pode`.
+- `acao`, `botao`, `pode` e `som` vêm juntas; `falta` é o texto do botão apagado (sem ela, "Falta flor").
+- `itens`: lista de vendas, cada uma com `icone`, `titulo`, `texto`, `preco`, `botao` (vazio mostra o preço), `pode`, `acao` e `som` opcional.
+
+**Quadras.** `NOMES`, `CHAOS` e a lista `lugares` de `Bairro._init()` andam juntas. O índice conta de norte a sul e depois de oeste a leste, cinco por coluna; `Bairro.meio_da_quadra(n)` dá o centro. `chao_em()` escolhe o som das rodas e `passo_em()` o dos pés.
+
+**Dash e skate.** `Jogador.esquivar()` começa a arrancada; `Pista.ollie()` a transforma em manobra se a pista estiver no comando; senão `Passeio.saltar()` procura um lugar livre do outro lado e chama `Jogador.pular()`. O gesto (tranco do dedo ou do mouse apertado) só é lido em cima do skate, vai para `Pista.manobrar()` e vale em qualquer rua. A pista comanda dentro de `Pista.AREA`, no ar e no corrimão; a pé, rampa é parede. A pose da prancha e do corpo fica em `Jogador._posar_no_skate()`; pernas e braços, em `Boneco._andar_de_skate()`.
+
+**Tempo.** `Clima.passear()` cuida da hora (`hora`, `parte()`) e do tempo, sem moedas e sem efeito na horda. A hora continua de um passeio para o outro enquanto o jogo está aberto, mas não é gravada. O tempo recomeça a cada passeio, e o primeiro quadro já sorteia chuva, vento ou sol.
+
+**Onde fica o estado**
+- `Progresso.cidade`: tudo o que é gravado (pedidos, skate, peixes, lanches, prêmios já recebidos).
+- `Progresso.fechar_partida()`: libera de novo o que é "uma vez por partida jogada". Entrar e sair da cidade não libera nada.
+- `Passeio.comecar()`: zera gols, bolas, cachorro, viatura, eventos, minigames e skate montado. Ciclista e sorveteiro continuam de onde estavam.
+
+## Para mudar ou criar
+
+**Vizinho novo com conversa** (exemplo: Ralado)
+1. `progresso.gd`: chaves novas em `cidade` e as funções da regra: um `pode_...()` e uma ação que devolve `bool` e chama `gravar()`. Se o assunto se renova, limpe em `fechar_partida()` e sorteie em `visitar()`. Valide a leitura em `_ler()`.
+2. `passeio.gd`: no fim de `enum Quem`, de `LUGARES` e da lista de `_ready()`, na mesma ordem. O construtor é `Vizinho.new(nome, ícone, modelo, cores)`. `_barraca()` é opcional e fica atrás do dono.
+3. `tem_novidade()` e `_assunto()`: um ramo do `match` para ele. Sem ramo, ele responde como o Caio, que é o caso final das duas funções.
+4. Nome no mapa e espaço livre na quadra: `bairro.gd`. Seta, minimapa e bloqueio saem sozinhos da lista.
+5. Ícone SVG novo precisa de `mipmaps/generate=true` no `.import`.
+6. Teste em `_testar_passeio()` ou numa função como `_testar_skate_shop()`; o caminho livre até `LUGARES` já é conferido.
+
+**Pessoa nova no piquenique:** `Piquenique.Gente`, `NOMES`, `LUGARES`, `assunto()` e `tem_novidade()`; o `Fumante` e o giro dele em `_chamar_a_turma()`; e o `range(3)` de `Mapinha._draw()`. `larica` e `dicas`, no progresso, têm tamanho fixo de dois.
+
+**Figurante novo** (exemplo: `ciclista.gd`)
+1. Crie o script com `extends Figurante`. Em `_init()`: `raio`, `_sombra()`, o corpo (`Vizinho.vestir()` para gente, `_peca()` para desenho) e, se tiver percurso, `volta = dar_a_volta(cantos, curva)`.
+2. Em `avancar(dt, bud)`, use `_seguir()`, que já freia na frente do Bud. Quem anda livre usa `jogo.horda.afastar()` e os limites do mapa, como o cachorro.
+3. Acrescente no **fim** de `figurantes.assign([...])`, em `_montar_bairro()`. `jogo` só é preenchido depois do `_init()`.
+4. `raio` negativo: não empurra o Bud nem conta no pulo. Se o corpo não fica em volta da origem, sobrescreva `centro()`.
+5. Se precisa recomeçar a cada passeio, crie um `vir()` e chame em `Passeio.comecar()`.
+6. `_testar_bairro()` confere percurso e freio só de `figurantes.slice(1, 3)`: inclua o novo.
+
+**Lugar novo ou mudança numa quadra**
+1. Ache o índice em `Bairro.NOMES` e a função no mesmo lugar de `lugares`.
+2. Desenhe com posições a partir do centro: `_em(p)` devolve a `Malha`; `_piso()`, `_banco()`, `_mesa()`, `_arvore()`, `_cerca()`, `_letreiro()` e outras já existem. O que é desenhado à mão só bloqueia com `_bloquear()`.
+3. Modelo pronto: `objeto()` bloqueia e `enfeite()` não; os dois pedem `_c + p`. Peça nova em `objeto()` precisa de tamanho em `Pecas.BLOQUEIO`.
+4. Assento: sempre `_banco()`, que registra em `bancos`; só assim o botão de sentar aparece.
+5. Trocou de lugar: mude `NOMES` e `CHAOS` no mesmo índice e confira os pontos fixos listados em Cuidados.
+6. Chão novo pede `Rolagem.VOLUME` com `sons/rolar_<chão>.wav` e `Sons.TABELA` com `sons/pisada_<chão>.wav`; ajuste `_testar_chao()`.
+7. Mapa maior: `Bairro.SUL` e `FIM`, os laços de `_init()` e `_beiras()`, `Mapinha.MUNDO` e as pontas de `Viatura.RUAS`.
+
+**Peixe novo** (exemplo: Carpa Colorida)
+1. `Pescaria.PEIXES`: acrescente no **fim**. `tempo` tem cinco valores, na ordem de `Clima.Tipo`. `noite` e `dica` são opcionais.
+2. `Pescaria.BONUS`: no fim, na mesma posição. `chave` tem de ser uma das já lidas por `do_aquario()`: `vida`, `dano`, `passo`, `esquiva`, `entrega`, `estufa`.
+3. `Pescaria.ORDEM`: o índice novo, na posição da coleção.
+4. `Peixario.desenhar()`: mais um tamanho na lista `corpo`; sem ele o índice estoura. Manchas e listras são escolhidas por índice.
+5. Se quiser marca no peixe em 3D, `Pescaria.desenhar_peixe()` compara pelo nome. `aquario.gd` aumenta só o índice da Tilápia Gigante.
+6. Tabela do aquário no `REGRAS.md`. `_testar_pesca()` e `_testar_aquario()` conferem `ORDEM` e `BONUS` sozinhos.
+
+**Manobra nova de skate** (exemplo: Heelflip)
+1. `pista.gd`: no fim de `enum Manobra` e de `NOMES`. Com isso ela já entra no rodízio do dash, em `ollie()`.
+2. `jogador.gd`, `_posar_no_skate()`: um ramo do `match p.manobra` com `gira` (prancha), `ginga` (corpo) e `chute` (pé da frente). Sem ramo, o nome aparece e nada gira.
+3. Gesto: `Pista.GESTOS` liga cada lado da tela a uma manobra, e os quatro estão ocupados. Troque um deles, ou ensine `Controle._anotar()` a reconhecer outro rumo: todo rumo que ele produzir precisa existir em `GESTOS`.
+4. Atualize o texto que ensina os gestos em `Passeio.trocar_skate()`.
+5. `_testar_pista()` cobre o ollie do dash; `testes/teste_gestos.gd` cobre `manobrar()` com toque e mouse, e roda à parte.
+
+**Prêmio que só vale uma vez por partida jogada** (exemplo: `formigas`)
+1. `Progresso.cidade`: chave nova com valor `false`.
+2. Função em `progresso.gd` que sai cedo se a chave já é `true`; senão marca, entrega o prêmio e chama `gravar()`. Modelo: `espantar_formigas()`.
+3. `fechar_partida()`: volte a chave para `false`.
+4. Quem chama atualiza o ouro com `passeio.mostrar_ouro()` e avisa com `passeio.avisar()`.
+5. Se o prêmio vale na partida seguinte, como `astral`, some-o em `Principal.vida_maxima()` ou `_aplicar_melhorias()`; a limpeza em `fechar_partida()` já o encerra.
+6. Teste a segunda tentativa, como em `_testar_piquenique()`, e atualize o `REGRAS.md`.
+
+**Botão de ação novo perto de um lugar** (exemplo: "Arremessar")
+1. `passeio.gd`: constante do lugar e uma variável como `_na_quadra`, calculada em `avancar()` sem valer durante `jogador.pulando`.
+2. Inclua a variável em `_acao.visible`, na escolha do texto e em `agir()`, com a **mesma prioridade** nos dois últimos.
+3. Se abre uma tela ou minigame: solte o controle e desça do skate em `agir()`; inclua o novo estado em `ocupado()`, `largar()`, `abrir_mapa()`, `_setas.visible`, `comecar()` e `terminar()`; chame o `avancar()` dele.
+4. Botão próprio, com outra tecla: siga `_assento` (criação em `_montar_tela()`, tecla em `_unhandled_key_input()`).
+5. Botão que precisa funcionar enquanto se anda no celular: siga `_botao_guardar` com `Controle.area_guardar`, incluindo a limpeza em `Controle.soltar()` e `terminar()`.
+
+## Cuidados
+
+- **Limite de 255 obstáculos.** `HordaNucleo::definir_obstaculos()` descarta o resto sem avisar, e os últimos da lista são os vizinhos e as barracas. O bairro já usa boa parte do limite: `_testar_bairro()` imprime quantos há e falha se chegar a 255.
+- **Obstáculos só são lidos em `comecar()`.** Mudou no meio do passeio, chame `horda.definir_obstaculos(_paredes())` de novo. São retângulos retos: `objeto()` só aceita giros de 90 graus.
+- **Pontos fixos que não seguem a quadra:** `Passeio.LUGARES`, `LAGO` e `BALCAO_DO_PASTEL`; as constantes de `Cesta`; `Bola.MEIO`; `Pista.MEIO`; `Sorveteiro.MEIO`; `Ciclista.CANTOS`; `Cachorro.CASA`, `PONTOS` e `CHAO_FOFO`; `Viatura.RUAS`; os patos em `Bairro.avancar()`; e o índice 18 do piquenique em `passeio.gd`, `piquenique.gd` e `mapinha.gd`.
+- **Nome de quadra também é código.** `chao_em()` e `passo_em()` procuram "Dona Cida", "Lago", "Caio Gourmet" e "Campinho". Renomear em `NOMES` muda o som do chão sem dar erro.
+- **Ordem de `figurantes`.** O índice 0 é o cachorro e o 2 é o sorveteiro, no código e nos testes.
+- **Peixe é gravado pela posição em `PEIXES`.** Inserir no meio troca os peixes de quem já joga.
+- **`Progresso._ler()` só aceita chave que já existe em `cidade` e com o mesmo tipo.** Trocar `int` por `float`, ou `bool` por `int`, apaga o valor salvo. Lista que cresce precisa de conferência própria ali.
+- **`acao` precisa devolver `true`.** Função que não devolve nada faz a compra acontecer sem som e sem redesenhar a conversa.
+- **`Vizinho.vestir()` some com o material que não estiver em `cores`.** Os nomes vêm do `.gltf` e mudam de modelo para modelo. `Vizinho` também exige as animações `Idle` e `Victory`.
+- **Avisos.** Na cidade use `passeio.avisar()`; `jogo.avisar()` escreve na tela da partida, que está escondida. Com `ocupado()` o aviso não aparece, mas o tempo dele corre (sentado no banco, aparece).
+- **`ocupado()` só para o Bud.** Polícia, clima e piquenique seguem andando durante a conversa. Não há pausa: `Principal.pausar()` ignora o passeio.
+- **Altura do pulo é medida uma vez**, em outra linha de execução, ao montar o bairro, e só das malhas do bairro e das filhas diretas do `Passeio`. Malha criada depois não conta. Obstáculo com menos de 0,4 de lado conta como baixo.
+- **Dentro de `Pista.AREA` o skate ignora `obstaculos`.** Objeto novo ali precisa entrar em `Pista.altura()` (e em `subida()`, se for rampa) e também em `_bloquear()`, para quem está a pé. O desenho em `bairro.gd` usa as constantes de `Pista` e de `Cesta`: mude a medida lá.
+- **Só o que passa por `Pecas._mostrar()` sai no mapa.** Nó criado à parte (`_solto()`, `_letreiro()`, barracas dos vizinhos) fica fora da foto.
+- **Carros parados vêm de um sorteio com semente fixa.** Um sorteio a mais em `Bairro._ruas()` muda todos os seguintes. Para tirar um carro, siga `PISTA_NA_RUA`: sorteia e depois ignora.
+- **Tinta de chão é finíssima.** `_faixa()` encolhe a altura para ficar abaixo da sombra e do pé (`Jogador.chao`). Tinta mais alta cobre os dois.
+- **`Sons.tocar()` com nome fora de `TABELA` dá erro**, assim como chão sem `pisada_` ou `rolar_`.
+- **Antena do prédio.** As duas peças da rua nascem em `Passeio._largar_pecas()`, perto do meio de `QUADRA_DA_PECA`. O cabo e a válvula são itens das conversas (`_itens_do_ze()`, `_itens_da_cida()`). `Mapinha` pergunta a `sabe_da_ronda()`; `Piquenique` continua em `cidade.dicas`, que é só o que a turma já contou.
+
+## Testes
+
+`_testar_passeio()` é a entrada: loja, vizinhos, conversas, aposta e gravação. Ela chama `_testar_bairro()` (obstáculos, caminhos, figurantes), que chama:
+- `_testar_cavar()`, `_testar_latido()`, `_testar_bola()`, `_testar_turma()`, `_testar_piquenique()`, `_testar_ronda()`;
+- `_testar_noite()`, `_testar_vento()`, `_testar_tempo_da_cidade()`, `_testar_banquinho()`, `_testar_guardar()`;
+- `_testar_pista()`, `_testar_skate()`, `_testar_skate_shop()`, `_testar_pulo()` (todo obstáculo tem de ser pulável), `_testar_chao()`;
+- `_testar_basquete()`, `_testar_pesca()`, `_testar_aquario()`, `_testar_mapinha()`.
+
+`_testar_sons()` confere se todo som pedido no código existe.

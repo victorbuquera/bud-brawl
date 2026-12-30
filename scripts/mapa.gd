@@ -12,6 +12,8 @@ const FACHADA := 1
 const GRAMA := Color("5f9e58")
 const GRAMA_ESCURA := Color("548f50")
 
+## O nome da loja na fachada; quem joga pode trocar.
+var letreiro := Label3D.new()
 var obstaculos: Array[Rect2] = []
 
 ## O que só existe na partida: praças, carros e a beira sul. No passeio, o
@@ -114,8 +116,8 @@ func _montar_fachada(pintura: Malha) -> void:
 		pintura.transformacao = Transform3D(Basis(Vector3.UP, lado), porta + Vector3(lado * 3.1, 0, 0.6))
 		Planta.pe(pintura)
 	pintura.transformacao = Transform3D.IDENTITY
-	var nome := Label3D.new()
-	nome.text = "DISPENSÁRIO DO BUD"
+	var nome := letreiro
+	nome.text = Predio.NOME_DA_LOJA.to_upper()
 	nome.font_size = 96
 	nome.outline_size = 28
 	nome.pixel_size = 0.0075
@@ -184,7 +186,7 @@ static func passo_em(p: Vector3) -> String:
 ## Não bloqueia: parece com as mudas do jogador, que também são atravessáveis.
 func _pe(pintura: Malha, onde: Vector3) -> void:
 	pintura.transformacao = Transform3D(Basis(Vector3.UP, onde.x * 1.7 + onde.z), onde)
-	Planta.pe(pintura, absi(roundi(onde.x * 3.0 + onde.z * 5.0)) % Planta.JEITOS.size())
+	Planta.pe(pintura, absi(roundi(onde.x * 3.0 + onde.z * 5.0)) % Progresso.COMUNS)
 
 
 func _caixa_de_pizza(pintura: Malha, onde: Vector3) -> void:

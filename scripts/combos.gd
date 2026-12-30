@@ -21,6 +21,8 @@ static func lista() -> Array[Dictionary]:
 		{ "nome": "Estufa portátil", "armas": [QuantumBoard, Regador] },
 		{ "nome": "Primavera", "armas": [Polen, Ventilador] },
 		{ "nome": "Bandeja empoeirada", "armas": [Bandeja, Polen] },
+		{ "nome": "Bola elétrica", "armas": [Bingo, Gambiarra] },
+		{ "nome": "Skate em brasa", "armas": [Shape, Isqueiro] },
 	]
 
 

@@ -35,7 +35,7 @@ func _draw() -> void:
 		draw_colored_polygon(PackedVector2Array([p + Vector2(0, -0.17) * lado, p + Vector2(0.17, 0.08) * lado, p + Vector2(-0.17, 0.08) * lado]), Tela.AZUL)
 	if not bolinhas:
 		return
-	var passo := lado * 0.155
+	var passo := minf(lado * 0.155, lado * 0.86 / (maximo + 1))
 	for i in maximo + 1:
 		var centro := Vector2(lado * 0.5 + (i - maximo * 0.5) * passo, lado * 0.88)
 		var cor := Color("5b4488")

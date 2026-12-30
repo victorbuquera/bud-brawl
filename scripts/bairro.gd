@@ -49,10 +49,12 @@ var _patos: Array[MeshInstance3D] = []
 var _jato := MeshInstance3D.new()
 var _idade := 0.0
 var placar: Label3D
+## O chão que cada banco ocupa, para o Bud sentar.
+var bancos: Array[Rect2] = []
 
 
 func _init() -> void:
-	for i in Planta.JEITOS.size():
+	for i in Progresso.COMUNS:
 		var um := Malha.new()
 		Planta.pe(um, i)
 		_pes.append(um.pronta())
@@ -206,6 +208,7 @@ func _poste(p: Vector3, giro: float) -> void:
 
 func _banco(p: Vector3, giro := 0.0) -> void:
 	objeto("bench", _c + p, giro)
+	bancos.append(obstaculos[-1])
 
 
 func _arvore(p: Vector3, escala := 1.7) -> void:

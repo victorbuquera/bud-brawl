@@ -357,8 +357,10 @@ func _arrumar() -> void:
 func _mover_cena() -> void:
 	var j := passeio.jogo.jogador
 	var forca := tensao if fase == Fase.BRIGA else 0.0
-	var mao := j.transform * Vector3(0.3, 1.0, 0.3)
-	_vara.transform = Transform3D(j.basis.orthonormalized() * Basis(Vector3.UP, 0.55) * Basis(Vector3.RIGHT, -0.75 + 0.5 * forca + (0.05 * sin(_idade * 40.0) if brava and fase == Fase.BRIGA else 0.0)), mao)
+	# No pulo de comemorar a vara sobe na mão dele, erguendo a ponta.
+	var pulo := j.pulo()
+	var mao := j.transform * Vector3(0.3, 1.0 + pulo, 0.3)
+	_vara.transform = Transform3D(j.basis.orthonormalized() * Basis(Vector3.UP, 0.55) * Basis(Vector3.RIGHT, -0.75 - 0.5 * pulo + 0.5 * forca + (0.05 * sin(_idade * 40.0) if brava and fase == Fase.BRIGA else 0.0)), mao)
 	var ponta := _vara.transform * Vector3(0, 0, 1.9)
 	var na_agua := fase in [Fase.ESPERA, Fase.BRIGA]
 	_boia.visible = na_agua

@@ -2,7 +2,7 @@ class_name Progresso
 extends RefCounted
 ## O que fica de uma partida para a outra: ouro, melhorias, estufa e estoque.
 
-enum Flor { CASA, INDICA, SATIVA, MEIO_A_MEIO, COLO_DE_VO, PUXA_PAPO }
+enum Flor { CASA, INDICA, SATIVA, MEIO_A_MEIO, COLO_DE_VO, PUXA_PAPO, ROXA, GEADA, HERANCA }
 
 const ARQUIVO := "user://progresso.cfg"
 const COLHEITA := 3
@@ -20,7 +20,13 @@ const FLORES: Array[Dictionary] = [
 	{ "nome": "Meio a Meio", "custo": 70, "tempo": 150.0, "preco": 2.5 },
 	{ "nome": "Colo de Vó", "custo": 60, "tempo": 150.0, "preco": 2.25 },
 	{ "nome": "Puxa-Papo", "custo": 60, "tempo": 150.0, "preco": 2.25 },
+	{ "nome": "Roxinha", "custo": 120, "tempo": 240.0, "preco": 5.0 },
+	{ "nome": "Geada", "custo": 100, "tempo": 210.0, "preco": 4.0 },
+	{ "nome": "Herança", "custo": 150, "tempo": 270.0, "preco": 6.0 },
 ]
+## Daqui para cima são as do prédio, que os vizinhos não pedem.
+const COMUNS := 6
+const DO_FRIO: Array[int] = [Flor.ROXA, Flor.GEADA]
 ## Cruzar gasta uma flor de cada e libera a semente para sempre.
 const RECEITAS := {
 	Flor.MEIO_A_MEIO: { "pais": [Flor.INDICA, Flor.SATIVA], "efeito": "Na entrega: resistência e velocidade" },
@@ -57,8 +63,8 @@ const MELHORIAS: Array[Dictionary] = [
 var ouro := 0
 var niveis := {}
 ## Quantas flores de cada tipo e, em `_finas`, quantas de cada estrela.
-var estoque: Array[int] = [0, 0, 0, 0, 0, 0]
-var _finas: Array[Array] = [[0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]
+var estoque: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0, 0]
+var _finas: Array[Array] = [[0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]
 var hibridas: Array[int] = []
 ## O que já se fez pela primeira vez: partida, plantou, cuidou, exposicao.
 ## É o que vai abrindo a estufa aos poucos.
@@ -69,7 +75,14 @@ var cidade := { "pedido": {}, "atendidos": 0, "troca": {}, "trocas": 0, "duelo":
 	"vara": 0, "isca": 0, "iscas": [0, 0, 0], "peixes": {}, "raros": 0, "pescados": 0, "peca_trocada": false, "recorde_cesta": 0, "arremessou": false, "aquario": [], "sem_estilingue": false,
 	"pastel": 0, "picole": 0, "larica": [], "dicas": [false, false], "nando_quer": -1, "trocou_semente": false,
 	"ronda": -1, "blitz": false, "astral": false, "formigas": false }
-## Cada vaso: { flor, falta, regado, estrelas }; flor -1 é vaso vazio.
+## O prédio. `colheita` é a moeda das árvores, guardada até quando se perde.
+## vitrine e precos têm uma casa por vaga; codigo é o do cadeado, já sorteado.
+var predio := { "andares": 1, "colheita": 0, "arvore": {}, "vitrine": [-1, -1, -1], "precos": [1, 1, 1],
+	"escondido": false, "cochilou": false, "vistoria": false, "recados": [], "prensado": false, "festa": {},
+	"bilhete": false, "pistas": [false, false, false], "codigo": [], "cofre": false,
+	"pecas": [false, false, false, false], "antena": false, "quem": 0,
+	"nome_loja": Predio.NOME_DA_LOJA, "nome_cachorro": Predio.NOME_DO_CACHORRO }
+## Cada vaso: { flor, falta, regado, estrelas, sala }; flor -1 é vaso vazio.
 var vasos: Array[Dictionary] = []
 ## Vazio não grava nada: os testes não podem mexer no progresso de verdade.
 var _arquivo := ""
@@ -78,6 +91,8 @@ var _arquivo := ""
 func _init(arquivo := "") -> void:
 	_arquivo = arquivo
 	_ler()
+	if predio.codigo.size() != Predio.PISTAS.size():
+		predio.codigo = range(Predio.PISTAS.size()).map(func(_i: int) -> int: return randi_range(1, 9))
 	_completar_vasos()
 
 
@@ -99,9 +114,9 @@ func comprar(melhoria: Dictionary) -> bool:
 
 
 func plantar(i: int, flor: Flor) -> bool:
-	if vasos[i].flor >= 0 or not liberada(flor) or not _pagar(FLORES[flor].custo):
+	if vasos[i].flor >= 0 or not liberada(flor) or not nasce_em(flor, sala_de(i)) or not _pagar(FLORES[flor].custo):
 		return false
-	vasos[i] = { "flor": flor, "falta": FLORES[flor].tempo, "regado": false, "estrelas": 1 }
+	vasos[i] = { "flor": flor, "falta": FLORES[flor].tempo, "regado": false, "estrelas": 1, "sala": sala_de(i) }
 	marcos.plantou = true
 	gravar()
 	return true
@@ -119,12 +134,12 @@ func achar_semente() -> bool:
 
 ## Vale um plantio de graça de uma híbrida, de preferência uma ainda não cruzada.
 func plantar_rara(i: int) -> bool:
-	if vasos[i].flor >= 0 or cidade.raras <= 0:
+	if vasos[i].flor >= 0 or cidade.raras <= 0 or sala_de(i) == Predio.Sala.FRIA:
 		return false
 	var novas := RECEITAS.keys().filter(func(f: int) -> bool: return not liberada(f))
 	var flor: int = (RECEITAS.keys() if novas.is_empty() else novas).pick_random()
 	cidade.raras -= 1
-	vasos[i] = { "flor": flor, "falta": FLORES[flor].tempo, "regado": false, "estrelas": ESTRELAS_DA_RARA }
+	vasos[i] = { "flor": flor, "falta": FLORES[flor].tempo, "regado": false, "estrelas": ESTRELAS_DA_RARA, "sala": sala_de(i) }
 	marcos.plantou = true
 	gravar()
 	return true
@@ -301,18 +316,22 @@ func colher(i: int) -> bool:
 	guardar_flores(vasos[i].flor, vasos[i].estrelas, COLHEITA)
 	if vasos[i].estrelas == ESTRELAS:
 		marcos.exposicao = true
-	vasos[i] = _vazio()
+	vasos[i] = _vazio(sala_de(i))
 	gravar()
 	return true
 
 
 ## As plantas crescem com o tempo jogado, não com o relógio do aparelho.
-func fechar_partida(ganho: int, segundos: float) -> void:
+## Devolve a parte da colheita que ficou guardada para as árvores do prédio.
+func fechar_partida(ganho: int, segundos: float, colhido := 0, entregas := 0) -> int:
 	marcos.partida = true
 	ouro += ganho
+	var guardou := roundi((colhido * Predio.PARTE_DA_COLHEITA + entregas * (Predio.COLHEITA_POR_ENTREGA + arvore("fama"))) * (1.0 + 0.1 * arvore("guardado")))
+	predio.colheita += guardou
+	_movimento_da_loja(segundos)
 	for v in vasos:
 		if v.flor >= 0:
-			v.falta = maxf(0.0, v.falta - segundos * (ADIANTO_DA_REGA if v.regado else 1.0) * (1.0 + ADIANTO_DA_LUZ * nivel("quantum") + do_aquario("estufa")))
+			v.falta = maxf(0.0, v.falta - segundos * (ADIANTO_DA_REGA if v.regado else 1.0) * (Predio.NO_SOL if v.get("sala", 0) == Predio.Sala.SOL else 1.0) * (1.0 + ADIANTO_DA_LUZ * nivel("quantum") + 0.1 * arvore("calor") + do_aquario("estufa")))
 			v.regado = false
 	# Vizinho atendido volta com assunto novo depois de cada partida.
 	if cidade.pedido.get("feito", false):
@@ -334,10 +353,257 @@ func fechar_partida(ganho: int, segundos: float) -> void:
 	if cidade.duelo == "valendo":
 		cidade.duelo = "ganhou" if segundos >= alvo_do_duelo() else "perdeu"
 	gravar()
+	return guardou
+
+
+func arvore(chave: String) -> int:
+	return predio.arvore.get(chave, 0)
+
+
+func custo_do_no(chave: String) -> int:
+	return Predio.no(chave).custo * (arvore(chave) + 1)
+
+
+func no_aberto(chave: String) -> bool:
+	var antes := Predio.antes_de(chave)
+	return predio.andares > Predio.andar_de(chave) and (antes.is_empty() or arvore(antes.chave) >= Predio.no(chave).pede)
+
+
+func pode_crescer(chave: String) -> bool:
+	return no_aberto(chave) and arvore(chave) < Predio.no(chave).maximo and predio.colheita >= custo_do_no(chave)
+
+
+func crescer(chave: String) -> bool:
+	if not pode_crescer(chave):
+		return false
+	predio.colheita -= custo_do_no(chave)
+	predio.arvore[chave] = arvore(chave) + 1
+	_completar_vasos()
+	gravar()
+	return true
+
+
+## Um andar de cada vez, de baixo para cima.
+func pode_abrir_andar() -> bool:
+	return marcos.has("partida") and predio.andares < Predio.ANDARES.size() and ouro >= Predio.ANDARES[predio.andares].custo
+
+
+func abrir_andar() -> bool:
+	if not pode_abrir_andar():
+		return false
+	_pagar(Predio.ANDARES[predio.andares].custo)
+	predio.andares += 1
+	_completar_vasos()
+	receber()
+	return true
+
+
+## Antes de abrir a loja: chama o convidado da festa, se o último já foi embora.
+func receber() -> void:
+	if predio.andares >= 4 and predio.festa.is_empty():
+		var minhas := range(FLORES.size()).filter(liberada)
+		predio.festa = { "quem": randi() % Predio.CONVIDADOS.size(), "flor": minhas.pick_random(), "estrelas": randi_range(1, 2), "feita": false }
+	gravar()
+
+
+## Quantas flores deste tipo têm pelo menos estas estrelas.
+func a_partir_de(flor: int, estrelas: int) -> int:
+	return range(estrelas, ESTRELAS + 1).reduce(func(soma: int, e: int) -> int: return soma + quantas(flor, e), 0)
+
+
+func paga_da_festa() -> int:
+	var f: Dictionary = predio.festa
+	return roundi(Predio.FLORES_DA_FESTA * VENDA * FLORES[f.flor].preco * 1.4 * PAGA[f.estrelas - 1] * (1.0 + 0.15 * arvore("convite")))
+
+
+func pode_servir() -> bool:
+	var f: Dictionary = predio.festa
+	return predio.andares >= 4 and not f.is_empty() and not f.feita and a_partir_de(f.flor, f.estrelas) >= Predio.FLORES_DA_FESTA
+
+
+func servir() -> bool:
+	if not pode_servir():
+		return false
+	var f: Dictionary = predio.festa
+	ouro += paga_da_festa()
+	predio.colheita += Predio.COLHEITA_DA_FESTA
+	_tirar_flores(f.flor, Predio.FLORES_DA_FESTA, f.estrelas)
+	f.feita = true
+	gravar()
+	return true
+
+
+func vagas() -> int:
+	return mini(Predio.VAGAS, 1 + arvore("prateleira"))
+
+
+## Passa para a próxima flor que se tem, ou para nenhuma; não repete flor.
+func trocar_exposta(vaga: int) -> void:
+	var fila := [-1]
+	for flor in estoque.size():
+		if flor == predio.vitrine[vaga] or (estoque[flor] > 0 and flor not in predio.vitrine):
+			fila.append(flor)
+	predio.vitrine[vaga] = fila[(fila.find(predio.vitrine[vaga]) + 1) % fila.size()]
+	gravar()
+
+
+func mudar_preco(vaga: int) -> void:
+	predio.precos[vaga] = (predio.precos[vaga] + 1) % Predio.PRECOS.size()
+	gravar()
+
+
+func preco_na_vitrine(vaga: int) -> int:
+	return roundi(VENDA * FLORES[predio.vitrine[vaga]].preco * Predio.PRECOS[predio.precos[vaga]].vezes)
+
+
+func esconder(sim: bool) -> void:
+	predio.escondido = sim
+	gravar()
+
+
+## Enquanto o Bud estava na rua: a vitrine vende e a vistoria passa.
+func _movimento_da_loja(segundos: float) -> void:
+	predio.recados = []
+	predio.prensado = false
+	predio.cochilou = false
+	var ritmo := 1.0 if not predio.escondido else 0.5 if arvore("fundo") > 0 else 0.0
+	var vendidas := 0
+	var rendeu := 0
+	for vaga in vagas():
+		var flor: int = predio.vitrine[vaga]
+		if flor < 0:
+			continue
+		var n := mini(estoque[flor], int(segundos * ritmo / Predio.PRECOS[predio.precos[vaga]].espera))
+		rendeu += n * preco_na_vitrine(vaga)
+		vendidas += n
+		_tirar_flores(flor, n)
+	if vendidas > 0:
+		ouro += rendeu
+		predio.recados.append("A vitrine vendeu %d flor%s: +%d de ouro" % [vendidas, "" if vendidas == 1 else "es", rendeu])
+	var total: int = estoque.reduce(func(a: int, b: int) -> int: return a + b, 0)
+	if predio.vistoria and predio.escondido:
+		predio.recados.append("A polícia fez vistoria e não achou nada!")
+	elif predio.vistoria and total > 0:
+		var leva := mini(Predio.LEVA_ATE, ceili(total * Predio.LEVA))
+		for i in leva:
+			_tirar_flores(estoque.find(estoque.max()), 1)
+		predio.recados.append("Vistoria da polícia: levaram %d flor%s!\nO alçapão esconde o estoque." % [leva, "" if leva == 1 else "es"])
+	# Nunca duas seguidas, e só depois que a loja cresce.
+	predio.vistoria = not predio.vistoria and predio.andares >= 2 and randf() < Predio.CHANCE_DA_VISTORIA
+	if predio.festa.get("feita", false):
+		predio.festa = {}
+
+
+func pode_prensar() -> bool:
+	return predio.andares >= 2 and not predio.prensado and estoque.max() >= Predio.FLORES_DA_PRENSA
+
+
+## Gasta da flor que mais sobra e vale só na próxima partida.
+func prensar() -> bool:
+	if not pode_prensar():
+		return false
+	_tirar_flores(estoque.find(estoque.max()), Predio.FLORES_DA_PRENSA)
+	predio.prensado = true
+	gravar()
+	return true
+
+
+func cochilar() -> void:
+	predio.cochilou = true
+	gravar()
+
+
+func ler_bilhete() -> void:
+	predio.bilhete = true
+	gravar()
+
+
+func ver_pista(i: int) -> bool:
+	if not predio.bilhete or predio.pistas[i]:
+		return false
+	predio.pistas[i] = true
+	gravar()
+	return true
+
+
+func abrir_cofre(tentativa: Array) -> bool:
+	if predio.andares < 3 or predio.cofre or tentativa != predio.codigo:
+		return false
+	predio.cofre = true
+	gravar()
+	return true
+
+
+func falta_peca(i: int) -> bool:
+	return predio.andares >= 4 and not predio.pecas[i]
+
+
+func pegar_peca(i: int) -> bool:
+	if not falta_peca(i):
+		return false
+	predio.pecas[i] = true
+	gravar()
+	return true
+
+
+func comprar_cabo() -> bool:
+	return falta_peca(Predio.CABO) and _pagar(Predio.PRECO_DO_CABO) and pegar_peca(Predio.CABO)
+
+
+func ganhar_valvula() -> bool:
+	return cidade.atendidos >= Predio.PEDIDOS_DA_VALVULA and pegar_peca(Predio.VALVULA)
+
+
+func consertar_antena() -> bool:
+	if predio.antena or false in predio.pecas:
+		return false
+	predio.antena = true
+	gravar()
+	return true
+
+
+## Por que rua e a que horas a polícia passa: conta da turma ou da antena.
+func sabe_da_ronda(o_que: int) -> bool:
+	return predio.antena or cidade.dicas[o_que]
+
+
+func batizar(loja: String, cachorro: String) -> void:
+	predio.nome_loja = Predio.limpar_nome(loja, Predio.NOME_DA_LOJA)
+	predio.nome_cachorro = Predio.limpar_nome(cachorro, Predio.NOME_DO_CACHORRO)
+	gravar()
+
+
+func pode_escalar(quem: int) -> bool:
+	return Predio.TURMA[quem].chave == "" or arvore(Predio.TURMA[quem].chave) > 0
+
+
+func escalar(quem: int) -> bool:
+	if not pode_escalar(quem):
+		return false
+	predio.quem = quem
+	gravar()
+	return true
+
+
+func quem_vai() -> Dictionary:
+	return Predio.TURMA[predio.quem]
+
+
+func sala_de(i: int) -> int:
+	return vasos[i].get("sala", Predio.Sala.QUENTE)
+
+
+func vasos_da(sala: int) -> Array:
+	return range(vasos.size()).filter(func(i: int) -> bool: return sala_de(i) == sala)
+
+
+## As do frio só nascem na sala fria, e na sala fria só nascem elas.
+static func nasce_em(flor: int, sala: int) -> bool:
+	return (flor in DO_FRIO) == (sala == Predio.Sala.FRIA)
 
 
 func visitar() -> void:
-	var minhas := range(FLORES.size()).filter(liberada)
+	var minhas := range(COMUNS).filter(liberada)
 	if cidade.pedido.is_empty():
 		@warning_ignore("integer_division")
 		cidade.pedido = { "flor": minhas.pick_random(), "quantas": mini(5, 2 + cidade.atendidos / 3), "feito": false }
@@ -485,8 +751,8 @@ func receber_duelo() -> bool:
 
 
 ## Saem primeiro as de menos estrelas: as boas ficam para as entregas.
-func _tirar_flores(flor: int, numero: int) -> void:
-	for estrelas in range(1, ESTRELAS + 1):
+func _tirar_flores(flor: int, numero: int, desde := 1) -> void:
+	for estrelas in range(desde, ESTRELAS + 1):
 		var vao := mini(numero, quantas(flor, estrelas))
 		guardar_flores(flor, estrelas, -vao)
 		numero -= vao
@@ -497,9 +763,11 @@ func guardar(ganho: int) -> void:
 	gravar()
 
 
-## Uma das flores em estoque, ou -1.
+## Uma das flores em estoque, ou -1. Flor no alçapão não sai para entrega.
 func sortear_flor() -> int:
 	var tem := []
+	if predio.escondido:
+		return -1
 	for flor in estoque.size():
 		if estoque[flor] > 0:
 			tem.append(flor)
@@ -517,8 +785,13 @@ func quantas(flor: Flor, estrelas: int) -> int:
 	return _finas[flor][estrelas - 2] if estrelas > 1 else estoque[flor] - _finas[flor][0] - _finas[flor][1]
 
 
-func estufa_aberta() -> bool:
+## Quem já jogou uma vez pode passear e ver o aquário.
+func ja_saiu() -> bool:
 	return marcos.has("partida")
+
+
+func estufa_aberta() -> bool:
+	return predio.andares >= 2
 
 
 func sabe_cruzar() -> bool:
@@ -526,11 +799,18 @@ func sabe_cruzar() -> bool:
 
 
 func liberada(flor: int) -> bool:
+	match flor:
+		Flor.ROXA:
+			return arvore("roxa") > 0
+		Flor.GEADA:
+			return arvore("geada") > 0
+		Flor.HERANCA:
+			return predio.cofre
 	return not RECEITAS.has(flor) or flor in hibridas
 
 
 func pode_cruzar(flor: int) -> bool:
-	return sabe_cruzar() and not liberada(flor) and RECEITAS[flor].pais.all(func(pai: int) -> bool: return estoque[pai] > 0)
+	return sabe_cruzar() and predio.andares >= 3 and not liberada(flor) and RECEITAS[flor].pais.all(func(pai: int) -> bool: return estoque[pai] > 0)
 
 
 func cruzar(flor: int) -> bool:
@@ -572,6 +852,7 @@ func gravar() -> void:
 	c.set_value("estufa", "hibridas", hibridas)
 	c.set_value("estufa", "marcos", marcos)
 	c.set_value("cidade", "vizinhos", cidade)
+	c.set_value("predio", "dados", predio)
 	var erro := c.save(_arquivo)
 	if erro != OK:
 		push_error("Não deu para gravar o progresso: %s" % error_string(erro))
@@ -597,7 +878,7 @@ func _ler() -> void:
 			sobra -= _finas[flor][i]
 	for v: Dictionary in c.get_value("estufa", "vasos", []):
 		var flor := int(v.get("flor", -1))
-		vasos.append({ "flor": flor, "falta": float(v.get("falta", 0.0)), "regado": bool(v.get("regado", false)), "estrelas": clampi(int(v.get("estrelas", 1)), 1, ESTRELAS) } if flor in Flor.values() else _vazio())
+		vasos.append({ "flor": flor, "falta": float(v.get("falta", 0.0)), "regado": bool(v.get("regado", false)), "estrelas": clampi(int(v.get("estrelas", 1)), 1, ESTRELAS), "sala": clampi(int(v.get("sala", 0)), 0, 2) } if flor in Flor.values() else _vazio(clampi(int(v.get("sala", 0)), 0, 2)))
 	for flor in c.get_value("estufa", "hibridas", []):
 		if RECEITAS.has(int(flor)) and int(flor) not in hibridas:
 			hibridas.append(int(flor))
@@ -641,6 +922,40 @@ func _ler() -> void:
 			marcos.partida = true
 		if range(estoque.size()).any(func(flor: int) -> bool: return quantas(flor, ESTRELAS) > 0):
 			marcos.exposicao = true
+	_ler_predio(c)
+
+
+func _ler_predio(c: ConfigFile) -> void:
+	if not c.has_section_key("predio", "dados"):
+		# Quem jogava antes do prédio não perde a estufa nem a bancada.
+		if marcos.has("partida"):
+			predio.andares = 3 if marcos.has("exposicao") or not hibridas.is_empty() else 2
+		return
+	var lido: Dictionary = c.get_value("predio", "dados")
+	for chave: String in predio:
+		if typeof(lido.get(chave)) == typeof(predio[chave]):
+			if predio[chave] is Array and chave not in ["recados", "codigo"] and lido[chave].size() != predio[chave].size():
+				continue
+			predio[chave] = lido[chave]
+	predio.andares = clampi(predio.andares, 1, Predio.ANDARES.size())
+	predio.colheita = maxi(0, predio.colheita)
+	var niveis_lidos: Dictionary = predio.arvore
+	predio.arvore = {}
+	for andar in Predio.ARVORES:
+		for galho: Dictionary in andar:
+			for n: Dictionary in galho.nos:
+				if niveis_lidos.has(n.chave):
+					predio.arvore[n.chave] = clampi(int(niveis_lidos[n.chave]), 0, n.maximo)
+	for i in Predio.VAGAS:
+		predio.vitrine[i] = predio.vitrine[i] if predio.vitrine[i] in Flor.values() else -1
+		predio.precos[i] = clampi(int(predio.precos[i]), 0, Predio.PRECOS.size() - 1)
+	if not predio.festa.is_empty() and not predio.festa.has_all(["quem", "flor", "estrelas", "feita"]):
+		predio.festa = {}
+	predio.quem = clampi(predio.quem, 0, Predio.TURMA.size() - 1)
+	if not pode_escalar(predio.quem):
+		predio.quem = 0
+	predio.nome_loja = Predio.limpar_nome(predio.nome_loja, Predio.NOME_DA_LOJA)
+	predio.nome_cachorro = Predio.limpar_nome(predio.nome_cachorro, Predio.NOME_DO_CACHORRO)
 
 
 func _pagar(quanto: int) -> bool:
@@ -651,12 +966,14 @@ func _pagar(quanto: int) -> bool:
 
 
 func _completar_vasos() -> void:
-	while vasos.size() < VASOS_INICIAIS + nivel("vaso"):
-		vasos.append(_vazio())
+	var cabem := [VASOS_INICIAIS + nivel("vaso"), 2 + arvore("vaso_frio") if predio.andares >= 3 else 0, 2 + arvore("vaso_sol") if predio.andares >= 4 else 0]
+	for sala in cabem.size():
+		for i in cabem[sala] - vasos_da(sala).size():
+			vasos.append(_vazio(sala))
 
 
-static func _vazio() -> Dictionary:
-	return { "flor": -1, "falta": 0.0, "regado": false, "estrelas": 1 }
+static func _vazio(sala := 0) -> Dictionary:
+	return { "flor": -1, "falta": 0.0, "regado": false, "estrelas": 1, "sala": sala }
 
 
 ## Guarda o recorde; só a primeira rodada depois de cada partida paga.

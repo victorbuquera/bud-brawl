@@ -33,7 +33,11 @@ const TRILHOS: Array[Array] = [
 	[Vector2(-1.2, 6.9), 2.3, false, 0.42],
 	[Vector2(-3.62, 3.3), 2.3, true, CAIXOTE_ALTO],
 ]
-enum Manobra { OLLIE, FLIP, SHOVE }
+enum Manobra { OLLIE, FLIP, HEEL, SHOVE }
+const NOMES: Array[String] = ["Ollie", "Kickflip", "Heelflip", "Shove-it"]
+## Para que lado da tela vai o tranco do dedo de cada manobra.
+const GESTOS := { Vector2.UP: Manobra.OLLIE, Vector2.LEFT: Manobra.FLIP, Vector2.RIGHT: Manobra.HEEL, Vector2.DOWN: Manobra.SHOVE }
+const VIRADA := 0.42
 
 var jogo: Principal
 var y := 0.0
@@ -46,6 +50,9 @@ var voltando := false
 ## Só para a animação: a manobra do ollie e quanto dela já passou (0 a 1).
 var manobra := Manobra.OLLIE
 var virada := 1.0
+var _dura := VIRADA
+## Saiu do chão fora da pista, com o gesto: lá o dash é o pulo de obstáculo.
+var _na_rua := false
 ## No corrimão, a prancha vai atravessada em uma descida sim, outra não.
 var atravessado := false
 ## Força da última batida no chão, que o boneco gasta dobrando os joelhos.
@@ -67,6 +74,7 @@ func parar() -> void:
 	no_ar = false
 	no_trilho = false
 	voltando = false
+	_na_rua = false
 	normal = Vector3.UP
 	virada = 1.0
 	baque = 0.0
@@ -142,7 +150,7 @@ func avancar(dt: float, direcao: Vector2) -> void:
 		_passo(dt / passos, direcao)
 	var g := Vector2.ZERO if no_trilho or (no_ar and not voltando) else subida(_aqui())
 	normal = normal.lerp(Vector3(-g.x, 1.0, -g.y).normalized(), 1.0 - exp(-16.0 * dt)).normalized()
-	virada = minf(1.0, virada + dt / 0.42)
+	virada = minf(1.0, virada + dt / _dura)
 	baque = maxf(0.0, baque - dt * 4.0)
 	if voltando:
 		jogo.jogador.rotation.y = _giro + PI * smoothstep(0.0, 1.0, _no_ar_ha / _voo)
@@ -151,24 +159,58 @@ func avancar(dt: float, direcao: Vector2) -> void:
 ## O dash na pista: do chão, da rampa, do corrimão ou no meio do voo.
 func ollie() -> bool:
 	var j := jogo.jogador
+	if _na_rua and not AREA.has_point(_aqui()):
+		j.aterrar(y)
+		parar()
 	if not cuida():
 		return false
 	j.esquivando = 0.0
-	manobra = (manobra + 1) % Manobra.size() as Manobra
-	virada = 0.0
 	if no_ar:
 		_sobe = maxf(_sobe, 3.5)
 		j.embalo = j.embalo.limit_length(6.0)
+		voltando = false
 	else:
-		var g := Vector2.ZERO if no_trilho else subida(_aqui())
-		y = maxf(altura(_aqui()), y) + 0.05
-		_sobe = OLLIE + maxf(0.0, j.embalo.dot(g.normalized()) * sin(atan(g.length())))
-		_achatar(g)
+		_estalar()
+	_virar((manobra + 1) % Manobra.size() as Manobra, VIRADA)
+	return true
+
+
+## O gesto do dedo, na pista ou em qualquer rua. No ar ele não ganha altura: só
+## vira se der tempo antes do chão. Falso se ainda não dá.
+func manobrar(rumo: Vector2) -> bool:
+	var j := jogo.jogador
+	if not j.skate.visible or j.pulando or j.esquivando > 0.0 or (no_ar and virada < 1.0):
+		return false
+	var dura := VIRADA
+	if no_ar:
+		var falta := (_sobe + sqrt(maxf(0.0, _sobe * _sobe + 2.0 * GRAVIDADE * (y - altura(_aqui()))))) / GRAVIDADE
+		if falta < 0.3:
+			return false
+		dura = minf(VIRADA, falta * 0.9)
+	else:
+		_na_rua = not no_trilho and not AREA.has_point(_aqui())
+		_estalar()
+	_virar(GESTOS[rumo], dura)
+	return true
+
+
+## Bate o rabo da prancha e sai do chão, sem mexer no rumo nem no embalo.
+func _estalar() -> void:
+	var g := Vector2.ZERO if no_trilho else subida(_aqui())
+	y = maxf(altura(_aqui()), y) + 0.05
+	_sobe = OLLIE + maxf(0.0, jogo.jogador.embalo.dot(g.normalized()) * sin(atan(g.length())))
+	_achatar(g)
 	no_ar = true
 	no_trilho = false
 	voltando = false
+
+
+func _virar(qual: Manobra, dura: float) -> void:
+	manobra = qual
+	virada = 0.0
+	_dura = dura
+	jogo.passeio.mostrar_manobra(NOMES[qual])
 	jogo.sons.tocar("pouso", 1.5)
-	return true
 
 
 ## Saindo do chão, o embalo deixa de correr pela rampa e vira só o andar.
@@ -221,6 +263,7 @@ func _rolar(p: Vector2, dt: float, direcao: Vector2) -> Vector2:
 		j.embalo -= n * ao_longo
 		no_ar = true
 		voltando = true
+		virada = 1.0
 		y = ALTO
 		return _para_dentro(quer)
 	p = _barrar(p, quer)
@@ -277,6 +320,7 @@ func _voar(p: Vector2, dt: float, direcao: Vector2) -> Vector2:
 		y = chao
 		no_ar = false
 		voltando = false
+		_na_rua = false
 	return p
 
 
