@@ -62,6 +62,8 @@ func _draw() -> void:
 	draw_texture_rect_region(foto, area, Rect2((pedaco.position - MUNDO.position) * PONTOS_POR_METRO, pedaco.size * PONTOS_POR_METRO))
 	var fonte := get_theme_default_font()
 	for i in passeio.vizinhos.size():
+		if not passeio.vizinhos[i].visible:
+			continue
 		_marcar(area, passeio.vizinhos[i].position, passeio.vizinhos[i].icone, passeio.tem_novidade(i))
 	_marcar(area, Passeio.LAGO, preload("res://icones/peixe.svg"), false)
 	_marcar(area, Bairro.meio_da_quadra(18), preload("res://icones/violao.svg"), passeio.piquenique.evento != Piquenique.Evento.NADA or range(3).any(passeio.piquenique.tem_novidade))

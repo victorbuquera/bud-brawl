@@ -1811,7 +1811,7 @@ func _testar_ruas(passeio: Passeio) -> void:
 				visto[ali] = true
 				fila.append(ali)
 	var chega := func(p: Vector3) -> bool: return visto.keys().any(func(v: Vector2i) -> bool: return Vector2(v).distance_to(Vector2(p.x, p.z) * 2.0) < 2.8)
-	verificar("dá para chegar a pé nos vizinhos, na porta e na rua nova", (Passeio.LUGARES + Amigos.GENTE.map(func(g: Dictionary) -> Vector3: return g.lugar) + passeio._achados.map(func(a: Dictionary) -> Vector3: return a.no.position) + [Passeio.PORTA, Vector3(-30, 0, 50), Vector3(30, 0, 50)]).all(chega))
+	verificar("dá para chegar a pé nos vizinhos, na porta e na rua nova", (Passeio.LUGARES + (Moradores.PONTOS.values() + [Moradores.NOITE.values()]).reduce(func(t: Array, l: Array) -> Array: return t + l.filter(func(p: Vector3) -> bool: return p != Moradores.FORA), []) + Amigos.GENTE.map(func(g: Dictionary) -> Vector3: return g.lugar) + passeio._achados.map(func(a: Dictionary) -> Vector3: return a.no.position) + [Passeio.PORTA, Vector3(-30, 0, 50), Vector3(30, 0, 50)]).all(chega))
 	var cachorro: Cachorro = passeio.figurantes[0]
 	var longe := Vector3(-30, 0, 50)
 	var limpos := true
@@ -3573,7 +3573,7 @@ func _testar_passeio() -> void:
 	await _testar_amigos(passeio)
 	p.cidade.pedido = { "flor": 0, "quantas": 2, "feito": false }
 	p.cidade.troca = { "quer": 0, "da": 2, "feita": false }
-	jogo.jogador.position = Passeio.LUGARES[0] + Vector3(0.3, 0, 1.6)
+	jogo.jogador.position = passeio.vizinhos[Passeio.Quem.CIDA].position + Vector3(0.3, 0, 1.6)
 	await _quadros_do_jogo()
 	verificar("perto aparece o botão de falar", passeio._acao.visible and passeio._acao.text.begins_with("Falar com Dona Cida"))
 	await foto("cidade_cida")

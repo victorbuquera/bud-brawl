@@ -24,7 +24,7 @@ const ESCURO_DA_LOJA := Color("2b2636")
 ## Nomes no mapa, na ordem em que as quadras são montadas.
 const NOMES: Array[String] = [
 	"Dominó", "Reciclagem", "Skate", "Caixa d'água", "Campinho",
-	"Café", "Zé Bota", "Chafariz", "Feira", "Palco",
+	"Bar", "Zé Bota", "Chafariz", "Feira", "Palco",
 	"Dona Cida", "Parquinho", "Caio Gourmet", "Ônibus", "Lago",
 	"Banca", "Horta", "Pastel", "Piquenique", "Basquete",
 ]
@@ -70,7 +70,7 @@ func _init() -> void:
 	fechar_pintura()
 	var lugares: Array[Callable] = [
 		_praca_do_domino, _reciclagem, _pista_de_skate, _caixa_dagua, _campinho,
-		_cafe, _do_ze, _chafariz, _feira, _palco,
+		_bar, _do_ze, _chafariz, _feira, _palco,
 		_jardim_da_loja, _parquinho, _do_caio, _ponto_de_onibus, _lago,
 		_banca, _horta, _pastel, _piquenique, _basquete,
 	]
@@ -766,26 +766,36 @@ func _arquibancada() -> void:
 	placar.modulate = Tela.OURO
 
 
-func _cafe() -> void:
+## O bar do Seu Arlindo: balcão de madeira, prateleira de garrafas e mesinhas.
+func _bar() -> void:
 	for i in 14:
-		_faixa(Vector3(-3.9 + i * 0.6, 0, 0), 0.56, 8.4, MADEIRA.lightened(0.15 if i % 2 else 0.25))
+		_faixa(Vector3(-3.9 + i * 0.6, 0, 0), 0.56, 8.4, MADEIRA.darkened(0.05 if i % 2 else 0.15))
+	var escura := Color("5a3424")
 	var m := _em(Vector3(-1.5, 0, -3.0))
-	m.caixa(Vector3(0, 0.55, 0), Vector3(4.0, 1.1, 1.2), Color("6b4530"))
-	m.caixa(Vector3(0, 1.13, 0), Vector3(4.2, 0.1, 1.4), BRANCO)
+	m.caixa(Vector3(0, 0.55, 0), Vector3(4.0, 1.1, 1.2), escura)
+	m.caixa(Vector3(0, 1.13, 0), Vector3(4.2, 0.1, 1.4), MADEIRA.lightened(0.2))
 	for x: float in [-1.9, 1.9]:
-		m.caixa(Vector3(x, 1.2, -0.5), Vector3(0.12, 2.4, 0.12), Color("6b4530"))
-	m.caixa(Vector3(-1.1, 1.42, 0), Vector3(0.7, 0.5, 0.5), METAL)
-	for i in 4:
-		m.vara(Vector3(0.1 + i * 0.4, 1.18, 0.3), Vector3(0.1 + i * 0.4, 1.38, 0.3), 0.09, 0.12, 7, CORES[i])
+		m.caixa(Vector3(x, 1.2, -0.5), Vector3(0.12, 2.4, 0.12), escura)
+	# Garrafas em cima do balcão e a torneira de chope.
+	for i in 6:
+		var o := Vector3(-1.6 + i * 0.34, 1.18, -0.15)
+		var vidro: Color = [FOLHA, Color("8a5530"), AZUL][i % 3]
+		m.vara(o, o + Vector3(0, 0.36, 0), 0.1, 0.1, 7, vidro)
+		m.vara(o + Vector3(0, 0.36, 0), o + Vector3(0, 0.56, 0), 0.045, 0.045, 6, vidro)
+	m.vara(Vector3(1.1, 1.18, 0), Vector3(1.1, 1.62, 0), 0.07, 0.07, 6, METAL)
+	m.vara(Vector3(1.1, 1.58, 0), Vector3(1.1, 1.58, 0.3), 0.05, 0.05, 6, Tela.OURO)
+	for x: float in [0.4, 1.6]:
+		m.vara(Vector3(x, 1.18, 0.35), Vector3(x, 1.42, 0.35), 0.1, 0.12, 7, Tela.OURO)
+		m.vara(Vector3(x, 1.42, 0.35), Vector3(x, 1.5, 0.35), 0.13, 0.13, 7, BRANCO)
 	_bloquear(Vector3(-1.5, 0, -3.0), 2.1, 0.7)
-	_toldo(Vector3(-1.5, 2.45, -3.4), 0.0, 8, Color("6b4530"), Color("f0d9a8"))
-	_letreiro("CAFÉ", Vector3(-1.5, 3.1, -3.8), 0.009)
-	_mesa(Vector3(-2.5, 0, 0.6), Color("c98a4a"))
-	_mesa(Vector3(1.4, 0, 0.2), FOLHA)
-	_mesa(Vector3(-0.6, 0, 3.1), VERMELHO)
+	_toldo(Vector3(-1.5, 2.45, -3.4), 0.0, 8, VERMELHO, BRANCO)
+	_letreiro("BAR DO ARLINDO", Vector3(-1.5, 3.1, -3.8), 0.0075)
+	_mesa(Vector3(-2.5, 0, 0.6), Tela.OURO, false)
+	_mesa(Vector3(1.4, 0, 0.2), VERMELHO, false)
+	_mesa(Vector3(-0.6, 0, 3.1), Tela.OURO, false)
 	_vaso(Vector3(3.7, 0, -3.6))
 	_vaso(Vector3(3.7, 0, 3.6))
-	_lixeira(Vector3(1.3, 0, -3.3), Color("6b4530"))
+	_lixeira(Vector3(1.3, 0, -3.3), escura)
 
 
 ## A barraca e o Zé ficam por conta do passeio.
