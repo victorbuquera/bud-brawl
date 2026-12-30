@@ -130,7 +130,7 @@ São gravados pelo nome: a `chave` das melhorias, a `chave` da árvore do prédi
 3. O efeito: use `progresso.nivel("<chave>")` em `Principal._aplicar_melhorias()`, `vida_maxima()` ou onde a conta é feita.
 4. Se o efeito é lido só em `reiniciar()`, trate a compra pela pausa em `_abrir_loja_na_pausa()` e `_voltar_da_loja()`, como `chance`.
 5. O móvel, na receita abaixo. O teste da loja exige um para toda chave, menos `vaso`.
-6. `testes/teste_jogo.gd`: verifique o efeito em `_testar_loja()`. O `REGRAS.md` ainda não tem uma lista das melhorias da loja.
+6. `testes/teste_jogo.gd`: verifique o efeito em `_testar_loja()`. Some a melhoria à tabela "Loja: melhorias permanentes" do `REGRAS.md` e refaça a conta do total.
 
 ### Móvel de uma melhoria (modelo: `_cadarcos()`)
 1. `moveis.gd`: entrada em `LUGARES`: `"<chave>": [posição, giro]`. A `Vitrine` cria o nó sozinha.
