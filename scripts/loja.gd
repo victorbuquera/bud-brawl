@@ -700,7 +700,7 @@ func _pessoa(quem: int) -> Control:
 	var b := _botao("Vai" if vai else "Escolher", func() -> void: _tentar(progresso.escalar(quem), "escolher", dados.chave))
 	b.disabled = vai or _vitrine.cochilando()
 	_pintar_de_verde(b)
-	return _linha([preload("res://icones/estilingue.svg"), preload("res://icones/bingo.svg"), preload("res://icones/bumerangue.svg")][quem], dados.nome, dados.texto, [b])
+	return _linha([preload("res://icones/estilingue.svg"), preload("res://icones/bingo.svg"), preload("res://icones/bumerangue.svg"), preload("res://icones/fininho.svg")][quem], dados.nome, dados.texto, [b])
 
 
 func _no(n: Dictionary) -> Control:

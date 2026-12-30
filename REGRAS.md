@@ -80,7 +80,7 @@ O primeiro clima vem aos 50 s. Depois que um acaba, o próximo demora 35 s. Os q
 | Clima | Dura | Armas que ficam mais rápidas | O que mais acontece |
 |---|---|---|---|
 | Chuva | 22 s | Regador +50%, Trepadeira +40%, Sementes +30%, Vaso +30%, Gambiarra +15% | Plantas ficam regadas mesmo sem Regador. A Gambiarra dá o dobro em todos. Ninguém continua queimando. Mata a sede da Boca Seca. |
-| Ventania | 14 s | Ventilador +60%, Pólen +40%, Folha +35%, Cachimbo +35%, Skate Bumerangue +35%, Tesoura +30%, Folha em chamas +25% | Uma rajada a cada 1,7 s empurra a horda inteira por perto, sempre para o mesmo lado. |
+| Ventania | 14 s | Ventilador +60%, Pólen +40%, Folha +35%, Cachimbo +35%, Skate Bumerangue +35%, Fininho +35%, Tesoura +30%, Folha em chamas +25% | Uma rajada a cada 1,7 s empurra a horda inteira por perto, sempre para o mesmo lado. |
 | Chuva de moedas | 10 s | Estilingue, Bastão, Dichavador, Bandeja e Globo do Bingo +40%, Trituradora +25% | Cai uma moeda perto de Bud a cada 0,3 s. |
 | Solzão | 18 s | Isqueiro +50%, Vaporizador +40%, Quantum Board +40%, Folha em chamas +25% | Só a luz da tela muda. |
 
@@ -88,7 +88,7 @@ O primeiro clima vem aos 50 s. Depois que um acaba, o próximo demora 35 s. Os q
 
 ## As armas, uma por uma
 
-São 19: o Estilingue do Bud, o Globo do Bingo da Dona Cida e o Skate Bumerangue do Ralado (cada pessoa começa com a sua), a Folha no chão, as 14 das cartas e a Quantum Board da loja. Todas têm 5 níveis. "Ritmo +20%" quer dizer que a espera entre os ataques ficou menor. O número antes do parêntese é o nível a que a carta leva.
+São 20: o Estilingue do Bud, o Globo do Bingo da Dona Cida, o Skate Bumerangue do Ralado, o Fininho do Seda (cada pessoa começa com a sua), a Folha no chão, as 14 das cartas e a Quantum Board da loja. Todas têm 5 níveis. "Ritmo +20%" quer dizer que a espera entre os ataques ficou menor. O número antes do parêntese é o nível a que a carta leva.
 
 **Estilingue**
 - Faz: Arma inicial. Atira sozinho no inimigo mais próximo, até 11 de distância (ou na mira, com o tiro automático desligado).
@@ -109,6 +109,15 @@ São 19: o Estilingue do Bud, o Globo do Bingo da Dona Cida e o Skate Bumerangue
 - Não faz: Não aparece nas cartas. Não sai de novo antes de voltar.
 - Do nível 1 ao 5: dano 1,6 → 4; alcance 5,5 → 8; largura 0,85 → 1,25; espera depois da volta 0,75 → 0,28 s.
 - Bônus máximo: um segundo skate vai para trás.
+
+**Fininho** (Seda)
+- Faz: Três cortes em sequência na direção do mouse (clique segurado) ou no inimigo mais perto (celular). O terceiro é largo, bate o dobro e empurra.
+- Não faz: Não aparece nas cartas. Sem alvo, não corta.
+- Do nível 1 ao 5: dano 1,5 → 3,5; alcance 2,2 → 3,2; combo inteiro 0,95 → 0,6 s.
+- Nível 2: o terceiro golpe vira o Passo de Fumaça, um avanço de 4 que corta no caminho (1,6x o dano), sem levar mordida.
+- Nível 3: botão do Redemoinho (botão direito no PC), 2,5x o dano em toda a volta, até 1,5x o alcance; recarga de 6 s.
+- Nível 4: botão da Queda da Brasa (tecla E no PC), salto de até 7, 4x o dano em raio 3,2, põe fogo e deixa brasa por 1,5 s; recarga de 10 s.
+- Bônus máximo: a cada 40 derrubados, Mil Cortes, até 6 avanços seguidos, um inimigo atrás do outro.
 
 **Folha**
 - Faz: Fica no chão no começo da partida. Gira em volta de Bud e corta quem encosta. O mesmo inimigo só leva um corte dela a cada 0,25 s.
@@ -247,9 +256,10 @@ São 19: o Estilingue do Bud, o Globo do Bingo da Dona Cida e o Skate Bumerangue
 | Bola elétrica | Globo do Bingo + Gambiarra | A bolinha solta um raio onde bate. |
 | Skate em brasa | Skate Bumerangue + Isqueiro | O skate queima quem atropela. |
 | Bandeja empoeirada | Bandeja + Pólen | A bandejada deixa tonto por 2 s quem está em volta. |
+| Fininho aceso | Fininho + Isqueiro | Os cortes do Fininho põem fogo. |
+| Onda de corte | Fininho + Ventilador | O terceiro golpe manda um corte fino para a frente, até 2,4x o alcance. |
 
 Na chuva, Vaso regado e Adubação valem mesmo sem o Regador, e o choque dobrado vale para todos.
-
 ## Fusões: as duas armas no nível 5
 
 - **Folha + Isqueiro = Folha em chamas:** 3 folhas maiores, 3 de dano, queimam e soltam uma labareda a cada 0,22 s. Bastão em brasa e Lança-chamas continuam valendo.
@@ -277,7 +287,7 @@ Na chuva, Vaso regado e Adubação valem mesmo sem o Regador, e o choque dobrado
 
 **Andares**, um de cada vez, depois da primeira partida: 1º por 80 de ouro, 2º por 600, terraço por 1500. Quem já jogava abre com dois; quem já cruzava plantas, com três.
 
-**Colheita.** Toda partida, mesmo perdida, guarda 10% da experiência colhida e 2 por entrega. Só serve para as melhorias do prédio, e o preço cresce com o nível. Todas juntas custam 5.841.
+**Colheita.** Toda partida, mesmo perdida, guarda 10% da experiência colhida e 2 por entrega. Só serve para as melhorias do prédio, e o preço cresce com o nível. Todas juntas custam 6.161.
 
 **Valor das flores do prédio** (a Flor da casa vale 1,5 e a Indica, 2): Geada 2,75, Roxinha 3 e Herança 3,5. Vale para entrega, vitrine e festa.
 
@@ -285,10 +295,10 @@ Na chuva, Vaso regado e Adubação valem mesmo sem o Regador, e o choque dobrado
 |---|---|
 | Térreo | +5% de ouro por entrega (5 níveis); mais uma flor na vitrine (2). +10% de colheita (5); escondido, ainda vende metade (1) |
 | 1º | +8 de vida (8); plantas 10% mais rápidas (3); recupera 0,2 de vida por segundo por nível (3). +4% de dano (8); armas 4% mais rápidas (3); começa com uma arma sorteada a mais (1) |
-| 2º | Dona Cida; Ralado. Semente roxa; mais um vaso na sala fria (2); semente Geada |
+| 2º | Dona Cida; Ralado; Seda (320 de colheita). Semente roxa; mais um vaso na sala fria (2); semente Geada |
 | Terraço | Anda 2% mais rápido (5); mais um vaso no sol (2). A festa paga 15% a mais (4); +1 de colheita por entrega (3) |
 
-- **Quem sai para a rua:** Bud; Dona Cida, com +30 de vida e passo 8% mais lento; Ralado, com -20 de vida e passo 12% mais rápido. Na cidade quem anda é sempre o Bud. A troca é no quartinho do 1º andar: tocar na pessoa ou escolher na lista; a seta dourada mostra quem sai. Todos os liberados ficam juntos ali, conversando. O quarto começa pequeno; cada pessoa liberada abre um lado e traz os móveis dela.
+- **Quem sai para a rua:** Bud; Dona Cida, com +30 de vida e passo 8% mais lento; Ralado, com -20 de vida e passo 12% mais rápido; Seda, com +10 de vida e passo 6% mais rápido. Na cidade quem anda é sempre o Bud. A troca é no quartinho do 1º andar: tocar na pessoa ou escolher na lista; a seta dourada mostra quem sai. Todos os liberados ficam juntos ali, conversando. O quarto começa pequeno; cada pessoa liberada abre um lado e traz os móveis dela.
 - **Vitrine:** vende sozinha durante a partida. Barato: 70% do preço, uma flor a cada 25 s. Justo: 100%, a cada 45 s. Caro: 160%, a cada 95 s.
 - **Vistoria:** 35% de chance por partida. Leva um quarto das flores à vista, no máximo 6. Com o estoque no alçapão não leva nada, mas nada se vende nem se entrega. Só a antena consertada avisa antes.
 - **Prensa:** só faz produto para vender na vitrine, com o nome da planta usada. Haxixe: 3 flores, cada um vale 2,4 vezes a flor e demora 1,5 vez mais para vender. Rosin: libera em Melhorias (60 de colheita, com 2 níveis de Mão pesada), 5 flores, vale 5 vezes a flor e demora o dobro. O minigame dá de 1 a 3 estrelas, e cada estrela é uma unidade; errar tudo ainda rende 1. No haxixe, tocar no ritmo da peneira; no rosin, segurar e soltar para ficar na faixa dourada. Sair antes de começar não gasta flor; parar no meio gasta. A vistoria também leva extrações.

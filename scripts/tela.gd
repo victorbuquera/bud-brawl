@@ -46,6 +46,8 @@ var _armas_vistas := ""
 var _poderes := HBoxContainer.new()
 var _poderes_vistos := ""
 var esquiva := BotaoEsquiva.new()
+## Redemoinho e Queda da Brasa, só com o Seda.
+var golpes: Array[BotaoEsquiva] = [BotaoEsquiva.new(), BotaoEsquiva.new()]
 var _linha_chefe := HBoxContainer.new()
 var _nome_chefe := Label.new()
 var _vida_chefe := ProgressBar.new()
@@ -100,8 +102,16 @@ func _ready() -> void:
 	var meio := _solta(Control.new())
 	meio.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	coluna.add_child(meio)
-	esquiva.size_flags_horizontal = Control.SIZE_SHRINK_END
-	coluna.add_child(esquiva)
+	var botoes := _solta(HBoxContainer.new())
+	botoes.alignment = BoxContainer.ALIGNMENT_END
+	botoes.add_theme_constant_override("separation", 12)
+	coluna.add_child(botoes)
+	for i in golpes.size():
+		golpes[i].icone = [preload("res://icones/redemoinho.svg"), preload("res://icones/queda.svg")][i]
+		golpes[i].legenda = ["Botão dir.", "E"][i]
+		golpes[i].hide()
+		botoes.add_child(golpes[i])
+	botoes.add_child(esquiva)
 	_montar_teste(coluna)
 	_montar_escolha()
 	_montar_fim()

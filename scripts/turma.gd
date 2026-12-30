@@ -3,11 +3,11 @@ extends Node3D
 ## A turma toda no quartinho: cada um no seu canto, ocupado com alguma coisa e
 ## conversando com os outros. Só aparece quem já se liberou.
 
-enum { BUD, CIDA, RALADO }
+enum { BUD, CIDA, RALADO, SEDA }
 
 ## Lugar e giro de cada um, na ordem de Predio.TURMA.
-const LUGARES: Array[Array] = [[Vector3(-1.0, 0, -0.72), 0.0], [Vector3(-5.9, 0, 0.7), 0.3], [Vector3(5.8, 0, 1.35), -0.4]]
-const CORES: Array[Color] = [Color("e8505b"), Color("7a5cb5"), Color("e0651a")]
+const LUGARES: Array[Array] = [[Vector3(-1.0, 0, -0.72), 0.0], [Vector3(-5.9, 0, 0.7), 0.3], [Vector3(5.8, 0, 1.35), -0.4], [Vector3(2.5, 0, 1.6), -0.25]]
+const CORES: Array[Color] = [Color("e8505b"), Color("7a5cb5"), Color("e0651a"), Color("2f9f70")]
 const PAUSA := 3.0
 const ENTRE_FALAS := 0.3
 const VOO := 0.75
@@ -36,11 +36,11 @@ const CONVERSAS: Array[Array] = [
 	[[CIDA, "Biscoito saindo! Pega, Bud!", "biscoito", BUD], [RALADO, "E eu?"], [CIDA, "Calma que tem pra todos!", "biscoito", RALADO]],
 	[[BUD, "Vocês ouviram latido?"], [RALADO, "É a caixa de som."], [CIDA, "Caixa de som não late, meu bem."]],
 ]
-const OLAS: Array[Array] = [["Fala!", "Tô de boa aqui.", "Opa, me chamou?"], ["Oi, meu bem!", "Já comeu hoje?", "Cuidado com meu novelo!"], ["Salve!", "Suave?", "Olha essa rodinha!"]]
-const BORA: Array[String] = ["Bora, deixa comigo!", "Vou pegar meu globo!", "Partiu rua!"]
+const OLAS: Array[Array] = [["Fala!", "Tô de boa aqui.", "Opa, me chamou?"], ["Oi, meu bem!", "Já comeu hoje?", "Cuidado com meu novelo!"], ["Salve!", "Suave?", "Olha essa rodinha!"], ["Fala!", "Salve!", "Opa, me chamou?"]]
+const BORA: Array[String] = ["Bora, deixa comigo!", "Vou pegar meu globo!", "Partiu rua!", "Bora, deixa comigo!"]
 
 var pessoas: Array[Boneco] = []
-var _aqui: Array[bool] = [true, false, false]
+var _aqui: Array[bool] = [true, false, false, false]
 var _quem_vai := 0
 var _dormindo := false
 var _tempo := 0.0
@@ -72,7 +72,8 @@ func montar(material: Material, tela: Control) -> void:
 		b.vestir(Predio.TURMA[quem])
 		b.fuma = quem == BUD
 		b.guardar(true, true)
-		b.sentar(true, true)
+		# O Seda espera de pé, com o fininho nas costas.
+		b.sentar(quem != SEDA, true)
 		pessoas.append(b)
 	pessoas[BUD].ocupar("fumar", null, material)
 	pessoas[CIDA].ocupar("croche", _croche(), material)

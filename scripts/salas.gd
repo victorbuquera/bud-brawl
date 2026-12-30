@@ -28,6 +28,7 @@ const OBJETOS := {
 	"raiz": ["quente", Vector3(3.6, 0, 2.0), 0.0], "calor": ["quente", Vector3(-1.2, 0, 1.7), 0.0], "cha": ["quarto", Vector3(3.0, 0, 0.4), 0.0],
 	"prensa": ["prensa", Vector3(0, 0, -0.6), 0.0], "rosin": ["prensa", Vector3(5.6, 1.19, 0.3), -0.3], "chapa": ["prensa", Vector3(4.2, 0, 0.3), -0.2], "ferramenta": ["prensa", Vector3(-4.3, 3.7, -2.75), 0.0],
 	"cida": ["bancada", Vector3(-4.4, 0, 0.0), 0.25], "ralado": ["bancada", Vector3(4.4, 0, 0.0), -0.25],
+	"seda": ["bancada", Vector3(0, 0, -0.4), 0.0],
 	"roxa": ["fria", Vector3(-5.1, 0, -0.3), 0.0], "geada": ["fria", Vector3(5.0, 0, -0.3), 0.0],
 	"vento": ["sol", Vector3(0, 1.3, -2.7), 0.0], "convite": ["festa", Vector3(0, 5.1, -1.6), 0.0], "fama": ["festa", Vector3(4.6, 0, -0.9), -0.3],
 }
@@ -629,6 +630,9 @@ static func objeto(chave: String, nivel: int) -> ArrayMesh:
 		"ralado":
 			_emprestar(m, Shape.new(), Transform3D(Basis(Vector3.RIGHT, 1.2).scaled(Vector3.ONE * 1.35), Vector3(0, 1.8, 0)))
 			_retrato(m, Vector3(0, 4.5, -2.7), Color("8e5bd6"), Color("ff7a2f"))
+		"seda":
+			_emprestar(m, Fininho.new(), Transform3D(Basis(Vector3.BACK, 0.35).scaled(Vector3.ONE * 1.6), Vector3(0.4, 0.6, 0)))
+			_retrato(m, Vector3(0, 4.5, -2.7), Color("2b2636"), Color("2f6f6a"))
 		"roxa", "geada":
 			_pedestal(m, Vector3.ZERO, 0.9, Color("35608f"))
 			m.transformacao = Transform3D(Basis.from_scale(Vector3.ONE * 0.95), Vector3(0, 1.02, 0))

@@ -47,7 +47,7 @@ var chuvarada := Chuvarada.new()
 ## Quanto mais rápido cada arma trabalha em cada tempo.
 var _ajuda := {
 	Tipo.CHUVA: { Sementes: 1.3, Vaso: 1.3, Trepadeira: 1.4, Regador: 1.5, Gambiarra: 1.15 },
-	Tipo.VENTANIA: { Ventilador: 1.6, Folha: 1.35, FolhaEmChamas: 1.25, Cachimbo: 1.35, Tesoura: 1.3, Polen: 1.4, Shape: 1.35 },
+	Tipo.VENTANIA: { Ventilador: 1.6, Folha: 1.35, FolhaEmChamas: 1.25, Cachimbo: 1.35, Tesoura: 1.3, Polen: 1.4, Shape: 1.35, Fininho: 1.35 },
 	Tipo.MOEDAS: { Estilingue: 1.4, Bastao: 1.4, Dichavador: 1.4, Trituradora: 1.25, Bandeja: 1.4, Bingo: 1.4 },
 	Tipo.SOL: { Isqueiro: 1.5, Vaporizador: 1.4, FolhaEmChamas: 1.25, QuantumBoard: 1.4 },
 }
