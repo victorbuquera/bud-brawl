@@ -6,6 +6,8 @@ extends Node
 
 enum Fase { FORA, SENTANDO, FUMANDO, SENTADO, PASSANDO, LEVANTANDO }
 
+## Quanto à frente do meio do banco ele senta, para os joelhos passarem da beirada.
+const AVANCA := 0.2
 const PERTO := 0.95
 const TROCA := 0.5
 const FUMADA := 6.0
@@ -86,7 +88,7 @@ func sentar() -> void:
 	_banco = Vector3(banco.meio.x, 0, banco.meio.y)
 	# O banco não tem encosto: no atravessado ele olha para a câmera.
 	_frente = signf(_de.x - _banco.x + 0.001) * PI * 0.5 if banco.de_lado else 0.0
-	j.sentar(true)
+	j.sentar(true, false, true)
 	_seguidos = 0
 	_aperto = Vector3.ZERO
 	# Ainda não há nada pronto na mão: vai bolar.
@@ -147,7 +149,7 @@ func avancar(dt: float) -> void:
 	_avancar_banco(dt)
 	if fase in [Fase.FUMANDO, Fase.SENTADO, Fase.PASSANDO]:
 		_aperto = _aperto.move_toward(visita.aperto(), dt * 1.2)
-		passeio.jogo.jogador.position = _banco + _aperto
+		passeio.jogo.jogador.position = _assento()
 	disco.avancar(dt)
 
 
@@ -160,11 +162,11 @@ func _avancar_banco(dt: float) -> void:
 	match fase:
 		Fase.SENTANDO:
 			var k := smoothstep(0.0, TROCA, _t)
-			j.position = _de.lerp(_banco, k)
+			j.position = _de.lerp(_assento(), k)
 			j.rotation.y = lerp_angle(j.rotation.y, _frente, 1.0 - exp(-14.0 * dt))
 			# Espera o estilingue chegar às costas para pegar o isqueiro.
 			if _t >= TROCA and not j.guardando():
-				j.position = _banco
+				j.position = _assento()
 				j.rotation.y = _frente
 				fumar()
 		Fase.FUMANDO:
@@ -212,11 +214,16 @@ func _avancar_banco(dt: float) -> void:
 				clima.acertar(_hora + _falta)
 				_ir_para(Fase.SENTADO)
 		Fase.LEVANTANDO:
-			j.position = (_banco + _aperto).lerp(_de, smoothstep(0.0, TROCA, _t))
+			j.position = _assento().lerp(_de, smoothstep(0.0, TROCA, _t))
 			if _t >= TROCA:
 				j.position = _de
 				j.guardar(passeio.jogo.progresso.cidade.sem_estilingue)
 				fase = Fase.FORA
+
+
+## Onde o Bud senta: um pouco à frente do meio, e de lado se veio visita.
+func _assento() -> Vector3:
+	return _banco + _aperto + Vector3(sin(_frente), 0, cos(_frente)) * AVANCA
 
 
 func _unhandled_key_input(evento: InputEvent) -> void:

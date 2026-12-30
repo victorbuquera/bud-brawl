@@ -274,8 +274,8 @@ func guardar(sim: bool, ja := false) -> void:
 
 
 ## Sentado num banco, com um baseado na mão.
-func sentar(sim: bool, ja := false) -> void:
-	_corpo.sentar(sim, ja)
+func sentar(sim: bool, ja := false, de_rua := false) -> void:
+	_corpo.sentar(sim, ja, de_rua)
 
 
 ## De 0, a mão no joelho, a 1, o baseado na boca. `resto` é o que mudar em
