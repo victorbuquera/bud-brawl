@@ -190,6 +190,7 @@ void Horda::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("molhados"), &Horda::molhados);
 	ClassDB::bind_method(D_METHOD("protegidos"), &Horda::protegidos);
 	ClassDB::bind_method(D_METHOD("definir_fator_dano", "fator"), &Horda::definir_fator_dano);
+	ClassDB::bind_method(D_METHOD("definir_vista", "lado"), &Horda::definir_vista);
 	ClassDB::bind_method(D_METHOD("definir_chuva", "sim"), &Horda::definir_chuva);
 	ClassDB::bind_method(D_METHOD("raio", "centro", "alcance", "saltos", "dano"), &Horda::raio);
 	ClassDB::bind_method(D_METHOD("soltar_especial", "onde", "papel", "vida"), &Horda::soltar_especial);
@@ -201,6 +202,7 @@ void Horda::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("entontecer", "centro", "raio", "dano", "segundos"), &Horda::entontecer);
 	ClassDB::bind_method(D_METHOD("tontos"), &Horda::tontos);
 	ClassDB::bind_method(D_METHOD("tirar_vencidos"), &Horda::tirar_vencidos);
+	ClassDB::bind_method(D_METHOD("tirar_olhares"), &Horda::tirar_olhares);
 	ClassDB::bind_method(D_METHOD("relogios_especiais"), &Horda::relogios_especiais);
 	ClassDB::bind_method(D_METHOD("gastar_ouro", "quanto"), &Horda::gastar_ouro);
 	ClassDB::bind_method(D_METHOD("lentos"), &Horda::lentos);
@@ -214,6 +216,7 @@ void Horda::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("ouro"), &Horda::ouro);
 	ClassDB::bind_method(D_METHOD("soltar_ouro", "onde", "valor"), &Horda::soltar_ouro);
 	ClassDB::bind_method(D_METHOD("apagar_fogo_em", "centro", "raio"), &Horda::apagar_fogo_em);
+	ClassDB::bind_method(D_METHOD("definir_pressa", "fator"), &Horda::definir_pressa);
 	ClassDB::bind_method(D_METHOD("definir_vida", "vida"), &Horda::definir_vida);
 	ClassDB::bind_method(D_METHOD("experiencia"), &Horda::experiencia);
 	ClassDB::bind_method(D_METHOD("gemas"), &Horda::gemas);

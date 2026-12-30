@@ -2,13 +2,24 @@ class_name Especiais
 extends Node3D
 ## O que distingue os inimigos que vale derrubar primeiro. O Cozinheiro frita
 ## mais inimigos sem parar; o Escudeiro protege quem está perto dele; o Boleto
-## leva ouro se vencer; a Boca Seca dá sede e murcha as armas de planta.
+## leva ouro se vencer; a Boca Seca dá sede e murcha as armas de planta; a
+## Preguiça pesa nas pernas de quem chega perto; a Paranoia atira olhares de longe.
 
 const COZINHEIRO := 1
 const ESCUDEIRO := 2
 const BOLETO := 3
 const BOCA_SECA := 4
-const ORDEM: Array[int] = [COZINHEIRO, BOLETO, ESCUDEIRO, BOCA_SECA]
+const PREGUICA := 5
+const PARANOIA := 6
+const ORDEM: Array[int] = [COZINHEIRO, PARANOIA, BOCA_SECA, PREGUICA, BOLETO, ESCUDEIRO]
+const NOMES := {
+	COZINHEIRO: ["Cozinheiro", preload("res://icones/cozinheiro.svg")],
+	ESCUDEIRO: ["Escudeiro", preload("res://icones/escudeiro.svg")],
+	BOLETO: ["Boleto", preload("res://icones/boleto.svg")],
+	BOCA_SECA: ["Boca Seca", preload("res://icones/boca_seca.svg")],
+	PREGUICA: ["Preguiça", preload("res://icones/preguica.svg")],
+	PARANOIA: ["Paranoia", preload("res://icones/paranoia.svg")],
+}
 const PRIMEIRO := 40.0
 const INTERVALO := 26.0
 const MAXIMO := 3
@@ -25,6 +36,21 @@ const MURCHA := 0.6
 const JUROS := 0.2
 const JUROS_MAXIMO := 40
 const PREMIO_BOLETO := 15
+## O sofá aguenta bem mais que os outros.
+const FOLEGO_DO_SOFA := 2.2
+const RAIO_PREGUICA := 4.4
+const LERDEZA_DA_PREGUICA := 0.6
+## O olhar é lento de propósito: dá para sair da frente ou esquivar.
+## Quanto se vê para os lados, por largura de tela, menos a folga do corpo dela.
+const LADO_DA_TELA := 9.1
+const CORPO_DELA := 1.1
+const RAPIDEZ_DO_OLHAR := 6.0
+const ALCANCE_DO_OLHAR := 13.0
+const TOQUE_DO_OLHAR := 0.65
+const DANO_DO_OLHAR := 7.0
+const AVISO_DO_OLHAR := 0.8
+const MAXIMO_DE_OLHARES := 8
+const DURA_TREMOR := 0.7
 
 var jogo: Principal
 var _proximo := PRIMEIRO
@@ -33,7 +59,15 @@ var _idade := 0.0
 var _enfeites := {}
 var _aneis: Array[MeshInstance3D] = []
 var _aneis_secos: Array[MeshInstance3D] = []
+var _aneis_moles: Array[MeshInstance3D] = []
+var _aneis_da_mira: Array[MeshInstance3D] = []
 var _prazos: Array[Label3D] = []
+var _sonos: Array[Label3D] = []
+## Olhares no ar: { onde, rumo, resta }, cada um desenhado pelo nó de mesma posição.
+var olhares: Array[Dictionary] = []
+var _nos_dos_olhares: Array[MeshInstance3D] = []
+## Segundos de susto que restam: a tela treme.
+var tremor := 0.0
 var _cobrado := 0
 ## Segundos de sede que restam, e quanto tempo já passou perto de uma Boca Seca.
 var sede := 0.0
@@ -50,17 +84,27 @@ func _ready() -> void:
 	for i in MAXIMO:
 		_aneis.append(_peca(_anel(RAIO_ESCUDO, Color("5fe3ff")), material))
 		_aneis_secos.append(_peca(_anel(RAIO_SEDE, Color("e0a566")), material))
-		var prazo := Label3D.new()
-		prazo.font = jogo.tela.marcas.fonte
-		prazo.font_size = 72
-		prazo.outline_size = 26
-		prazo.pixel_size = 0.0085
-		prazo.outline_modulate = Tela.ESCURO
-		prazo.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		prazo.no_depth_test = true
-		prazo.visible = false
-		add_child(prazo)
-		_prazos.append(prazo)
+		_aneis_moles.append(_peca(_anel(RAIO_PREGUICA, Color("b3a6f5")), material))
+		_aneis_da_mira.append(_peca(_anel(1.5, Color("ff3d6e")), material))
+		_prazos.append(_letreiro())
+		_sonos.append(_letreiro())
+	var olho := Salgadinhos.olhar()
+	for i in MAXIMO_DE_OLHARES:
+		_nos_dos_olhares.append(_peca(olho, material))
+
+
+func _letreiro() -> Label3D:
+	var texto := Label3D.new()
+	texto.font = jogo.tela.marcas.fonte
+	texto.font_size = 72
+	texto.outline_size = 26
+	texto.pixel_size = 0.0085
+	texto.outline_modulate = Tela.ESCURO
+	texto.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	texto.no_depth_test = true
+	texto.visible = false
+	add_child(texto)
+	return texto
 
 
 static func _anel(raio: float, cor: Color) -> ArrayMesh:
@@ -89,12 +133,16 @@ func limpar() -> void:
 	sede = 0.0
 	_secando = 0.0
 	_tem_seca = false
+	tremor = 0.0
+	olhares.clear()
 	jogo.jogador.folego = 1.0
 	mostrar(0.0)
 
 
 func avancar(dt: float) -> void:
 	_cuidar_da_sede(dt)
+	_pesar_as_pernas()
+	_cuidar_dos_olhares(dt)
 	_proximo -= dt
 	if _proximo > 0.0:
 		return
@@ -105,7 +153,7 @@ func avancar(dt: float) -> void:
 
 func chamar(papel: int) -> void:
 	_vindos += 1
-	jogo.horda.soltar_especial(jogo.ponto_livre(9.0, 11.0), papel, FATOR_VIDA * Principal.vida_do_inimigo(jogo.nivel))
+	jogo.horda.soltar_especial(jogo.ponto_livre(9.0, 11.0), papel, FATOR_VIDA * (FOLEGO_DO_SOFA if papel == PREGUICA else 1.0) * jogo.vida_da_horda())
 	jogo.sons.tocar("chefe", 1.5)
 	match papel:
 		COZINHEIRO:
@@ -116,6 +164,49 @@ func chamar(papel: int) -> void:
 			jogo.avisar("Chegou boleto!\nAcabe com ele antes de vencer.", 3.0, preload("res://icones/boleto.svg"), Tela.PERIGO)
 		BOCA_SECA:
 			jogo.avisar("Boca Seca na área!\nPerto dela dá sede e planta murcha.", 3.5, preload("res://icones/boca_seca.svg"), Tela.PERIGO)
+		PREGUICA:
+			jogo.avisar("Bateu a Preguiça!\nPerto dela a perna pesa.", 3.5, preload("res://icones/preguica.svg"), Tela.PERIGO)
+		PARANOIA:
+			jogo.avisar("Olha a Paranoia!\nDesvie dos olhares dela.", 3.5, preload("res://icones/paranoia.svg"), Tela.PERIGO)
+
+
+## Depois da sede, que também mexe no fôlego: vale o que pesar mais.
+func _pesar_as_pernas() -> void:
+	for e in jogo.horda.especiais():
+		if int(e.z) == PREGUICA and jogo.jogador.plano().distance_to(Vector2(e.x, e.y)) < RAIO_PREGUICA:
+			jogo.jogador.folego = minf(jogo.jogador.folego, LERDEZA_DA_PREGUICA)
+			return
+
+
+func _cuidar_dos_olhares(dt: float) -> void:
+	tremor = maxf(0.0, tremor - dt)
+	var bud := jogo.jogador.plano()
+	var tela := get_viewport().get_visible_rect().size
+	jogo.horda.definir_vista(clampf(LADO_DA_TELA * tela.x / tela.y - CORPO_DELA, 2.8, 7.0))
+	for onde in jogo.horda.tirar_olhares():
+		if olhares.size() < MAXIMO_DE_OLHARES:
+			olhares.append({ "onde": onde, "rumo": onde.direction_to(bud), "resta": ALCANCE_DO_OLHAR / RAPIDEZ_DO_OLHAR })
+			jogo.sons.tocar("baforada", 1.7)
+	for i in range(olhares.size() - 1, -1, -1):
+		var o := olhares[i]
+		o.onde += o.rumo * RAPIDEZ_DO_OLHAR * dt
+		o.resta -= dt
+		var parede: bool = jogo.horda.afastar(o.onde, 0.15) != o.onde
+		# Quem está no meio da esquiva passa por ele.
+		var pegou: bool = jogo.jogador.esquivando <= 0.0 and o.onde.distance_to(bud) < TOQUE_DO_OLHAR
+		if not pegou and not parede and o.resta > 0.0:
+			continue
+		olhares.remove_at(i)
+		jogo.fagulhas.estourar(Vector3(o.onde.x, 0.9, o.onde.y), 8, Fagulhas.FESTA, 3.0, 0.14, 0.4)
+		if pegou and jogo.machucar(DANO_DO_OLHAR * (1.0 + Principal.APERTO_MORDIDA * jogo.aperto()), "A paranoia venceu!"):
+			tremor = DURA_TREMOR
+			jogo.efeitos.onda(bud, 1.8, Color(1.0, 0.24, 0.43, 0.8))
+
+
+## Para onde a câmera escapa enquanto o susto não passa.
+func tremida() -> Vector3:
+	var forca := 0.35 * tremor / DURA_TREMOR
+	return Vector3(sin(_idade * 47.0), 0, cos(_idade * 39.0)) * forca
 
 
 ## Quanto rende o tempo de cada arma: com a Boca Seca viva, planta murcha.
@@ -175,6 +266,14 @@ func _pagar(onde: Vector2) -> void:
 	jogo.avisar("Boleto rasgado! +%d de ouro" % valor, 2.5, preload("res://icones/ouro.svg"), Tela.OURO)
 
 
+## Nome e lugar de cada um, para ninguém sumir no meio da horda.
+func apontar() -> void:
+	var quais: Array[Dictionary] = []
+	for e in jogo.horda.especiais():
+		quais.append({ "nome": NOMES[int(e.z)][0], "icone": NOMES[int(e.z)][1], "onde": Vector3(e.x, 0, e.y) })
+	jogo.tela.marcas.apontar(quais)
+
+
 func mostrar(dt: float) -> void:
 	_idade += dt
 	for onde in jogo.horda.tirar_frituras():
@@ -191,7 +290,14 @@ func mostrar(dt: float) -> void:
 			jogo.soltar_item(ItemChao.Tipo.AGUA, onde)
 		jogo.sons.tocar("explosao", 1.2)
 		jogo.fagulhas.estourar(Vector3(onde.x, 1.2, onde.y), 24, Fagulhas.FESTA, 6.0, 0.2, 0.8)
-	var usados := { COZINHEIRO: 0, ESCUDEIRO: 0, BOLETO: 0, BOCA_SECA: 0 }
+	for i in MAXIMO_DE_OLHARES:
+		var no := _nos_dos_olhares[i]
+		no.visible = i < olhares.size()
+		if no.visible:
+			no.position = Vector3(olhares[i].onde.x, 0.9, olhares[i].onde.y)
+			no.rotation.y = atan2(olhares[i].rumo.x, olhares[i].rumo.y)
+			no.scale = Vector3.ONE * (1.25 + 0.15 * sin(_idade * 20.0))
+	var usados := { COZINHEIRO: 0, ESCUDEIRO: 0, BOLETO: 0, BOCA_SECA: 0, PREGUICA: 0, PARANOIA: 0 }
 	var relogios := jogo.horda.relogios_especiais()
 	var vez := -1
 	for e in jogo.horda.especiais():
@@ -205,6 +311,20 @@ func mostrar(dt: float) -> void:
 		elif papel == BOCA_SECA:
 			_aneis_secos[usados[papel]].visible = true
 			_aneis_secos[usados[papel]].position = onde + Vector3.UP * (0.07 + 0.03 * sin(_idade * 3.0))
+		elif papel == PREGUICA:
+			_aneis_moles[usados[papel]].visible = true
+			_aneis_moles[usados[papel]].position = onde + Vector3.UP * (0.07 + 0.03 * sin(_idade * 2.0))
+			var sono := _sonos[usados[papel]]
+			sono.visible = true
+			sono.text = "z".repeat(1 + int(_idade * 1.5) % 3)
+			sono.position = onde + Vector3(0.9, 2.9 + 0.15 * sin(_idade * 2.0), -0.8)
+			sono.modulate = Color("d9d2ff")
+		elif papel == PARANOIA:
+			# O anel fecha em volta dela pouco antes do disparo.
+			var falta := relogios[vez] / AVISO_DO_OLHAR
+			_aneis_da_mira[usados[papel]].visible = falta < 1.0
+			_aneis_da_mira[usados[papel]].position = onde + Vector3.UP * 0.1
+			_aneis_da_mira[usados[papel]].scale = Vector3(0.6 + falta, 1.0, 0.6 + falta)
 		if papel >= BOLETO:
 			usados[papel] += 1
 			continue
@@ -225,6 +345,11 @@ func mostrar(dt: float) -> void:
 		_aneis[i].visible = false
 	for i in range(usados[BOCA_SECA], MAXIMO):
 		_aneis_secos[i].visible = false
+	for i in range(usados[PREGUICA], MAXIMO):
+		_aneis_moles[i].visible = false
+		_sonos[i].visible = false
+	for i in range(usados[PARANOIA], MAXIMO):
+		_aneis_da_mira[i].visible = false
 	for i in range(usados[BOLETO], MAXIMO):
 		_prazos[i].visible = false
 

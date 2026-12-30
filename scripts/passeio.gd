@@ -64,6 +64,9 @@ var pescaria: Pescaria
 var zoom := 1.0
 var banquinho: Banquinho
 var _no_banco := false
+var parquinho: Parquinho
+## O brinquedo aqui perto, ou -1.
+var _brinquedo := -1
 ## Senta e levanta: só do banco, para não brigar com pescar ou conversar.
 var _assento: Button
 var _passar: Button
@@ -221,6 +224,8 @@ func _montar_tela() -> void:
 	_camada.add_child(cesta)
 	banquinho = Banquinho.new(self)
 	add_child(banquinho)
+	parquinho = Parquinho.new(self)
+	add_child(parquinho)
 	_montar_colecao()
 	Tela._solta(_aviso)
 	_aviso.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -326,7 +331,7 @@ func abrir_colecao(abrir: bool) -> void:
 
 
 func abrir_mapa(abrir: bool) -> void:
-	if abrir and (falando >= 0 or pescaria.visible or cesta.visible or banquinho.ativo()):
+	if abrir and (falando >= 0 or pescaria.visible or cesta.visible or banquinho.ativo() or parquinho.ativo()):
 		return
 	_mapa.visible = abrir
 	jogo.controle.soltar()
@@ -335,7 +340,7 @@ func abrir_mapa(abrir: bool) -> void:
 
 ## Conversando, pescando, sentado ou lendo o mapa, o Bud fica parado.
 func ocupado() -> bool:
-	return falando >= 0 or _mapa.visible or pescaria.visible or cesta.visible or banquinho.ativo() or jogo.menu_som.visible
+	return falando >= 0 or _mapa.visible or pescaria.visible or cesta.visible or banquinho.ativo() or parquinho.ativo() or jogo.menu_som.visible
 
 
 ## O botão de voltar do celular fecha o que estiver aberto.
@@ -350,6 +355,8 @@ func largar() -> void:
 		abrir_mapa(false)
 	elif banquinho.ativo():
 		banquinho.levantar()
+	elif parquinho.ativo():
+		parquinho.largar()
 	else:
 		calar()
 
@@ -444,6 +451,7 @@ static func _verde(b: Button) -> void:
 func _montar_bairro() -> void:
 	bairro = Bairro.new()
 	add_child(bairro)
+	parquinho.montar()
 	_medir_alturas()
 	bola = Bola.new()
 	bola.jogo = jogo
@@ -645,6 +653,7 @@ func comecar() -> void:
 	jogo.jogador.chao = 0.03
 	cesta.terminar()
 	banquinho.terminar()
+	parquinho.terminar()
 	_parte = Clima.Parte.MANHA
 	_nuvens.limpar()
 	gols = 0
@@ -686,6 +695,7 @@ func terminar() -> void:
 	pescaria.terminar()
 	cesta.terminar()
 	banquinho.terminar()
+	parquinho.terminar()
 	if piquenique != null:
 		piquenique.terminar()
 	jogo.jogador.montar_no_skate(false)
@@ -711,8 +721,9 @@ func terminar() -> void:
 func avancar(dt: float) -> void:
 	bairro.avancar(dt)
 	_aviso_falta -= dt
-	_aviso.visible = _aviso_falta > 0.0 and (not ocupado() or banquinho.ativo())
+	_aviso.visible = _aviso_falta > 0.0 and (not ocupado() or banquinho.ativo() or parquinho.ativo())
 	banquinho.avancar(dt)
+	parquinho.avancar(dt)
 	_cuidar_do_olho(dt)
 	var virou := jogo.clima.passear(dt)
 	bairro.acender(jogo.clima.escuro)
@@ -740,14 +751,14 @@ func avancar(dt: float) -> void:
 	cesta.avancar(dt)
 	_nuvens.avancar(dt)
 	var olha := (Cesta.ARO * Vector3(1, 0, 1) - jogo.jogador.position) * 0.5 if cesta.visible else Vector3.ZERO
-	desvio = desvio.lerp(olha, 1.0 - exp(-5.0 * dt))
-	zoom = lerpf(zoom, ZOOM_DA_PESCA if pescaria.visible or banquinho.ativo() else 1.0, 1.0 - exp(-5.0 * dt))
+	desvio = parquinho.desvio(dt) if parquinho.ativo() else desvio.lerp(olha, 1.0 - exp(-5.0 * dt))
+	zoom = lerpf(zoom, ZOOM_DA_PESCA if pescaria.visible or banquinho.ativo() or parquinho.ativo() else 1.0, 1.0 - exp(-5.0 * dt))
 	viatura.pode_parar = not ocupado() and not jogo.jogador.pulando
 	_mover_figurantes(dt)
 	piquenique.avancar(dt)
 	_cuidar_das_pecas()
 	_cuidar_dos_achados()
-	if not jogo.jogador.pulando and not banquinho.ativo():
+	if not jogo.jogador.pulando and not banquinho.ativo() and not parquinho.ativo():
 		bola.esbarrar(jogo.jogador, Jogador.RAIO, dt)
 		quicada.esbarrar(jogo.jogador, Jogador.RAIO, dt)
 	bola.esbarrar(figurantes[0], 0.35, dt)
@@ -769,9 +780,10 @@ func avancar(dt: float) -> void:
 	_no_lago = onde.distance_to(LAGO) < MARGEM and not jogo.jogador.pulando
 	_na_quadra = onde.distance_to(Cesta.QUADRA) < 4.6 and not jogo.jogador.pulando
 	_no_banco = not jogo.jogador.pulando and not jogo.jogador.na_pista and not banquinho.perto_de(jogo.jogador.plano()).is_empty()
-	_acao.visible = not ocupado() and (_perto >= 0 or _lanche != "" or na_porta or _no_lago or _na_quadra)
+	_brinquedo = parquinho.perto_de(jogo.jogador.plano()) if not jogo.jogador.pulando else -1
+	_acao.visible = not ocupado() and (_perto >= 0 or _lanche != "" or na_porta or _no_lago or _na_quadra or _brinquedo >= 0)
 	if _acao.visible:
-		var texto := "Falar com %s" % _nome_de(_perto) if _perto >= 0 else "Comprar %s por %d" % [Piquenique.LANCHES[_lanche].um, Progresso.PRECO_LANCHE] if _lanche != "" else "Pescar" if _no_lago else "Arremessar" if _na_quadra else "Entrar no dispensário"
+		var texto := "Falar com %s" % _nome_de(_perto) if _perto >= 0 else "Comprar %s por %d" % [Piquenique.LANCHES[_lanche].um, Progresso.PRECO_LANCHE] if _lanche != "" else "Pescar" if _no_lago else "Arremessar" if _na_quadra else Parquinho.CONVITES[_brinquedo] if _brinquedo >= 0 else "Entrar no dispensário"
 		_acao.text = texto if OS.has_feature("mobile") else texto + "  [E]"
 	var sentado := banquinho.esperando() and not jogo.menu_som.visible
 	_assento.visible = sentado or (_no_banco and not ocupado())
@@ -782,8 +794,13 @@ func avancar(dt: float) -> void:
 		var no_pc := not OS.has_feature("mobile")
 		_acao.text = "Fumar mais um" + ("  [E]" if no_pc else "")
 		_passar.text = "Passar o tempo até " + Banquinho.ATE[(jogo.clima.parte() + 1) % 3] + ("  [T]" if no_pc else "")
+	if parquinho.ativo() and not jogo.menu_som.visible:
+		var textos := parquinho.botoes()
+		for par: Array in [[_acao, textos[0], "  [E]"], [_assento, textos[1], "  [F]"]]:
+			par[0].visible = par[1] != ""
+			par[0].text = par[1] + ("" if OS.has_feature("mobile") else par[2])
 	_mini.visible = not ocupado()
-	_setas.visible = not _mapa.visible and not pescaria.visible and not cesta.visible and not banquinho.ativo()
+	_setas.visible = not _mapa.visible and not pescaria.visible and not cesta.visible and not banquinho.ativo() and not parquinho.ativo()
 	_setas.queue_redraw()
 	(_grande if _mapa.visible else _mini).queue_redraw()
 	_esquiva.visible = not ocupado()
@@ -902,7 +919,7 @@ func _mover_figurantes(dt: float) -> void:
 		f.avancar(dt, jogo.jogador.position)
 		var entre := jogo.jogador.position - f.centro()
 		var falta := f.raio + Jogador.RAIO - entre.length()
-		if not jogo.jogador.pulando and not jogo.jogador.na_pista and not banquinho.ativo() and falta > 0.0 and entre.length() > 0.01:
+		if not jogo.jogador.pulando and not jogo.jogador.na_pista and not banquinho.ativo() and not parquinho.ativo() and falta > 0.0 and entre.length() > 0.01:
 			var onde := jogo.jogador.position + entre.normalized() * falta
 			var livre := jogo.horda.afastar(Vector2(onde.x, onde.z), Jogador.RAIO)
 			jogo.jogador.position = Vector3(clampf(livre.x, -Mapa.MEIA_ARENA, Mapa.MEIA_ARENA), 0, clampf(livre.y, -Mapa.MEIA_ARENA, Bairro.FIM))
@@ -945,6 +962,8 @@ func _comprar_lanche() -> void:
 func agir() -> void:
 	if banquinho.ativo():
 		banquinho.fumar()
+	elif parquinho.ativo():
+		parquinho.agir()
 	elif _perto >= 0:
 		falar(_perto)
 	elif _lanche != "":
@@ -959,12 +978,16 @@ func agir() -> void:
 		jogo.jogador.montar_no_skate(false)
 		jogo.sons.tocar("toque")
 		cesta.comecar()
+	elif _brinquedo >= 0:
+		parquinho.brincar(_brinquedo)
 	else:
 		entrar_na_loja()
 
 
 func usar_banco() -> void:
-	if banquinho.ativo():
+	if parquinho.ativo():
+		parquinho.outro()
+	elif banquinho.ativo():
 		banquinho.levantar()
 	else:
 		banquinho.sentar()

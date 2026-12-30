@@ -37,6 +37,14 @@ constexpr float PRESSA_JUROS = 0.7f;
 constexpr float VELOCIDADE_VENCIDO = 3.6f;
 // Molhada, a Boca Seca amolece.
 constexpr float DANO_BOCA_MOLHADA = 2.0f;
+// O sofá é lento e quase não sai do lugar com pancada.
+constexpr float VELOCIDADE_PREGUICA = 1.2f;
+constexpr float RECUO_PREGUICA = 0.1f;
+// A Paranoia encara de longe: foge de quem chega perto e só dispara com o jogador à vista.
+constexpr float PERTO_DEMAIS = 5.0f;
+constexpr float DISTANCIA_PARANOIA = 7.0f;
+constexpr float ALCANCE_OLHAR = 7.7f;
+constexpr float ENTRE_OLHARES = 2.6f;
 constexpr float VOLTA_TONTO = 5.0f;
 constexpr float LERDEZA_TONTO = 0.6f;
 constexpr float DURACAO_MOLHADO = 4.0f;
@@ -92,6 +100,7 @@ void HordaNucleo::limpar() {
 	frituras.clear();
 	quedas_especiais.clear();
 	vencidos.clear();
+	olhares.clear();
 	chuva = false;
 	total_experiencia = 0;
 	total_ouro = 0;
@@ -156,7 +165,7 @@ void HordaNucleo::adicionar(float px, float pz, int tipo_pedido) {
 	brilho.push_back(0);
 	espera.push_back(0);
 	fase.push_back(sortear());
-	velocidade.push_back(1.7f + 0.9f * sortear());
+	velocidade.push_back((1.7f + 0.9f * sortear()) * pressa);
 }
 
 void HordaNucleo::nascer(float jogador_x, float jogador_z) {
@@ -202,8 +211,8 @@ void HordaNucleo::soltar_especial(float px, float pz, int papel_novo, float vida
 	adicionar(px, pz, proprio ? papel_novo : -1);
 	vida.back() = vida_total;
 	papel.back() = (float)papel_novo;
-	velocidade.back() = VELOCIDADE_ESPECIAL;
-	relogio.back() = papel_novo == BOLETO ? PRAZO_BOLETO : ENTRE_FRITURAS * 0.5f;
+	velocidade.back() = papel_novo == PREGUICA ? VELOCIDADE_PREGUICA : VELOCIDADE_ESPECIAL;
+	relogio.back() = papel_novo == BOLETO ? PRAZO_BOLETO : papel_novo == PARANOIA ? ENTRE_OLHARES : ENTRE_FRITURAS * 0.5f;
 }
 
 // O Escudeiro não se protege: ele é a brecha.
@@ -244,14 +253,29 @@ void HordaNucleo::vencer(int i, float dt) {
 	vencidos.push_back(z[i]);
 }
 
+// Longe demais ou tonta, ela perde a mira e recomeça a contar.
+void HordaNucleo::encarar(int i, float distancia, float dt) {
+	if (distancia > ALCANCE_OLHAR || tonto[i] > 0) {
+		relogio[i] = ENTRE_OLHARES;
+		return;
+	}
+	relogio[i] -= dt;
+	if (relogio[i] > 0 || vida[i] <= 0)
+		return;
+	relogio[i] = ENTRE_OLHARES;
+	olhares.push_back(x[i]);
+	olhares.push_back(z[i]);
+}
+
 // Um golpe fraco não pode cancelar um empurrão forte que ainda está em curso.
 void HordaNucleo::recuar(int i, float rx, float rz) {
 	if (i == indice_chefe) {
 		rx *= RECUO_CHEFE;
 		rz *= RECUO_CHEFE;
 	} else if (papel[i] > 0) {
-		rx *= RECUO_ESPECIAL;
-		rz *= RECUO_ESPECIAL;
+		const float r = papel[i] == PREGUICA ? RECUO_PREGUICA : RECUO_ESPECIAL;
+		rx *= r;
+		rz *= r;
 	}
 	if (rx * rx + rz * rz < recuo_x[i] * recuo_x[i] + recuo_z[i] * recuo_z[i])
 		return;
@@ -492,12 +516,16 @@ int HordaNucleo::avancar(float dt, float jogador_x, float jogador_z) {
 
 		// Sem isto a pressão das fileiras de trás se acumula e esmaga as da frente.
 		const float lerdeza = (lento[i] <= 0 ? 1.0f : i == indice_chefe ? 0.75f : 0.4f) * (tonto[i] > 0 ? LERDEZA_TONTO : 1.0f);
-		const bool parado = papel[i] == COZINHEIRO && d < DISTANCIA_COZINHEIRO;
+		const float na_tela = papel[i] == PARANOIA ? std::hypot((jogador_x - xi) * DISTANCIA_PARANOIA / vista, jogador_z - zi) : d;
+		const bool recua = papel[i] == PARANOIA && na_tela < PERTO_DEMAIS && tonto[i] <= 0;
+		const bool parado = (papel[i] == COZINHEIRO && d < DISTANCIA_COZINHEIRO) || (papel[i] == PARANOIA && na_tela < DISTANCIA_PARANOIA && !recua && tonto[i] <= 0);
 		if (papel[i] == COZINHEIRO)
 			cozinhar(i, dt);
 		else if (papel[i] == BOLETO)
 			vencer(i, dt);
-		const float avanco = parado || (preso[i] > 0 && i != indice_chefe) ? 0.0f : velocidade[i] * lerdeza * std::max(0.0f, 1.0f - 4.0f * bloqueio);
+		else if (papel[i] == PARANOIA)
+			encarar(i, na_tela, dt);
+		const float avanco = parado || (preso[i] > 0 && i != indice_chefe) ? 0.0f : velocidade[i] * lerdeza * (recua ? -1.0f : std::max(0.0f, 1.0f - 4.0f * bloqueio));
 		float nx = xi + (dir_x[i] * avanco + ex + recuo_x[i]) * dt;
 		float nz = zi + (dir_z[i] * avanco + ez + recuo_z[i]) * dt;
 		recuo_x[i] *= freio;
@@ -531,7 +559,7 @@ int HordaNucleo::avancar(float dt, float jogador_x, float jogador_z) {
 		x[i] = std::clamp(nx, -meia_arena, meia_arena);
 		z[i] = std::clamp(nz, -meia_arena, meia_arena);
 		const int tocado = afastar(x[i], z[i], raio);
-		if (tocado >= 0)
+		if (tocado >= 0 && !recua)
 			contornar(i, obstaculos[tocado], raio, jogador_x, jogador_z, dt);
 
 		brilho[i] = std::max(0.0f, brilho[i] - dt * 6.0f);

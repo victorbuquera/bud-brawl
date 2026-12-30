@@ -14,7 +14,7 @@ A partida é o jogo de ação: o Bud anda por uma arena de quadras, a horda corr
 | `clima.gd` | Climas da partida e, por `passear()`, o clima e a hora da cidade | `Principal._process()`; `Passeio` |
 | `desafio.gd` | Baú trancado: ficar na zona até abrir | `Principal._process()` |
 | `entregas.gd` | Buscar o pedido e levar ao cliente; paga ouro e, com flor da estufa, dá poder | `Principal._process()` |
-| `especiais.gd` | Cozinheiro, Escudeiro, Boleto e Boca Seca: quando vêm, enfeites, sede, cobrança | `Principal._process()` |
+| `especiais.gd` | Cozinheiro, Escudeiro, Boleto, Boca Seca, Preguiça e Paranoia: quando vêm, enfeites, sede, cobrança, os olhares e o tremor da tela | `Principal._process()` |
 | `socorro.gd` | Avião e bomba de fumaça | `Principal._process()` e `usar_item()` |
 | `item_chao.gd` | Item que se pega andando: `Tipo`, desenho e base. Também desenha gema e moeda da horda | `Principal.soltar_item()` |
 | `item_arma.gd` | Arma no chão (hoje só a Folha inicial) | `Principal.colocar_item()` |
@@ -67,6 +67,8 @@ Ao ir para segundo plano, `_notification()` pausa e `_anotar_partida()` grava os
 
 **Onde fica o estado.** Vida, nível, bônus, poderes e relógios: `Principal`. Inimigos, tiros, gemas, ouro, experiência e abates: C++, lidos por `horda.ouro()`, `horda.experiencia()` e `horda.abates()`. O que passa de uma partida para outra: `progresso.gd`.
 
+**O aperto.** Depois de `APERTO_COMECA`, `Principal._apertar()` aumenta a vida e o passo de quem nasce, e `morder()` aumenta o dano, pelos minutos passados. Vida de inimigo novo sai sempre de `vida_da_horda()`, não de `vida_do_inimigo()`, que só conta o nível. Os números foram escolhidos com um robô jogando sozinho: com melhorias, uma boa partida dura uns 8 a 10 minutos.
+
 **Fim da partida.** `morder()` ou `encerrar()` chamam `_acabar()`, que chama `progresso.fechar_partida()` com o ouro e o tempo. Passa também a experiência colhida e as entregas, que viram colheita para o prédio, e a tela do fim mostra quanto foi guardado.
 
 **Limpeza.** `reiniciar()` zera tudo e chama `limpar()` em `entregas`, `clima`, `socorro`, `desafio`, `especiais`, `efeitos`, `fagulhas`, `horda` e `tela.marcas`. Ficam: `progresso`, `modo_teste`, `tiro_automatico` e a hora da cidade (`clima.hora`).
@@ -77,14 +79,14 @@ Posições são `Vector2(x, z)`. O dano passa por `definir_fator_dano()`, escudo
 
 | Para quê | Métodos |
 |---|---|
-| Montar | `configurar`, `definir_obstaculos`, `limpar` |
-| Povoar | `definir_alvo`, `definir_anel`, `definir_vida`, `cercar`, `soltar_chefe`, `soltar_especial` |
+| Montar | `configurar`, `definir_obstaculos`, `definir_vista` (até onde a Paranoia fica para os lados), `limpar` |
+| Povoar | `definir_alvo`, `definir_anel`, `definir_vida`, `definir_pressa`, `cercar`, `soltar_chefe`, `soltar_especial` |
 | Rodar e medir | `avancar`, `tempo_usec` |
 | Ferir | `atirar`, `explodir`, `golpear_cone`, `raio` (devolve os pontos), `enfumacar` (lento), `enredar` (preso), `entontecer` (tonto), `molhar`, `definir_folha`, `definir_fator_dano` |
 | Mover e ambiente | `empurrar` (sem dano), `definir_chuva`, `apagar_fogo_em` (consome um tiro de fogo) |
 | Procurar | `mais_proximo` (ponto ou nulo), `posicoes`, `afastar` (tira um círculo de dentro dos obstáculos) |
 | Chão | `soltar_ouro`, `soltar_gema`, `atrair_gemas`, `gastar_ouro` |
-| Ler uma vez e esvaziar | `tirar_golpes`, `tirar_mortes`, `tirar_queda_do_chefe`, `tirar_quedas_especiais`, `tirar_frituras`, `tirar_vencidos` |
+| Ler uma vez e esvaziar | `tirar_golpes`, `tirar_mortes`, `tirar_queda_do_chefe`, `tirar_quedas_especiais`, `tirar_frituras`, `tirar_vencidos`, `tirar_olhares` |
 | Consultar | `total`, `abates`, `ouro`, `experiencia`, `chefe`, `especiais`, `relogios_especiais` (mesma ordem de `especiais`) |
 | Usados só nos testes | `tiros`, `gemas`, `queimando`, `molhados`, `lentos`, `presos`, `tontos`; `protegidos` não é chamado por nenhum script |
 
@@ -109,7 +111,7 @@ Posições são `Vector2(x, z)`. O dano passa por `definir_fator_dano()`, escudo
 7. Ícone em `icones/`; se o efeito tem tempo, a ficha dele em `poderes`, em `Principal._atualizar_textos()`.
 8. Compile (última receita), teste em `_testar_novos_inimigos()` e atualize o `REGRAS.md`.
 
-Um quarto salgadinho comum é mais caro: `TIPOS_COMUNS` sobe, os desenhos próprios andam uma posição, `BOLETO` e `BOCA_SECA` mudam de número no C++ e em `especiais.gd`, e o teste do núcleo que soma os três desenhos comuns precisa do quarto.
+Um quarto salgadinho comum é mais caro: `TIPOS_COMUNS` sobe, os desenhos próprios andam uma posição, de `BOLETO` a `PARANOIA` todos mudam de número no C++ e em `especiais.gd`, e o teste do núcleo que soma os três desenhos comuns precisa do quarto.
 
 **Item do chão novo** (siga `AGUA`)
 1. `item_chao.gd`: `Tipo` no fim do `enum`; na mesma posição, a cor em `DESTAQUES` e o desenho na lista de `_preparar()`.
@@ -177,7 +179,7 @@ Só uma parte: `teste_parte.gd -- inimigos` (comando no [AGENTS.md](../AGENTS.md
 - `_testar_controles()`: controles e tiro. `_testar_cartas()`: subir de nível, cartas, reinício. `_testar_horda()`: inimigos e modo de teste.
 - `_testar_heroi_e_cidade()`, `_testar_animacoes()`: corpo, queda, obstáculos, estilingue, fagulhas. `_testar_novidades()`: cerco, chefe, baú, ímã, entregas, `ponto_livre()`.
 - `_testar_poderes_e_fusoes()`: indica, sativa, baseado. `_testar_eventos_novos()`: esquiva, desafio, climas, Cozinheiro e Escudeiro.
-- `_testar_novos_inimigos()`: Boleto, Boca Seca e água. `_testar_socorro()`: avião e fumaça.
+- `_testar_novos_inimigos()`: Boleto, Boca Seca e água, Preguiça e Paranoia. `_testar_socorro()`: avião e fumaça.
 - `_testar_pausa()`, `_testar_loja_na_pausa()`: modos e ouro. `_testar_loja()`: flor na entrega e bônus.
 - `_testar_sons()`: todo som pedido existe na tabela. `_testar_armas_e_itens()`: comida, baú, morte, desenho dos itens.
 - `native/testes/teste_nucleo.cpp`: regras do C++ e tempo por quadro com até 4000 inimigos.

@@ -338,6 +338,50 @@ int main() {
 		VERIFICAR(h.vencidos.size() == 4);
 	}
 	{
+		// A Paranoia para longe, dispara de tempos em tempos e foge de quem chega perto.
+		bud::HordaNucleo h;
+		h.configurar(10, 35);
+		h.soltar_especial(14, 0, bud::PARANOIA, 20);
+		h.avancar(1.0f / 60, 0, 0);
+		VERIFICAR(h.olhares.empty());
+		for (int i = 0; i < 60 * 9; i++)
+			h.avancar(1.0f / 60, 0, 0);
+		VERIFICAR(h.pos_x(0) > 6.5f && h.pos_x(0) < 7.1f && h.olhares.size() >= 4);
+		const float antes = h.pos_x(0);
+		for (int i = 0; i < 60; i++)
+			h.avancar(1.0f / 60, antes - 3, 0);
+		VERIFICAR(h.pos_x(0) > antes + 1);
+		// Em tela estreita ela chega mais perto pelos lados.
+		h.definir_vista(4);
+		for (int i = 0; i < 60 * 6; i++)
+			h.avancar(1.0f / 60, 0, 0);
+		VERIFICAR(h.pos_x(0) > 2.8f && h.pos_x(0) < 4.1f);
+	}
+	{
+		// A Preguiça chega bem depois de um especial comum e quase não recua.
+		bud::HordaNucleo h;
+		h.configurar(10, 35);
+		h.soltar_especial(10, 0, bud::PREGUICA, 20);
+		h.soltar_especial(-10, 0, bud::BOCA_SECA, 20);
+		for (int i = 0; i < 120; i++)
+			h.avancar(1.0f / 60, 0, 0);
+		VERIFICAR(h.pos_x(0) > -h.pos_x(1) + 1);
+		const float antes = h.pos_x(0);
+		h.empurrar(0, 0, 1, 0, 12, 1, 26);
+		h.avancar(1.0f / 60, 0, 0);
+		VERIFICAR(h.pos_x(0) < antes + 0.05f);
+	}
+	{
+		// A pressa vale para quem nasce depois dela.
+		bud::HordaNucleo h;
+		h.configurar(10, 35);
+		h.definir_pressa(3);
+		h.adicionar(20, 0);
+		for (int i = 0; i < 60; i++)
+			h.avancar(1.0f / 60, 0, 0);
+		VERIFICAR(h.pos_x(0) < 15.0f);
+	}
+	{
 		// Molhada, a Boca Seca leva o dobro; tonto não morde e a tontura passa.
 		bud::HordaNucleo h;
 		h.configurar(100, 35);

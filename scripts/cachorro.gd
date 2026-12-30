@@ -27,6 +27,16 @@ const TERRA: Array[Color] = [Color("7a4e30"), Color("5a3822"), Color("96683f")]
 
 var seguindo := 0.0
 var bola: Bola
+## Na gangorra quem o leva é o Parquinho.
+var carona := false :
+	set(sim):
+		if carona and not sim:
+			position.y = 0.0
+			rotation.x = 0.0
+			seguindo = 15.0
+			get_child(0).show()
+		carona = sim
+var correndo := false
 var nome := "" :
 	set(novo):
 		nome = novo
@@ -120,6 +130,7 @@ func _init() -> void:
 
 ## Começo de um passeio. `ha_semente`: ainda tem uma para achar nesta visita.
 func vir(ha_semente: bool) -> void:
+	carona = false
 	position = CASA
 	seguindo = 0.0
 	_cansado = 0.0
@@ -183,8 +194,34 @@ func _cavar(dt: float) -> void:
 		achou.emit()
 
 
+func subir_na_carona() -> void:
+	# O que ele cavava fica para depois.
+	_cavando = 0.0
+	_corpo.rotation.x = 0.0
+	_buraco.hide()
+	carona = true
+	correndo = true
+	get_child(0).hide()
+
+
+func latir_de_alegria() -> void:
+	if _late_em <= 0.0:
+		_late_em = ENTRE_LATIDOS
+		jogo.sons.tocar("latido", 1.1)
+
+
 func avancar(dt: float, bud: Vector3) -> void:
 	_idade += dt
+	if carona:
+		_late_em -= dt
+		_au.visible = _late_em > ENTRE_LATIDOS - 0.6
+		_material.set_shader_parameter("animado", 1.0 if correndo else 0.0)
+		_sentado = 0.0 if correndo else 1.0
+		_corpo.rotation.x = -0.5 * _sentado
+		_corpo.position.y = -0.1 * _sentado
+		_cabeca.rotation = Vector3(0.45 * _sentado, 0, 0.12 * sin(_idade * 3.0))
+		_rabo.rotation.z = sin(_idade * 20.0) * 0.7
+		return
 	var ameaca := _latir(dt)
 	if _cavando > 0.0:
 		_cavar(dt)

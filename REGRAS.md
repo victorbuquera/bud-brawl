@@ -239,7 +239,10 @@ Na chuva, Vaso regado e Adubação valem mesmo sem o Regador, e o choque dobrado
 - **Comida:** +30 de vida. **Água:** +8 de vida e tira a sede. **Ímã:** puxa tudo o que está no chão.
 - **Indica**, 12 s: só entram 40% do dano das mordidas. **Sativa**, 10 s: pés e armas 30% mais rápidos. **Baseado**, 6 s: invencível.
 - **Avião de baseados:** bombas que matam inimigo comum; o chefe só sente. **Bomba de fumaça:** trava a horda por perto durante 5 s. O primeiro especial vem aos 60 s, depois um a cada 70 s.
-- **Cozinheiro:** frita mais inimigos. **Escudeiro:** protege quem está em volta, que passa a levar só 20% do dano. **Boleto:** se vencer, leva 20% do ouro da partida (até 40); derrubado, devolve e dá mais 15. **Boca Seca:** perto dela, Bud fica com sede e anda a 68%; enquanto ela vive, Sementes, Vaso, Trepadeira, Regador e Pólen trabalham a 60%. Molhada, ela leva o dobro.
+- **Cozinheiro:** frita mais inimigos. **Escudeiro:** protege quem está em volta, que passa a levar só 20% do dano. **Boleto:** se vencer, leva 20% do ouro da partida (até 40); derrubado, devolve e dá mais 15. **Boca Seca:** perto dela, Bud fica com sede e anda a 68%; enquanto ela vive, Sementes, Vaso, Trepadeira, Regador e Pólen trabalham a 60%. Molhada, ela leva o dobro. **Preguiça:** sofá lento que aguenta 2,2 vezes mais que os outros e quase não recua; a até 4,4 dela, Bud anda a 60%. **Paranoia:** fica a uns 7 de distância (menos pelos lados com a tela em pé, para nunca atirar escondida), recua se Bud chega perto e atira um olhar a cada 2,6 s, com um anel avisando antes; cada um tira 7 de vida e treme a tela, mas dá para sair da frente ou passar na esquiva.
+- **Ordem deles:** o primeiro aos 40 s, depois um a cada 26 s, até 3 vivos: Cozinheiro, Paranoia, Boca Seca, Preguiça, Boleto, Escudeiro, e recomeça.
+- **Nome e seta:** cada especial tem o nome escrito embaixo dele; fora da tela, uma seta vermelha com a carinha dele aparece na borda.
+- **O aperto:** a partir dos 3 min a horda endurece com o tempo. Com m minutos passados dali, a vida dela multiplica por 1 + 0,2m + 0,2m², a mordida e o olhar da Paranoia por 1 + 0,2m, e quem nasce anda 7% mais rápido por minuto, até 50%. A vida maior vale também para especiais e chefes.
 - **Cercos:** aos 30 s e depois a cada 45 s. **Chefes:** aos 60 s e depois a cada 90 s (Dom Nachão, Batatona, Palitossauro); deixam um baú.
 - **Desafio do baú:** aos 75 s e depois a cada 80 s. Ficar na zona 12 s, mais 4 s por baú já ganho, até 28 s. Sair por até 3 s não perde. Dá 30 de ouro e o baú.
 - **Baú:** sobe uma arma sorteada em um nível. Com tudo no máximo, dá 50 de ouro.
@@ -277,6 +280,11 @@ Na chuva, Vaso regado e Adubação valem mesmo sem o Regador, e o choque dobrado
 
 - **Rodinha de violão:** ficar parado 8 s perto dela, no piquenique, dá +20 de vida máxima na próxima partida, uma vez por partida. O bônus some quando ela acaba.
 - **Hora do dia:** só existe na cidade: 50 s de manhã, 50 s de tarde e 70 s de noite, correndo sozinhos. Num banco, as opções aparecem logo que o Bud acende; sentar e fumar não muda a hora; já sentado, "Passar o tempo" pula para o próximo pedaço do dia, de graça e sem limite. Na partida não muda nada.
+- **Parquinho:** de graça, sem prêmio em ouro; só guarda dois recordes.
+  - **Escorregador:** sobe e desce sozinho.
+  - **Balanço:** cada impulso aumenta o vaivém, e rende mais do triplo na ida para a frente. O salto vai de 0,7 a 3,6 m, conforme o embalo e a hora de saltar.
+  - **Gangorra:** o Caramelo vem para a outra ponta, de onde estiver. Com muito embalo ele descola do assento e late.
+  - **Amarelinha:** casa sozinha é um pé, casa dupla são dois. A casa da pedra é pulada, e a pedra muda a cada ida e volta. O tempo para escolher começa em 1,4 s e cai 0,03 s por casa, até 0,5 s. Pé errado ou demora acaba.
 - **Olho vermelho:** cada baseado inteiro no banco sobe 35% do vermelho; o vermelho todo some em 150 s de cidade ou depois de uma partida. Na partida não muda nada.
 - **Blitz:** uma vez por partida jogada, para quem estiver perto da viatura. De olho limpo ela para a 4,8 de distância e a taxa é de 10 de ouro. Quanto mais vermelho, de mais longe ela para (até 9) e mais cobra (até 25). De óculos escuros, só para a 3,6 e cobra 5, com qualquer olho.
 - **Óculos escuros:** o Ralado dá os primeiros a quem já caiu numa blitz com 30% de vermelho ou mais. Os outros dois estilos custam 60 de ouro cada, só mudam a aparência e depois se trocam de graça. Põe e tira no olho do alto da tela, ou na tecla G.

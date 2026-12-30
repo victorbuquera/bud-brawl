@@ -907,26 +907,22 @@ func _parquinho() -> void:
 		for z: float in [-1.4, -0.5]:
 			m.vara(Vector3(x, 0, z), Vector3(x, 1.9, z), 0.06, 0.06, 5, Tela.OURO)
 	m.caixa(Vector3(0, 1.3, -0.95), Vector3(1.05, 0.1, 1.05), AZUL)
+	for y: float in [0.3, 0.6, 0.9, 1.2]:
+		m.vara(Vector3(-0.45, y, -1.45), Vector3(0.45, y, -1.45), 0.04, 0.04, 4, METAL)
 	for lado: float in [-0.45, 0.45]:
 		m.vara(Vector3(lado, 1.45, -0.45), Vector3(lado, 0.2, 2.0), 0.07, 0.07, 5, VERMELHO)
 	m.quadro(Vector3(-0.45, 1.33, -0.45), Vector3(0.45, 1.33, -0.45), Vector3(0.45, 0.1, 2.0), Vector3(-0.45, 0.1, 2.0), Vector3.UP, VERMELHO.lightened(0.2))
 	_bloquear(Vector3(-2.2, 0, -1.6), 0.55, 1.75)
 	m = _em(Vector3(1.8, 0, -2.4))
+	# O que se mexe, assentos e tábua, é do Parquinho.
+	var alto := Parquinho.TRAVE.y
 	for x: float in [-1.6, 1.6]:
-		for z: float in [-0.7, 0.7]:
-			m.vara(Vector3(x, 0, z), Vector3(x, 2.1, 0), 0.07, 0.07, 5, FOLHA)
+		for z: float in [-0.8, 0.8]:
+			m.vara(Vector3(x, 0, z), Vector3(x, alto, 0), 0.07, 0.07, 5, FOLHA)
 		_bloquear(Vector3(1.8 + x, 0, -2.4), 0.1, 0.7)
-	m.vara(Vector3(-1.7, 2.1, 0), Vector3(1.7, 2.1, 0), 0.07, 0.07, 6, FOLHA)
-	for x: float in [-0.7, 0.7]:
-		for lado: float in [-0.25, 0.25]:
-			m.vara(Vector3(x + lado, 2.1, 0), Vector3(x + lado, 0.55, 0.2), 0.02, 0.02, 3, METAL)
-		m.caixa(Vector3(x, 0.52, 0.2), Vector3(0.6, 0.08, 0.35), VERMELHO)
+	m.vara(Vector3(-1.7, alto, 0), Vector3(1.7, alto, 0), 0.07, 0.07, 6, FOLHA)
 	m = _em(Vector3(1.6, 0, 1.9))
-	m.vara(Vector3(0, 0, 0), Vector3(0, 0.5, 0), 0.2, 0.1, 7, METAL)
-	pintura.transformacao *= Transform3D(Basis(Vector3.BACK, 0.2), Vector3(0, 0.52, 0))
-	m.caixa(Vector3.ZERO, Vector3(3.2, 0.1, 0.35), Tela.OURO)
-	for x: float in [-1.4, 1.4]:
-		m.caixa(Vector3(x, 0.1, 0), Vector3(0.4, 0.1, 0.4), VERMELHO)
+	m.vara(Vector3(0, 0, 0), Vector3(0, 0.6, 0), 0.24, 0.1, 7, METAL)
 	_bloquear(Vector3(1.6, 0, 1.9), 1.6, 0.2)
 	# Amarelinha.
 	for i in 6:

@@ -6,7 +6,7 @@ namespace bud {
 
 // Os três primeiros são a horda; os outros, desenhos só dos especiais.
 constexpr int TIPOS_COMUNS = 3;
-constexpr int TIPOS = 5;
+constexpr int TIPOS = 7;
 constexpr int MAX_PROPRIOS = 8;
 constexpr int MAX_PONTAS = 8;
 constexpr int MAX_TIROS = 256;
@@ -57,8 +57,8 @@ struct Gema {
 	int tipo;
 };
 
-// O Boleto e a Boca Seca têm desenho próprio: o papel é também o tipo.
-enum Papel { COMUM = 0, COZINHEIRO = 1, ESCUDEIRO = 2, BOLETO = 3, BOCA_SECA = 4 };
+// Do Boleto em diante cada um tem desenho próprio: o papel é também o tipo.
+enum Papel { COMUM = 0, COZINHEIRO = 1, ESCUDEIRO = 2, BOLETO = 3, BOCA_SECA = 4, PREGUICA = 5, PARANOIA = 6 };
 
 class HordaNucleo {
 public:
@@ -89,6 +89,8 @@ public:
 	int molhar(float px, float pz, float dx, float dz, float alcance, float meia_abertura, float dano, float recuo);
 	int molhados() const;
 	void definir_fator_dano(float f) { fator_dano = f; }
+	// Até onde a Paranoia fica para os lados: em pé, a tela é estreita e ela atiraria escondida.
+	void definir_vista(float lado_da_tela) { vista = lado_da_tela; }
 	void definir_chuva(bool sim) { chuva = sim; }
 	// Pula de inimigo em inimigo; devolve x, z de cada um atingido.
 	std::vector<float> raio(float px, float pz, float alcance, int saltos, float dano);
@@ -99,6 +101,8 @@ public:
 	float relogio_de(int i) const { return relogio[i]; }
 	// Onde um Cozinheiro fritou gente e onde um boleto venceu: x, z.
 	std::vector<float> frituras, vencidos;
+	// De onde uma Paranoia disparou um olhar: x, z.
+	std::vector<float> olhares;
 	// Onde um especial caiu: x, z e o papel dele.
 	std::vector<float> quedas_especiais;
 	void empurrar(float px, float pz, float dx, float dz, float alcance, float meia_abertura, float forca);
@@ -113,6 +117,8 @@ public:
 	float queda_x = 0, queda_z = 0;
 	bool apagar_fogo_em(float px, float pz, float raio);
 	void definir_vida(float v) { vida_inicial = v; }
+	// Quanto anda mais rápido quem nascer daqui em diante.
+	void definir_pressa(float f) { pressa = f; }
 	int queimando() const;
 	int experiencia() const { return total_experiencia; }
 	int ouro() const { return total_ouro; }
@@ -145,6 +151,7 @@ private:
 	void proteger();
 	void cozinhar(int i, float dt);
 	void vencer(int i, float dt);
+	void encarar(int i, float distancia, float dt);
 	void ferir(int i, float dano, bool com_fogo);
 	void recuar(int i, float rx, float rz);
 	void remover(int i);
@@ -173,9 +180,10 @@ private:
 	float copia_x[MAX_FOLHAS] = {}, copia_z[MAX_FOLHAS] = {};
 	float ponta_mundo_x[MAX_PONTAS] = {}, ponta_mundo_z[MAX_PONTAS] = {};
 	bool chuva = false;
+	float vista = 7;
 	float fator_dano = 1;
 	int por_tipo[TIPOS] = {};
-	float vida_inicial = 2;
+	float vida_inicial = 2, pressa = 1;
 	int capacidade = 0, alvo = 0, total_abates = 0, lado = 0;
 	float meia_arena = 35, anel_min = 14, anel_max = 18;
 	uint32_t semente = 0x9E3779B9u;

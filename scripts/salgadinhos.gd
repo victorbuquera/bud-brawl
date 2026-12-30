@@ -1,7 +1,7 @@
 class_name Salgadinhos
 extends RefCounted
 ## Os inimigos: bichinhos com cara, braços e pernas. Os três primeiros são a
-## larica; os outros, o Boleto e a Boca Seca, na ordem dos papéis do C++. O shader
+## larica; os outros têm desenho próprio, na ordem dos papéis do C++. O shader
 ## anima tudo pela UV: y = 1 pula junto; x diz que parte do corpo é.
 
 const SOMBRA := Color(0.2, 0.15, 0.32)
@@ -15,7 +15,7 @@ const BRACOS: Array[Vector2] = [Vector2(-3, 1), Vector2(-4, 1)]
 
 
 static func malhas() -> Array[ArrayMesh]:
-	return [_nacho(), _batata(), _palito(), _boleto(), _boca_seca()]
+	return [_nacho(), _batata(), _palito(), _boleto(), _boca_seca(), _preguica(), _paranoia()]
 
 
 ## Só o chefe usa.
@@ -52,22 +52,22 @@ static func _nacho() -> ArrayMesh:
 	return m.pronta()
 
 
-## Batatinha ondulada e boba: um olho maior que o outro e a língua de fora.
+## Batatinha de cebola e salsa, ondulada e boba: um olho maior que o outro e a língua de fora.
 static func _batata() -> ArrayMesh:
-	var m := _base(Color("e0b040"), Color("4aa3e0"), 0.38, 0.42)
+	var m := _base(Color("8fbf3f"), Color("4aa3e0"), 0.38, 0.42)
 	var contorno := PackedVector2Array()
 	for i in 10:
 		var a := TAU * (i + 0.5) / 10
 		contorno.append(Vector2(cos(a) * 0.45, 0.6 + sin(a) * 0.42))
-	m.almofada(contorno, 0.1, 0.18, Color("ffe58a"), Color("e0ae3c"), CORPO)
+	m.almofada(contorno, 0.1, 0.18, Color("cdf07a"), Color("86b83a"), CORPO)
 	for i in 3:
 		var x := -0.24 + 0.24 * i
 		var meia := 0.34 - 0.1 * absf(i - 1.0)
-		m.quadro(Vector3(x - 0.035, 0.6 - meia, -0.106), Vector3(x + 0.035, 0.6 - meia, -0.106), Vector3(x + 0.035, 0.6 + meia, -0.106), Vector3(x - 0.035, 0.6 + meia, -0.106), Vector3.FORWARD, Color("c98f28"), CORPO)
+		m.quadro(Vector3(x - 0.035, 0.6 - meia, -0.106), Vector3(x + 0.035, 0.6 - meia, -0.106), Vector3(x + 0.035, 0.6 + meia, -0.106), Vector3(x - 0.035, 0.6 + meia, -0.106), Vector3.FORWARD, Color("6f9c2e"), CORPO)
 	for lado: float in [-1.0, 1.0]:
 		m.ficha(Vector3(lado * 0.3, 0.5, 0.106), Vector2(0.07, 0.045), 6, Color("ffb3a0"), CORPO)
-	m.ficha(Vector3(0.12, 0.93, 0.106), Vector2(0.05, 0.025), 5, Color("5fae4a"), CORPO)
-	m.ficha(Vector3(-0.2, 0.9, 0.106), Vector2(0.03, 0.045), 5, Color("5fae4a"), CORPO)
+	m.ficha(Vector3(0.12, 0.93, 0.106), Vector2(0.05, 0.025), 5, Color("2f7d3a"), CORPO)
+	m.ficha(Vector3(-0.2, 0.9, 0.106), Vector2(0.03, 0.045), 5, Color("2f7d3a"), CORPO)
 	_olho(m, Vector3(-0.145, 0.7, 0.106), 0.135, Vector2(0.03, -0.015))
 	_olho(m, Vector3(0.15, 0.71, 0.106), 0.095, Vector2(-0.02, 0.02))
 	m.ficha(Vector3(0, 0.44, 0.106), Vector2(0.19, 0.115), 9, BOCA, CORPO)
@@ -76,16 +76,16 @@ static func _batata() -> ArrayMesh:
 	return m.pronta()
 
 
-## Palito de queijo gorducho e cheio de bolinhas, metido a ninja.
+## Palito apimentado, gorducho e cheio de bolinhas, metido a ninja.
 static func _palito() -> ArrayMesh:
-	var m := _base(Color("d9480f"), Color("5b4488"), 0.24, 0.42)
-	var cor := Color("ff7a2f")
-	m.vara(Vector3(0.03, 0.15, 0), Vector3(-0.02, 0.36, 0), 0.17, 0.25, 7, Color("e85a17"), CORPO)
+	var m := _base(Color("a8142a"), Color("5b4488"), 0.24, 0.42)
+	var cor := Color("e8283c")
+	m.vara(Vector3(0.03, 0.15, 0), Vector3(-0.02, 0.36, 0), 0.17, 0.25, 7, Color("bf1a30"), CORPO)
 	m.vara(Vector3(-0.02, 0.36, 0), Vector3(-0.02, 0.78, 0), 0.25, 0.245, 7, cor, CORPO)
 	m.vara(Vector3(-0.02, 0.78, 0), Vector3(0.05, 1.06, 0), 0.245, 0.13, 7, cor.lightened(0.12), CORPO)
 	for b: Vector3 in [Vector3(-0.25, 0.42, -0.06), Vector3(0.23, 0.5, -0.05), Vector3(0.02, 0.5, -0.24), Vector3(-0.1, 0.95, -0.12), Vector3(0.15, 0.96, 0.05)]:
 		m.bola(b, Vector3.ONE * 0.075, 5, 2, cor.lightened(0.2), CORPO)
-	var faixa := Color("d42d3f")
+	var faixa := Color("2c2348")
 	m.vara(Vector3(-0.02, 0.8, 0), Vector3(-0.01, 0.89, 0), 0.27, 0.25, 7, faixa, CORPO)
 	for lado: float in [-1.0, 1.0]:
 		var no := Vector3(0.05, 0.84, -0.25)
@@ -127,7 +127,7 @@ static func _boca_seca() -> ArrayMesh:
 		var a := TAU * (i + 0.5) / 12
 		contorno.append(Vector2(cos(a) * 0.6, 0.62 + sin(a) * 0.4))
 	m.almofada(contorno, 0.13, 0.2, Color("dda56c"), Color("a86c3c"), CORPO)
-	var labio := Color("c9606a")
+	var labio := Color("ff5f9e")
 	m.ficha(Vector3(0, 0.52, 0.136), Vector2(0.5, 0.27), 12, labio, CORPO)
 	m.ficha(Vector3(0, 0.52, 0.142), Vector2(0.41, 0.19), 12, BOCA, CORPO)
 	for i in 4:
@@ -141,6 +141,78 @@ static func _boca_seca() -> ArrayMesh:
 		var lado := (ate - de).orthogonal().normalized() * 0.016
 		m.quadro(_p(de - lado, r[2]), _p(de + lado, r[2]), _p(ate + lado, r[2]), _p(ate - lado, r[2]), Vector3.BACK, Color("6b3a24"), CORPO)
 	_olhos(m, 0.13, 0.88, 0.17, Vector2(0.1, 0.1), -0.07)
+	return m.pronta()
+
+
+## Um sofá largo e fofo, de touca de dormir, com os olhos caindo de sono.
+static func _preguica() -> ArrayMesh:
+	var m := _base(Color("4b3f8f"), Color("ff9ec4"), 0.66, 0.34)
+	var pano := Color("8f7fe0")
+	var escuro := Color("6353b5")
+	m.almofada(PackedVector2Array([
+		Vector2(-0.6, 0.2), Vector2(0.6, 0.2), Vector2(0.64, 0.92), Vector2(0.5, 1.06), Vector2(0.08, 1.02),
+		Vector2(-0.08, 1.02), Vector2(-0.5, 1.06), Vector2(-0.64, 0.92),
+	]), 0.12, 0.14, pano, escuro, CORPO)
+	m.caixa(Vector3(0, 0.27, 0.2), Vector3(1.0, 0.2, 0.36), Color("b3a6f5"), CORPO)
+	m.caixa(Vector3(0, 0.27, 0.383), Vector3(0.03, 0.18, 0.01), escuro, CORPO)
+	for lado: float in [-1.0, 1.0]:
+		m.vara(Vector3(lado * 0.62, 0.44, -0.08), Vector3(lado * 0.62, 0.44, 0.42), 0.15, 0.15, 9, escuro.lightened(0.12), CORPO)
+		m.caixa(Vector3(lado * 0.62, 0.27, 0.17), Vector3(0.24, 0.3, 0.48), escuro, CORPO)
+		m.ficha(Vector3(lado * 0.62, 0.44, 0.425), Vector2(0.11, 0.11), 9, Color("cfc6ff"), CORPO)
+		# A pálpebra cobre metade do olho.
+		_olho(m, Vector3(lado * 0.23, 0.76, 0.13), 0.15, Vector2(0, -0.06))
+		_chapa(m, PackedVector2Array([Vector2(lado * 0.23 - 0.19, 0.75), Vector2(lado * 0.23 + 0.19, 0.75), Vector2(lado * 0.23 + 0.15, 0.91), Vector2(lado * 0.23, 0.95), Vector2(lado * 0.23 - 0.15, 0.91)]), 0.17, escuro)
+	# Bocejo.
+	m.ficha(Vector3(0, 0.52, 0.13), Vector2(0.12, 0.11), 9, BOCA, CORPO)
+	m.ficha(Vector3(0, 0.46, 0.136), Vector2(0.07, 0.045), 7, Color("ff7d8f"), CORPO)
+	var touca := Color("ff7fb0")
+	m.vara(Vector3(-0.3, 1.0, 0), Vector3(-0.28, 1.08, 0), 0.24, 0.24, 9, Color("fff4ec"), CORPO)
+	m.vara(Vector3(-0.28, 1.08, 0), Vector3(-0.4, 1.36, 0), 0.21, 0.12, 9, touca, CORPO)
+	m.vara(Vector3(-0.4, 1.36, 0), Vector3(-0.68, 1.3, 0.04), 0.12, 0.04, 7, touca.darkened(0.1), CORPO)
+	m.bola(Vector3(-0.73, 1.25, 0.05), Vector3.ONE * 0.09, 6, 4, Color("fff4ec"), CORPO)
+	return m.pronta()
+
+
+## Um olhão arregalado boiando, sem pernas, cercado de olhinhos que espiam.
+static func _paranoia() -> ArrayMesh:
+	var m := Malha.new()
+	m.disco(0.36, 0.02, 8, SOMBRA)
+	m.altura_sombra = 0.7
+	m.transformacao = Transform3D(Basis(Vector3.RIGHT, -0.42), Vector3(0, 0.3, 0.1))
+	var meio := Vector3(0, 0.72, 0)
+	var roxo := Color("3b1d5e")
+	m.bola(meio, Vector3(0.52, 0.52, 0.42), 11, 7, Color("fff1f4"), CORPO)
+	# Pálpebras abertas demais, em cima e embaixo.
+	m.bola(meio + Vector3(0, 0.14, -0.1), Vector3(0.57, 0.5, 0.42), 11, 6, roxo, CORPO)
+	m.bola(meio + Vector3(0, -0.3, -0.08), Vector3(0.46, 0.27, 0.4), 11, 5, roxo.lightened(0.08), CORPO)
+	m.ficha(meio + Vector3(0, -0.02, 0.425), Vector2(0.25, 0.25), 12, Color("c81e4a"), CORPO)
+	m.ficha(meio + Vector3(0, -0.02, 0.432), Vector2(0.2, 0.2), 12, Color("ff3d6e"), CORPO)
+	m.ficha(meio + Vector3(0, -0.02, 0.439), Vector2(0.075, 0.15), 8, TRACO, CORPO)
+	m.ficha(meio + Vector3(0.08, 0.07, 0.446), Vector2(0.045, 0.045), 6, Color.WHITE, CORPO)
+	# Hastes com olhinhos: balançam como braços.
+	var k := 0
+	for a: float in [-1.25, -0.72, -0.24, 0.24, 0.72, 1.25]:
+		var rumo := Vector3(sin(a), cos(a), -0.1)
+		var ponta := meio + rumo * (0.86 + 0.08 * (k % 2))
+		m.vara(meio + rumo * 0.45, ponta, 0.055, 0.035, 5, Color("6b3aa0"), BRACOS[k % 2])
+		m.bola(ponta, Vector3.ONE * 0.12, 7, 4, Color("6b3aa0"), BRACOS[k % 2])
+		m.ficha(ponta + Vector3(0, 0, 0.122), Vector2.ONE * 0.09, 7, Color("fff2a8"), BRACOS[k % 2])
+		m.ficha(ponta + Vector3(0.02 * signf(-a), -0.02, 0.128), Vector2.ONE * 0.042, 5, TRACO, BRACOS[k % 2])
+		k += 1
+	for i in 3:
+		var x := -0.2 + 0.2 * i
+		m.vara(Vector3(x, 0.3, 0), Vector3(x * 1.3, 0.02 + 0.06 * (i % 2), -0.05), 0.08, 0.02, 5, roxo.lightened(0.15), PERNAS[i % 2])
+	return m.pronta()
+
+
+## O olhar que a Paranoia dispara, virado para +Z.
+static func olhar() -> ArrayMesh:
+	var m := Malha.new()
+	m.bola(Vector3.ZERO, Vector3.ONE * 0.24, 8, 5, Color("ff3d6e"))
+	m.vara(Vector3(0, 0, -0.1), Vector3(0, 0, -0.85), 0.19, 0.01, 7, Color("ff9ab8"))
+	# De cima é que se vê: a pupila fica no topo.
+	m.disco(0.15, 0.245, 8, Color("fff1f4"))
+	m.disco(0.07, 0.255, 6, TRACO)
 	return m.pronta()
 
 

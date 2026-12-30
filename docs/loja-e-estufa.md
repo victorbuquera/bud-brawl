@@ -57,7 +57,7 @@ Os bônus do aquário entram nos mesmos lugares por `progresso.do_aquario(chave)
 
 ### O que é gravado
 
-Um `ConfigFile` em `user://progresso.cfg` (`Progresso.ARQUIVO`):
+São três jogos salvos, cada um num `ConfigFile`: `user://progresso.cfg` (o primeiro, de sempre), `progresso_2.cfg` e `progresso_3.cfg`. `scripts/saves.gd` diz qual vale (`user://saves.cfg`); a lista é `scripts/menu_saves.gd`, aberta em Opções. Trocar anota a partida e recarrega a cena inteira (`Principal.trocar_de_save()`). Apagar deixa uma cópia `.apagado`. Teste: `testes/teste_saves.gd`, numa pasta própria. Cada arquivo tem:
 
 | Seção / chave | Variável | Guardado por |
 |---|---|---|

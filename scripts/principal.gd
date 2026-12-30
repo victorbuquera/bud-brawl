@@ -9,6 +9,14 @@ const SEMENTE := 0
 const FOGO := 1
 const LAMINA := 2
 const VIDA_MAXIMA := 100.0
+## Daqui em diante a horda endurece com o tempo, mesmo que o jogador pare de subir
+## de nível: por minuto passado, quanto ganha de vida, de mordida e de passo.
+const APERTO_COMECA := 180.0
+const APERTO_VIDA := 0.2
+const APERTO_VIDA_DOBRA := 0.2
+const APERTO_MORDIDA := 0.2
+const APERTO_PASSO := 0.07
+const APERTO_PASSO_MAXIMO := 1.5
 const BONUS: Array[Dictionary] = [
 	{ "chave": "couro", "titulo": "Casca grossa", "texto": "+15 de vida máxima,\ne já vem cheia.", "icone": preload("res://icones/coracao.svg") },
 	{ "chave": "cafe", "titulo": "Café coado", "texto": "Todas as armas ficam\n6% mais rápidas.", "icone": preload("res://icones/cafe.svg") },
@@ -63,6 +71,8 @@ var _antes_da_loja: Array[int] = [0, 0]
 var progresso: Progresso
 ## Níveis das cartas de bônus desta partida.
 var bonus := {}
+## Se a horda já começou a endurecer nesta partida.
+var _apertou := false
 var _segundas_chances := 0
 ## Parte do ouro desta partida que já foi para a loja.
 var _ouro_guardado := 0
@@ -79,6 +89,7 @@ var sons := Sons.new()
 var musica := Musica.new()
 var controle := Controle.new()
 var menu_som: MenuSom
+var menu_saves: MenuSaves
 ## A partida só estava rodando antes de abrir o menu se foi ele que pausou.
 var _pausou_pelo_som := false
 ## No celular uma mão só basta: o dedo anda e o estilingue mira sozinho.
@@ -123,7 +134,7 @@ var _experiencia_vista := 0
 func _ready() -> void:
 	# Teste, robô e medição rodam sem arquivo, para não mexer no progresso real.
 	var de_verdade: bool = get_tree().get_script() == null and "--medir" not in OS.get_cmdline_user_args()
-	progresso = Progresso.new(Progresso.ARQUIVO if de_verdade else "")
+	progresso = Progresso.new(Saves.caminho(Saves.atual()) if de_verdade or Saves.pasta != Saves.PASTA else "")
 	pausa_ao_sair = de_verdade
 	get_tree().quit_on_go_back = false
 	add_child(mapa)
@@ -153,6 +164,10 @@ func _ready() -> void:
 	menu_som = MenuSom.new(sons, tela._tema)
 	add_child(menu_som)
 	menu_som.fechou.connect(_fechou_o_som)
+	menu_saves = MenuSaves.new(sons, tela._tema)
+	add_child(menu_saves)
+	menu_som.saves_pedidos.connect(func() -> void: menu_saves.abrir(_partida_valendo()))
+	menu_saves.escolhido.connect(trocar_de_save)
 	passeio.jogo = self
 	add_child(passeio)
 	camera.fov = 50
@@ -322,6 +337,8 @@ func reiniciar() -> void:
 	controle.soltar()
 	horda.limpar()
 	horda.definir_vida(vida_do_inimigo(1))
+	horda.definir_pressa(1.0)
+	_apertou = false
 	clima.limpar()
 	socorro.limpar()
 	desafio.limpar()
@@ -565,7 +582,7 @@ func cercar() -> void:
 
 func soltar_chefe() -> void:
 	chefes += 1
-	horda.soltar_chefe(ponto_livre(10.0, 12.0), (30.0 + 25.0 * chefes) * vida_do_inimigo(nivel) / 2.0)
+	horda.soltar_chefe(ponto_livre(10.0, 12.0), (30.0 + 25.0 * chefes) * vida_da_horda() / 2.0)
 	sons.tocar("chefe")
 	avisar("%s chegou!" % _nome_do_chefe(), 3.0, preload("res://icones/chefe.svg"), PERIGO)
 
@@ -644,10 +661,15 @@ func _cuidar_dos_itens() -> void:
 
 
 func morder(quantos: int) -> void:
+	machucar((3.0 + minf(quantos, 4.0)) * (1.0 + APERTO_MORDIDA * aperto()), "A larica venceu!")
+
+
+## Devolve se o golpe entrou.
+func machucar(dano: float, culpa: String) -> bool:
 	if modo_teste or _protegido > 0.0 or invencivel > 0.0 or jogador.esquivando > 0.0:
-		return
+		return false
 	_protegido = INTERVALO_MORDIDA
-	vida -= (3.0 + minf(quantos, 4.0)) * (COURO_GROSSO if resistente > 0.0 else 1.0)
+	vida -= dano * (COURO_GROSSO if resistente > 0.0 else 1.0)
 	jogador.mordido()
 	sons.tocar("mordida")
 	if vida <= 0.0 and _segundas_chances > 0:
@@ -661,7 +683,8 @@ func morder(quantos: int) -> void:
 	elif vida <= 0.0:
 		jogador.cair()
 		sons.tocar("fim")
-		_acabar("A larica venceu!")
+		_acabar(culpa)
+	return true
 
 
 func _acabar(titulo: String) -> void:
@@ -737,7 +760,9 @@ func _notification(aviso: int) -> void:
 	if not is_node_ready():
 		return
 	if aviso == NOTIFICATION_WM_GO_BACK_REQUEST:
-		if menu_som.visible:
+		if menu_saves.visible:
+			menu_saves.fechar()
+		elif menu_som.visible:
 			menu_som.fechar()
 		elif tela.loja.visible and (pausado or tela.loja.cuidando()):
 			tela.loja._sair()
@@ -758,8 +783,21 @@ func _notification(aviso: int) -> void:
 
 ## O celular pode encerrar o jogo em segundo plano sem avisar de novo.
 func _anotar_partida() -> void:
-	if _tempo > 0.0 and not (acabou or passeando or modo_teste or medindo):
+	if _partida_valendo():
 		progresso.anotar_partida(ouro_na_mao(), _tempo, horda.experiencia(), entregas.feitas)
+
+
+func _partida_valendo() -> bool:
+	return _tempo > 0.0 and not (acabou or passeando or modo_teste or medindo)
+
+
+## Larga este jogo como se o aparelho tivesse fechado e abre o outro do zero.
+func trocar_de_save(qual: int) -> void:
+	if progresso._arquivo == "" or qual == Saves.atual():
+		return
+	_anotar_partida()
+	if Saves.escolher(qual):
+		get_tree().reload_current_scene()
 
 
 func recomecar() -> void:
@@ -770,6 +808,25 @@ func recomecar() -> void:
 
 static func vida_do_inimigo(n: int) -> float:
 	return 2.0 + 0.2 * (n - 1)
+
+
+## Minutos de aperto até agora.
+func aperto() -> float:
+	return 0.0 if modo_teste else maxf(0.0, _tempo - APERTO_COMECA) / 60.0
+
+
+func vida_da_horda() -> float:
+	var m := aperto()
+	return vida_do_inimigo(nivel) * (1.0 + APERTO_VIDA * m + APERTO_VIDA_DOBRA * m * m)
+
+
+func _apertar() -> void:
+	horda.definir_vida(vida_da_horda())
+	horda.definir_pressa(minf(APERTO_PASSO_MAXIMO, 1.0 + APERTO_PASSO * aperto()))
+	if not _apertou and aperto() > 0.0:
+		_apertou = true
+		sons.tocar("cerco")
+		avisar("A larica apertou!\nDaqui pra frente só piora.", 3.0, preload("res://icones/larica.svg"), PERIGO)
 
 
 static func experiencia_para_subir(n: int) -> int:
@@ -796,7 +853,6 @@ func _conferir_nivel() -> void:
 			return
 		_experiencia_do_nivel += falta
 		nivel += 1
-		horda.definir_vida(vida_do_inimigo(nivel))
 		opcoes = novas
 		controle.soltar()
 		_proximo_texto = 0.0
@@ -1001,6 +1057,7 @@ func _process(dt: float) -> void:
 	for a in armas:
 		a.avancar(dt * jogador.pressa * clima.ajuda(a) * especiais.rega(a) * (1.0 + 0.06 * bonus.get("cafe", 0) + 0.04 * progresso.arvore("chapa")))
 	if not modo_teste:
+		_apertar()
 		horda.definir_alvo(mini(HORDA_MAXIMA, HORDA_INICIAL + int(_tempo * 0.8 + _tempo * _tempo * 0.009)))
 	var folha := _folha()
 	var centro := Vector2(folha.position.x, folha.position.z) if folha else Vector2.ZERO
@@ -1022,6 +1079,8 @@ func _process(dt: float) -> void:
 	_zoom = lerpf(_zoom, alvo_zoom, 1.0 - exp(-5.0 * dt))
 	camera.position = jogador.position + CAMERA_BASE * _zoom
 	camera.look_at(jogador.position)
+	camera.position += especiais.tremida()
+	especiais.apontar()
 	tela.marcas.atualizar(dt, camera, jogador.position, maxf(vida, 0.0) / vida_maxima(), entregas.alvo() if entregas.alvo() != null else desafio.alvo(), entregas.resta if entregas.fase == Entregas.Fase.LEVAR else 0.0)
 	_atualizar_textos()
 

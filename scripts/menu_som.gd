@@ -1,9 +1,11 @@
 class_name MenuSom
 extends CanvasLayer
-## Volume da música, dos efeitos e dos passos, cada um na sua barra.
+## Volume da música, dos efeitos e dos passos, cada um na sua barra, e o
+## caminho para os jogos salvos.
 ## Abre da partida, da cidade e da loja.
 
 signal fechou
+signal saves_pedidos
 
 const NOMES := { "Musica": "Música", "Efeitos": "Efeitos", "Passos": "Passos" }
 ## O que toca ao soltar a barra, para ouvir como ficou.
@@ -33,7 +35,7 @@ func _init(quais: Sons, tema: Theme) -> void:
 	coluna.custom_minimum_size.x = 400
 	coluna.add_theme_constant_override("separation", 14)
 	_quadro.add_child(coluna)
-	var titulo := Loja._rotulo("Som", 36, Tela.OURO)
+	var titulo := Loja._rotulo("Opções", 36, Tela.OURO)
 	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	coluna.add_child(titulo)
 	for canal: String in Sons.CANAIS:
@@ -63,6 +65,10 @@ func _init(quais: Sons, tema: Theme) -> void:
 		_mostrar_liga()
 		sons.tocar("toque"))
 	coluna.add_child(_liga)
+	var saves := Loja._botao("Jogos salvos", func() -> void: saves_pedidos.emit())
+	saves.custom_minimum_size.y = 60
+	saves.add_theme_font_size_override("font_size", 21)
+	coluna.add_child(saves)
 	var pronto := Loja._botao("Pronto", fechar)
 	pronto.custom_minimum_size.y = 72
 	pronto.add_theme_font_size_override("font_size", 27)

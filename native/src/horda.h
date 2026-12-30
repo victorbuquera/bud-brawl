@@ -25,6 +25,7 @@ public:
 	int molhados() const { return nucleo.molhados(); }
 	int protegidos() const { return nucleo.protegidos(); }
 	void definir_fator_dano(float f) { nucleo.definir_fator_dano(f); }
+	void definir_vista(float lado) { nucleo.definir_vista(lado); }
 	void definir_chuva(bool sim) { nucleo.definir_chuva(sim); }
 	godot::PackedVector2Array raio(godot::Vector2 centro, float alcance, int saltos, float dano) { return pontos(nucleo.raio(centro.x, centro.y, alcance, saltos, dano)); }
 	void soltar_especial(godot::Vector2 onde, int papel, float vida) { nucleo.soltar_especial(onde.x, onde.y, papel, vida); }
@@ -32,6 +33,7 @@ public:
 	godot::PackedVector3Array especiais() const;
 	godot::PackedVector2Array tirar_frituras() { return tirar(nucleo.frituras); }
 	godot::PackedVector2Array tirar_vencidos() { return tirar(nucleo.vencidos); }
+	godot::PackedVector2Array tirar_olhares() { return tirar(nucleo.olhares); }
 	// x, z e o papel de quem caiu.
 	godot::PackedVector3Array tirar_quedas_especiais();
 	// Na mesma ordem de especiais().
@@ -54,6 +56,7 @@ public:
 	int ouro() const { return nucleo.ouro(); }
 	void soltar_ouro(godot::Vector2 onde, int valor) { nucleo.soltar_gema(onde.x, onde.y, valor, bud::OURO); }
 	bool apagar_fogo_em(godot::Vector2 centro, float raio) { return nucleo.apagar_fogo_em(centro.x, centro.y, raio); }
+	void definir_pressa(float f) { nucleo.definir_pressa(f); }
 	void definir_vida(float vida) { nucleo.definir_vida(vida); }
 	int experiencia() const { return nucleo.experiencia(); }
 	int gemas() const { return nucleo.gemas(); }

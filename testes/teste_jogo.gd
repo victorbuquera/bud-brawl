@@ -1187,6 +1187,87 @@ func _testar_novas_armas() -> void:
 	jogo.reiniciar()
 
 
+func _testar_preguica_e_paranoia() -> void:
+	var e := jogo.especiais
+	var bud := jogo.jogador
+	var passar := func(quadros: int) -> void:
+		for i in quadros:
+			e.avancar(1.0 / 60)
+			jogo.horda.avancar(1.0 / 60, bud.plano(), Vector2.ZERO, 0.0)
+			e.mostrar(1.0 / 60)
+	jogo.reiniciar()
+	jogo.itens_chao.clear()
+	e._proximo = 999.0
+	jogo.horda.soltar_especial(Vector2(2.6, 1.6), Especiais.PREGUICA, 200.0)
+	passar.call(20)
+	verificar("perto da Preguiça a perna pesa", is_equal_approx(bud.folego, Especiais.LERDEZA_DA_PREGUICA) and e._aneis_moles[0].visible)
+	await foto("preguica")
+	bud.position = Vector3(-9, 0, 0)
+	passar.call(5)
+	verificar("longe dela o passo volta", bud.folego == 1.0)
+
+	jogo.reiniciar()
+	e._proximo = 999.0
+	jogo.itens_chao.clear()
+	jogo.horda.soltar_especial(Vector2(3.0, 5.5), Especiais.PARANOIA, 200.0)
+	passar.call(60 * 2 + 5)
+	verificar("a Paranoia avisa antes de disparar", e._aneis_da_mira[0].visible and e.olhares.is_empty())
+	passar.call(50)
+	verificar("e dispara um olhar", e.olhares.size() == 1)
+	var ela := jogo.horda.especiais()[0]
+	verificar("sem sair da tela", jogo.camera.is_position_in_frustum(Vector3(ela.x, 0.8, ela.y)))
+	await foto("paranoia")
+	jogo._protegido = 0.0
+	var vida := jogo.vida
+	passar.call(75)
+	verificar("o olhar fere e treme a tela", is_equal_approx(vida - jogo.vida, Especiais.DANO_DO_OLHAR) and e.tremor > 0.0 and e.tremida() != Vector3.ZERO)
+	jogo._protegido = 0.0
+	vida = jogo.vida
+	for i in 60 * 6:
+		# Andando de lado, nenhum acerta.
+		bud.position.x -= Jogador.VELOCIDADE / 60.0
+		if absf(bud.position.x) > 12.0:
+			bud.position.x = 12.0
+			e.olhares.clear()
+		passar.call(1)
+	verificar("andando de lado dá para desviar", jogo.vida == vida and e.tremor == 0.0)
+	e.olhares.append({ "onde": bud.plano(), "rumo": Vector2.RIGHT, "resta": 1.0 })
+	bud.esquivando = 0.2
+	passar.call(1)
+	verificar("na esquiva o olhar passa direto", jogo.vida == vida)
+	bud.esquivando = 0.0
+	jogo.reiniciar()
+	verificar("recomeçar apaga os olhares", e.olhares.is_empty() and e.tremor == 0.0 and not e._nos_dos_olhares[0].visible)
+	jogo.horda.limpar()
+	var lugar := -7.5
+	for papel: int in Especiais.ORDEM:
+		jogo.horda.soltar_especial(Vector2(lugar, 1.5), papel, 500.0)
+		lugar += 3.0
+	for i in 40:
+		jogo.horda.avancar(1.0 / 60, Vector2(0, 40), Vector2.ZERO, 0.0)
+	e.mostrar(0.01)
+	e.apontar()
+	jogo.tela.marcas.atualizar(0.01, jogo.camera, Vector3.ZERO, 1.0, null, 0.0)
+	var marcas := jogo.tela.marcas
+	verificar("todo especial tem nome e carinha na tela", marcas._especiais.size() == Especiais.ORDEM.size() and marcas._especiais.all(func(q: Dictionary) -> bool: return q.nome != "" and q.icone != null))
+	var toda := Rect2(30, 190, 480, 730)
+	verificar("à vista leva o nome; fora da tela, a seta na borda", marcas._na_borda(Vector3(0, 0, 3), toda).is_empty() and marcas._na_borda(Vector3(-20, 0, 0), toda)[1].x < -0.9 and marcas._na_borda(Vector3(0, 0, 30), toda)[1].y > 0.9)
+	await foto("todos_especiais")
+	jogo.reiniciar()
+	verificar("recomeçar tira os nomes", marcas._especiais.is_empty())
+	verificar("no começo a horda não aperta", jogo.aperto() == 0.0 and is_equal_approx(jogo.vida_da_horda(), Principal.vida_do_inimigo(1)))
+	jogo._tempo = Principal.APERTO_COMECA + 60.0
+	var antes := jogo.vida_da_horda()
+	jogo._tempo += 240.0
+	verificar("com o tempo ela aguenta cada vez mais", antes > Principal.vida_do_inimigo(1) and jogo.vida_da_horda() > antes * 2.0)
+	jogo._protegido = 0.0
+	vida = jogo.vida
+	jogo.morder(1)
+	verificar("e morde mais forte", is_equal_approx(vida - jogo.vida, 4.0 * (1.0 + Principal.APERTO_MORDIDA * 5.0)))
+	jogo._apertar()
+	verificar("um aviso marca a virada", jogo._apertou)
+
+
 func _testar_novos_inimigos() -> void:
 	jogo.reiniciar()
 	jogo.set_process(false)
@@ -1231,6 +1312,7 @@ func _testar_novos_inimigos() -> void:
 	await foto("boca_seca")
 	jogo.usar_item(ItemChao.Tipo.AGUA)
 	verificar("beber mata a sede", jogo.especiais.sede == 0.0 and jogo.jogador.folego == 1.0)
+	await _testar_preguica_e_paranoia()
 	jogo.set_process(true)
 	jogo.reiniciar()
 
@@ -1397,6 +1479,7 @@ func _testar_bairro(passeio: Passeio) -> void:
 	await _testar_guardar(passeio)
 	await _testar_noite(passeio)
 	await _testar_banquinho(passeio)
+	await _testar_parquinho(passeio)
 	await _testar_pista(passeio)
 	await _testar_bowl(passeio)
 	await _testar_chao(passeio)
@@ -1600,6 +1683,120 @@ func _na_ponta_dos_dedos(corpo: Boneco) -> bool:
 	var mao: Transform3D = corpo._esqueleto.global_transform * corpo._esqueleto.get_bone_global_pose(corpo._ossos["Fist.R"])
 	var onde := mao.affine_inverse() * (corpo._baseado.global_transform * Vector3(0, 0, Boneco.FILTRO))
 	return onde.distance_to(Boneco.ENTRE_OS_DEDOS) < 0.02
+
+
+func _testar_parquinho(passeio: Passeio) -> void:
+	var j := jogo.jogador
+	var q := passeio.parquinho
+	var p := jogo.progresso
+	var meio := Parquinho.QUADRA
+	var cao := passeio.figurantes[0] as Cachorro
+	p.cidade.recorde_balanco = 0
+	p.cidade.recorde_amarelinha = 0
+	jogo.clima.hora = 5.0
+	var lugares: Array[Vector3] = [Vector3(-1.1, 0, -1.0), Vector3(1.8, 0, -1.6), Vector3(0.2, 0, 2.7), Vector3(-2.5, 0, 4.0)]
+	for i in 4:
+		j.position = meio + lugares[i]
+		await _quadros_do_jogo()
+		verificar("perto do brinquedo aparece %s" % Parquinho.CONVITES[i], passeio._acao.visible and passeio._acao.text.begins_with(Parquinho.CONVITES[i]))
+	# Escorregador: vai e volta sozinho.
+	j.position = meio + lugares[0]
+	await _quadros_do_jogo()
+	tecla(KEY_E, true)
+	tecla(KEY_E, false)
+	await esperar(Parquinho.PULA + 0.5)
+	verificar("ele desce o escorregador sentado", q.fase == Parquinho.Fase.BRINCANDO and j._corpo.sentado and j.position.y > 0.0 and not j._corpo._baseado.visible and passeio.ocupado())
+	await foto("parque_escorregador")
+	await esperar(1.6)
+	verificar("e levanta no chão, sem ficar preso", not q.ativo() and j.position.y == 0.0 and j.rotation.x == 0.0 and jogo.horda.afastar(j.plano(), Jogador.RAIO).distance_to(j.plano()) < 0.05)
+	# Balanço.
+	j.position = meio + lugares[1]
+	await _quadros_do_jogo()
+	passeio._acao.pressed.emit()
+	await esperar(Parquinho.PULA + 0.3)
+	verificar("no balanço há impulso e salto", passeio._acao.text.begins_with("Dar impulso") and passeio._assento.visible and passeio._assento.text.begins_with("Saltar"))
+	q._vai = 0.1
+	q._volta = 0.0
+	q.agir()
+	var bom := q._vai
+	q._vai = 0.1
+	q._volta = PI
+	q.agir()
+	verificar("o impulso na hora certa rende mais", bom > q._vai and q._vai > 0.1)
+	q._vai = 0.95
+	q._volta = 0.9
+	await _quadros_do_jogo()
+	await foto("parque_balanco")
+	root.size = Vector2i(1280, 720)
+	await _quadros_do_jogo()
+	verificar("deitado os botões cabem", root.get_visible_rect().encloses(passeio._acao.get_global_rect()) and root.get_visible_rect().encloses(passeio._assento.get_global_rect()))
+	await foto("parque_balanco_deitado")
+	root.size = Vector2i(540, 960)
+	await _quadros_do_jogo()
+	q._volta = 0.5
+	passeio._assento.pressed.emit()
+	var longe: int = p.cidade.recorde_balanco
+	verificar("saltar alto vai longe e marca recorde", longe > 20 and longe <= Parquinho.SALTO_MAXIMO * 10.0)
+	await foto("parque_salto")
+	await esperar(0.9)
+	verificar("e ele cai de pé", not q.ativo() and j.position.y == 0.0 and not j._corpo.sentado)
+	j.position = meio + lugares[1]
+	q.brincar(Parquinho.Qual.BALANCO)
+	await esperar(Parquinho.PULA + 0.2)
+	q.outro()
+	verificar("salto fraco não apaga o recorde", p.cidade.recorde_balanco == longe)
+	await esperar(0.9)
+	# Gangorra.
+	cao.position = Cachorro.CASA
+	j.position = meio + lugares[2]
+	await _quadros_do_jogo()
+	passeio._acao.pressed.emit()
+	await esperar(Parquinho.CHAMA_O_CACHORRO + 0.3)
+	var ponta := meio + Parquinho.PIVO + Vector3(Parquinho.PONTA, 0, 0)
+	verificar("o Caramelo vem para a outra ponta", cao.carona and cao.position.distance_to(ponta) < 0.8)
+	await foto("parque_gangorra")
+	var alturas := [9.0, -9.0]
+	for i in 6:
+		q.agir()
+	for i in 90:
+		await process_frame
+		alturas = [minf(alturas[0], j.position.y), maxf(alturas[1], j.position.y)]
+	verificar("com impulso os dois sobem e descem", alturas[1] - alturas[0] > 0.4)
+	await foto("parque_gangorra_alta")
+	passeio._assento.pressed.emit()
+	await esperar(0.9)
+	verificar("descer solta os dois no chão", not q.ativo() and not cao.carona and cao.position.y == 0.0 and j.position.y == 0.0)
+	# Amarelinha.
+	j.position = meio + lugares[3]
+	await _quadros_do_jogo()
+	verificar("na amarelinha o convite aparece", passeio._acao.text.begins_with("Pular amarelinha"))
+	passeio._acao.pressed.emit()
+	await esperar(Parquinho.PULA + 0.2)
+	verificar("há um botão para cada pé", passeio._acao.text.begins_with("Um pé") and passeio._assento.text.begins_with("Dois pés"))
+	var pisou_na_pedra := false
+	for i in 14:
+		var pedra := q._com_pedra
+		if q._pes_da_casa(q._proxima()) == 1:
+			q.agir()
+		else:
+			q.outro()
+		pisou_na_pedra = pisou_na_pedra or q._casa == pedra
+		await esperar(Parquinho.PULINHO + 0.08)
+		if i == 2 or i == 3:
+			await foto("parque_amarelinha_%d" % i)
+	verificar("acertando os pés ele vai e volta sem pisar na pedra", q.ativo() and q._feitas == 14 and not pisou_na_pedra)
+	verificar("e o tempo para pensar aperta", q.folga() < Parquinho.FOLGA)
+	if q._pes_da_casa(q._proxima()) == 1:
+		q.outro()
+	else:
+		q.agir()
+	verificar("pé errado acaba e guarda o recorde", q.fase == Parquinho.Fase.SAINDO and p.cidade.recorde_amarelinha == 14)
+	await esperar(0.9)
+	verificar("o estilingue volta como estava", j.guardou() == p.cidade.sem_estilingue and not q.ativo() and j._corpo.fuma)
+	q.brincar(Parquinho.Qual.GANGORRA)
+	await esperar(0.3)
+	q.terminar()
+	verificar("acabar o passeio no meio não deixa ninguém no ar", not q.ativo() and j.position.y == 0.0 and not cao.carona and not j._corpo.sentado)
 
 
 func _testar_banquinho(passeio: Passeio) -> void:
@@ -2653,6 +2850,8 @@ func _testar_passeio() -> void:
 	root.size = Vector2i(540, 960)
 	passeio.falar(2)
 	await _quadros_do_jogo()
+	# O arquivo arredonda o vermelho do olho; aqui interessa o resto.
+	p.cidade.olho = 0.0
 	_apertar_na_conversa("Aceitar")
 	verificar("a aposta fica valendo", p.cidade.duelo == "valendo" and not p.aceitar_duelo())
 	var lido := Progresso.new(ARQUIVO)

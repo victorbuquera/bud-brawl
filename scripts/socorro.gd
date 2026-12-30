@@ -103,7 +103,7 @@ func _voar(dt: float) -> void:
 
 ## Uma fileira de bombas de lado a lado, embaixo do avião.
 func _bombardear(agora: Vector2) -> void:
-	var dano := Principal.vida_do_inimigo(jogo.nivel) * DANO
+	var dano := jogo.vida_da_horda() * DANO
 	var tremida := randf_range(-0.8, 0.8)
 	for i in range(-3, 4):
 		var onde := agora + _rumo.orthogonal() * (i * ENTRE_FILEIRAS + tremida)

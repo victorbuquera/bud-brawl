@@ -133,6 +133,12 @@ var _fogo := MeshInstance3D.new()
 var fumada := { "isqueiro": 0.0, "chama": 0.0, "acesa": 1.0, "queimou": 0.25, "sopra": 0.0 }
 
 
+## Nos brinquedos da cidade: onde vão mãos e pés de quem está sentado (lado
+## esquerdo; o direito é espelhado) e, de pé, um pé no alto ou os dois abertos.
+var brinca := { "maos": 0.0, "mao": Vector3.ZERO, "pes": 0.0, "pe": PE_SENTADO, "um_pe": 0.0, "abertos": 0.0 }
+var _pulinho := { "um_pe": 0.0, "abertos": 0.0 }
+
+
 func montar(material: Material) -> void:
 	var cena := CENA.instantiate()
 	cena.scale = Vector3.ONE * ESCALA
@@ -187,6 +193,7 @@ func avancar(dt: float, ritmo: float, mirando: bool) -> void:
 	_puxar_elastico()
 	_guardar(dt)
 	_sentar(dt)
+	_brincar(dt)
 	_balancar(dt, ritmo)
 
 
@@ -502,7 +509,7 @@ func _sentar(dt: float) -> void:
 	var ponta := boca_agora + rumo * _comprido()
 	for lado: String in ["R", "L"]:
 		var s := Vector3(1.0 if lado == "L" else -1.0, 1, 1)
-		_levar_pe(lado, PE_SENTADO * s, peso)
+		_levar_pe(lado, PE_SENTADO.lerp(brinca.pe, brinca.pes) * s, peso)
 		if lado == "R" and _guarda < 1.0:
 			continue
 		var alvo := MAO_NO_JOELHO * s
@@ -517,6 +524,7 @@ func _sentar(dt: float) -> void:
 			if fumada.isqueiro > 0.0:
 				jeito = _mao_assim(Vector3(-0.2, 0, -1), Vector3(-1, 0, 0.2))
 				alvo = alvo.lerp(ponta - Vector3(0, 0.03, 0) - jeito * CHAMA, fumada.isqueiro)
+		alvo = alvo.lerp(brinca.mao * s, brinca.maos)
 		var mao := _esqueleto.get_bone_global_pose(_ossos["Fist." + lado]).origin
 		_levar_mao(mao.lerp(alvo, peso), peso, lado)
 		if (lado == "R" and fuma) or (lado == "L" and fumada.isqueiro > 0.0):
@@ -526,6 +534,28 @@ func _sentar(dt: float) -> void:
 	_segurar()
 	_conviver(dt)
 	_cochilar(dt)
+
+
+## Amarelinha: num pé só, o outro dobra para trás; nos dois, as pernas abrem.
+## Os braços abrem para equilibrar.
+func _brincar(dt: float) -> void:
+	for nome: String in _pulinho:
+		_pulinho[nome] = move_toward(_pulinho[nome], brinca[nome], dt * 9.0)
+	var um: float = _pulinho.um_pe
+	var dois: float = _pulinho.abertos
+	if um + dois <= 0.0:
+		return
+	for lado: String in ["R", "L"]:
+		var s := 1.0 if lado == "L" else -1.0
+		var alvo := Vector3(s * 0.46, 0.05, 0.05)
+		if um > dois:
+			alvo = Vector3(0.2, 0.62, -0.42) if lado == "L" else Vector3(-0.06, 0.05, 0.05)
+		_levar_pe(lado, alvo, maxf(um, dois))
+		if lado == "R" and _guarda < 1.0:
+			continue
+		var ombro := _esqueleto.get_bone_global_pose(_ossos["UpperArm." + lado]).origin
+		var mao := _esqueleto.get_bone_global_pose(_ossos["Fist." + lado]).origin
+		_levar_mao(mao.lerp(ombro + Vector3(s * 0.75, 0.05 + 0.2 * um, 0.15), maxf(um, dois)), maxf(um, dois), lado)
 
 
 ## O quanto o baseado ainda tem, da boca à brasa.

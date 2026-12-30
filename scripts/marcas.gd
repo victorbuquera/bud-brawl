@@ -14,6 +14,7 @@ const ESCURO := Color("21182f")
 const ESCALA_DANO := 10.0
 const OURO := Color("ffd23f")
 const DURACAO_OURO := 1.3
+const PERIGO := Color("ff5a4d")
 
 var fonte: Font
 var _onde := PackedVector3Array()
@@ -27,6 +28,8 @@ var _jogador := Vector3.ZERO
 var _vida := 1.0
 var _vida_atrasada := 1.0
 var _alvo: Variant = null
+## Os inimigos especiais vivos: { nome, icone, onde }.
+var _especiais: Array[Dictionary] = []
 var _prazo := 0.0
 var _ganho := 0
 var _idade_ganho := 1.0
@@ -41,9 +44,15 @@ func _init() -> void:
 func limpar() -> void:
 	for lista: Variant in [_onde, _textos, _cores, _idades, _tamanhos, _larguras]:
 		lista.clear()
+	_especiais.clear()
 	_vida_atrasada = 1.0
 	_ganho = 0
 	_idade_ganho = 1.0
+
+
+## Vale até a próxima chamada; quem desenha é atualizar().
+func apontar(quais: Array[Dictionary]) -> void:
+	_especiais = quais
 
 
 func total() -> int:
@@ -99,6 +108,8 @@ func _tirar(i: int) -> void:
 func _draw() -> void:
 	if _camera == null:
 		return
+	for e in _especiais:
+		_desenhar_especial(e)
 	_desenhar_numeros()
 	_desenhar_vida()
 	if _idade_ganho < 1.0:
@@ -154,25 +165,42 @@ func _desenhar_ganho() -> void:
 	draw_set_transform(Vector2.ZERO)
 
 
+## O nome embaixo de quem está à vista; fora da tela, a carinha dele na borda.
+func _desenhar_especial(e: Dictionary) -> void:
+	var tela := get_viewport_rect().size
+	var livre := Rect2(30, 190, tela.x - 60, tela.y - 230)
+	var borda := _na_borda(e.onde, livre)
+	if borda.is_empty():
+		var largura := fonte.get_string_size(e.nome, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+		var p := _camera.unproject_position(e.onde + Vector3(0, 0, 1.0))
+		p.x = clampf(p.x, largura * 0.5 + 34, tela.x - largura * 0.5 - 18)
+		var placa := Rect2(p.x - largura * 0.5 - 28, p.y, largura + 40, 28)
+		draw_style_box(Tela.caixa(Color(ESCURO, 0.92), PERIGO, 2, 14), placa)
+		draw_texture_rect(e.icone, Rect2(placa.position + Vector2(5, 3), Vector2(22, 22)), false)
+		draw_string(fonte, placa.position + Vector2(31, 20), e.nome, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color.WHITE)
+		return
+	var p: Vector2 = borda[0]
+	var sentido: Vector2 = borda[1]
+	var lado := sentido.orthogonal()
+	for camada: Array in [[ESCURO, 4.0], [PERIGO, 0.0]]:
+		var f: float = camada[1]
+		draw_colored_polygon(PackedVector2Array([p + sentido * (32 + f * 1.6), p + sentido * (16 - f) + lado * (14 + f * 1.3), p + sentido * (16 - f) - lado * (14 + f * 1.3)]), camada[0])
+		draw_circle(p, 21 + f, camada[0], true, -1, true)
+	draw_circle(p, 18, Color("3a2c55"), true, -1, true)
+	draw_texture_rect(e.icone, Rect2(p - Vector2(14, 14), Vector2(28, 28)), false)
+
+
 func _desenhar_seta(alvo: Vector3) -> void:
 	var tela := get_viewport_rect().size
-	var livre := Rect2(48, 210, tela.x - 96, tela.y - 330)
-	var de := _camera.unproject_position(_jogador)
-	var rumo := alvo - _jogador
-	var distancia := rumo.length()
-	if not _camera.is_position_behind(alvo) and livre.has_point(_camera.unproject_position(alvo)):
+	var distancia := (alvo - _jogador).length()
+	var borda := _na_borda(alvo, Rect2(48, 210, tela.x - 96, tela.y - 330))
+	if borda.is_empty():
 		return
-	# Projetar um passo curto vale também para alvos atrás da câmera.
-	var sentido := (_camera.unproject_position(_jogador + rumo / distancia * 2.0) - de).normalized()
-	var ate := INF
-	for eixo in 2:
-		if absf(sentido[eixo]) > 0.001:
-			var borda := livre.end[eixo] if sentido[eixo] > 0.0 else livre.position[eixo]
-			ate = minf(ate, (borda - de[eixo]) / sentido[eixo])
-	var p := de + sentido * maxf(ate, 0.0)
+	var p: Vector2 = borda[0]
+	var sentido: Vector2 = borda[1]
 	var lado := sentido.orthogonal()
 	var urgente := _prazo > 0.0 and _prazo < 10.0
-	var cor := Color("ff5a4d") if urgente else Color("ffd23f")
+	var cor := PERIGO if urgente else Color("ffd23f")
 	for camada: Array in [[ESCURO, 5.0], [cor, 0.0]]:
 		var f: float = camada[1]
 		draw_colored_polygon(PackedVector2Array([p + sentido * (44 + f * 1.6), p + sentido * (22 - f) + lado * (17 + f * 1.3), p + sentido * (22 - f) - lado * (17 + f * 1.3)]), camada[0])
@@ -184,3 +212,20 @@ func _desenhar_seta(alvo: Vector3) -> void:
 	var lugar := Vector2(clampf(p.x - largura * 0.5, 8, tela.x - largura - 8), p.y + (52 if sentido.y < 0.5 else -38))
 	draw_string_outline(fonte, lugar, texto, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 7, ESCURO)
 	draw_string(fonte, lugar, texto, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, cor)
+
+
+## Onde a reta até o alvo cruza a borda, e para que lado; vazio com o alvo à vista.
+func _na_borda(alvo: Vector3, livre: Rect2) -> Array:
+	var de := _camera.unproject_position(_jogador)
+	var rumo := alvo - _jogador
+	var distancia := rumo.length()
+	if distancia < 0.1 or not _camera.is_position_behind(alvo) and livre.has_point(_camera.unproject_position(alvo)):
+		return []
+	# Projetar um passo curto vale também para alvos atrás da câmera.
+	var sentido := (_camera.unproject_position(_jogador + rumo / distancia * 2.0) - de).normalized()
+	var ate := INF
+	for eixo in 2:
+		if absf(sentido[eixo]) > 0.001:
+			var borda := livre.end[eixo] if sentido[eixo] > 0.0 else livre.position[eixo]
+			ate = minf(ate, (borda - de[eixo]) / sentido[eixo])
+	return [de + sentido * maxf(ate, 0.0), sentido]

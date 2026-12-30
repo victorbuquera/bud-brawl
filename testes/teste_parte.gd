@@ -46,6 +46,7 @@ const PARTES := {
 		"estilingue": ["_testar_guardar"],
 		"noite": ["_testar_noite", "_testar_tempo_da_cidade"],
 		"banquinho": ["_testar_banquinho"],
+		"parquinho": ["_testar_parquinho"],
 		"skate": ["_testar_pista", "_testar_bowl", "_testar_skate", "_testar_skate_shop"],
 		"chao": ["_testar_chao"],
 		"basquete": ["_testar_basquete"],
