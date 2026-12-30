@@ -513,6 +513,9 @@ func _testar_poderes_e_fusoes() -> void:
 
 func _testar_eventos_novos() -> void:
 	jogo.reiniciar()
+	verificar("sem o Cadarço firme não há esquiva", not jogo.jogador.esquivar())
+	jogo.progresso.niveis["esquiva"] = 4
+	jogo.reiniciar()
 	jogo.set_process(false)
 	var antes := jogo.jogador.plano()
 	jogo.controle.esquivar = true
@@ -1648,7 +1651,7 @@ func _testar_preguica_e_paranoia() -> void:
 	jogo._protegido = 0.0
 	vida = jogo.vida
 	jogo.morder(1)
-	verificar("e morde mais forte", is_equal_approx(vida - jogo.vida, 4.0 * (1.0 + Principal.APERTO_MORDIDA * 5.0)))
+	verificar("e morde mais forte", is_equal_approx(vida - jogo.vida, (Principal.MORDIDA + Principal.MORDIDA_POR_BOCA) * (1.0 + Principal.APERTO_MORDIDA * 5.0)))
 	jogo._apertar()
 	verificar("um aviso marca a virada", jogo._apertou)
 
@@ -1996,6 +1999,7 @@ func _testar_vento(passeio: Passeio) -> void:
 	jogo.sons.tocados.clear()
 	jogo.jogador.position = Vector3(0, 0, 0)
 	jogo.jogador.recarga = 0.0
+	jogo.jogador.cabem = 1
 	jogo.controle.esquivar = true
 	for i in 240:
 		jogo._andar(1.0 / 60)

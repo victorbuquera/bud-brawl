@@ -67,7 +67,7 @@ Ao ir para segundo plano, `_notification()` pausa e `_anotar_partida()` grava os
 
 **Onde fica o estado.** Vida, nível, bônus, poderes e relógios: `Principal`. Inimigos, tiros, gemas, ouro, experiência e abates: C++, lidos por `horda.ouro()`, `horda.experiencia()` e `horda.abates()`. O que passa de uma partida para outra: `progresso.gd`.
 
-**O aperto.** Depois de `APERTO_COMECA`, `Principal._apertar()` aumenta a vida e o passo de quem nasce, e `morder()` aumenta o dano, pelos minutos passados. Vida de inimigo novo sai sempre de `vida_da_horda()`, não de `vida_do_inimigo()`, que só conta o nível. Os números foram escolhidos com um robô jogando sozinho: com melhorias, uma boa partida dura uns 8 a 10 minutos.
+**O aperto.** Depois de `APERTO_COMECA`, `Principal._apertar()` aumenta a vida e o passo de quem nasce, e `morder()` aumenta o dano, pelos minutos passados. Vida de inimigo novo sai sempre de `vida_da_horda()`, não de `vida_do_inimigo()`, que só conta o nível. Os números de hoje vieram de cálculo, para o jogo ficar mais difícil, e ainda não foram medidos jogando. A horda comum anda `PASSO_DA_HORDA` vezes o passo do C++, e a esquiva da partida vem do Cadarço firme (`RECARGA_POR_NIVEL`, `ARRANCADA_POR_NIVEL`).
 
 **Fim da partida.** `morder()` ou `encerrar()` chamam `_acabar()`, que chama `progresso.fechar_partida()` com o ouro e o tempo. Passa também a experiência colhida e as entregas, que viram colheita para o prédio, e a tela do fim mostra quanto foi guardado.
 
