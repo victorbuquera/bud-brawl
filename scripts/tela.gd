@@ -157,6 +157,7 @@ func _montar_topo(coluna: Control) -> void:
 	_botao_teste.toggle_mode = true
 	_botao_teste.toggled.connect(func(l: bool) -> void: teste_pedido.emit(l))
 	_botao(_botao_som, "")
+	_botao_som.icon = preload("res://icones/engrenagem.svg")
 	_botao_som.custom_minimum_size = Vector2(44, 40)
 	_botao_som.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_botao_som.add_theme_constant_override("icon_max_width", 26)
@@ -310,20 +311,16 @@ func avisar(texto: String, icone: Texture2D = null, cor := Color("7a5cb5")) -> v
 	_faixa.add_theme_stylebox_override("panel", caixa(Color(FUNDO, 0.94), cor, 3, 18, 12))
 
 
-## O alto-falante que abre o menu de som, nas três telas.
+## A engrenagem que abre as Opções, na loja e na cidade.
 static func botao_de_som(ao_clicar: Callable) -> Button:
 	var b := Button.new()
 	_botao(b, "")
-	b.icon = preload("res://icones/som.svg")
+	b.icon = preload("res://icones/engrenagem.svg")
 	b.custom_minimum_size = Vector2(52, 48)
 	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b.add_theme_constant_override("icon_max_width", 28)
 	b.pressed.connect(ao_clicar)
 	return b
-
-
-func mostrar_som(ligado: bool) -> void:
-	_botao_som.icon = preload("res://icones/som.svg") if ligado else preload("res://icones/mudo.svg")
 
 
 func mostrar_teste(ligado: bool) -> void:
@@ -539,8 +536,8 @@ func _montar_pausa() -> void:
 	_botao_da_loja.pressed.connect(func() -> void: loja_na_pausa_pedida.emit())
 	coluna.add_child(_botao_da_loja)
 	var som := Button.new()
-	_botao(som, "Som")
-	som.icon = preload("res://icones/som.svg")
+	_botao(som, "Opções")
+	som.icon = preload("res://icones/engrenagem.svg")
 	som.add_theme_constant_override("icon_max_width", 32)
 	som.custom_minimum_size.y = 64
 	som.add_theme_font_size_override("font_size", 24)

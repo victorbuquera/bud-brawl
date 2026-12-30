@@ -168,6 +168,8 @@ func _init(tema: Theme) -> void:
 	visibility_changed.connect(func() -> void:
 		if is_inside_tree():
 			get_viewport().disable_3d = visible)
+	# Trocar de jogo com a loja aberta recarrega a cena, mas a janela é a mesma.
+	tree_entered.connect(func() -> void: get_viewport().disable_3d = visible)
 
 
 ## `no_meio`: aberta pela pausa, com a partida esperando lá fora.

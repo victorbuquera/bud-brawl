@@ -189,7 +189,6 @@ func _ready() -> void:
 	tela.encerrar_pedido.connect(encerrar)
 	tela.som_pedido.connect(abrir_menu_som)
 	tela.loja.som_pedido.connect(abrir_menu_som)
-	tela.mostrar_som(sons.ligado)
 	tela.loja_na_pausa_pedida.connect(_abrir_loja_na_pausa)
 	tela.loja_pedida.connect(func() -> void: tela.loja.abrir(progresso))
 	tela.loja.clima = clima
@@ -714,7 +713,6 @@ func abrir_menu_som() -> void:
 
 
 func _fechou_o_som() -> void:
-	tela.mostrar_som(sons.ligado)
 	if _pausou_pelo_som:
 		_pausou_pelo_som = false
 		continuar()

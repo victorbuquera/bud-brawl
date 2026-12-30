@@ -27,7 +27,7 @@ Os peixes e os bônus deles ficam em `pescaria.gd` (`PEIXES`, `BONUS`, `ORDEM`),
 
 ### Abrir, mexer e sair
 
-1. `loja.abrir(progresso, no_meio)` mostra a loja no térreo. Enquanto ela está visível, `Principal._process()` não avança o jogo e a janela principal fica com `disable_3d`. A `Vitrine` continua porque tem um `SubViewport` com mundo próprio.
+1. `loja.abrir(progresso, no_meio)` mostra a loja no térreo. Enquanto ela está visível, `Principal._process()` não avança o jogo e a janela principal fica com `disable_3d`. A janela sobrevive à troca de jogo salvo, por isso a loja acerta esse valor também ao nascer. A `Vitrine` continua porque tem um `SubViewport` com mundo próprio.
 2. `_ir()` escolhe o andar e a sala. `_refazer()` apaga `_lista` e monta tudo de novo a partir do `Progresso`. A loja não guarda cópia dos dados.
 3. Um botão chama uma função do `Progresso` que devolve `bool` e já grava. O resultado passa por `_tentar(deu, som, chave, vaso)`: toca o som pelo sinal `mexeu`, refaz a lista e faz o móvel ou o vaso pular em `Vitrine.festejar()`.
 4. `_sair()` emite `porta_aberta`. Em `Principal`, isso leva a `reiniciar()` ou, se o jogo está pausado, a `_voltar_da_loja()`. "Passear" emite `passeio_pedido`.

@@ -76,6 +76,7 @@ func _rodar() -> void:
 	verificar("a lista mostra o jogo de agora e dois vazios", jogo.menu_saves.visible and _botao(jogo.menu_saves, "Começar", 1) != null and _botao(jogo.menu_saves, "Começar", 2) == null and _botao(jogo.menu_saves, "Apagar") == null)
 	jogo = await _trocar(_botao(jogo.menu_saves, "Começar"))
 	verificar("começar um novo abre do zero", Saves.atual() == 1 and jogo.progresso.ouro == 0 and jogo.progresso.predio.andares == 1 and not jogo.progresso.ja_saiu() and not jogo.tela.loja.visible)
+	verificar("e a cidade aparece, mesmo vindo de dentro da loja", not root.disable_3d)
 	verificar("e o antigo continua inteiro", Saves.resumo(0).ouro == 777 and Saves.resumo(0).nome == "Folha Feliz")
 	await esperar(1.5)
 	verificar("o jogo novo já anda", jogo._tempo > 0.0 and not jogo.pausado)
