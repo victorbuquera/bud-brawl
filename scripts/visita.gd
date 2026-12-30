@@ -129,7 +129,7 @@ func chamar(g: Dictionary, banco: Vector3, de_lado: bool, frente: float) -> void
 	# Ao lado, no comprido do banco, chegando de fora.
 	# No banco atravessado ele senta atrás, para não tampar o Bud.
 	_lado = Vector3.FORWARD if de_lado else Vector3.RIGHT
-	_lugar = banco + _lado * AO_LADO
+	_lugar = banco + _lado * AO_LADO + Vector3(sin(frente), 0, cos(frente)) * Banquinho.AVANCA
 	_inicio = _lugar + _lado * DE_ONDE
 	_t = 0.0
 	fase = Fase.CHEGANDO
@@ -269,7 +269,7 @@ func avancar(dt: float) -> void:
 			ritmo = DE_ONDE / PASSOS if k < 1.0 else 0.0
 			if k >= 1.0:
 				_boneco.rotation.y = _frente
-				_boneco.sentar(true)
+				_boneco.sentar(true, false, true)
 				fase = Fase.PEDINDO
 				passeio.jogo.sons.tocar("pouso", 0.9, -6.0)
 				_mostrar("%s\n\n%s" % [quem.chega, PERGUNTA], [["Salvar", salvar], ["Hoje não", negar]])

@@ -36,6 +36,10 @@ const PONTA := Vector2(0.27, 0.46)
 const QUADRIL_NO_BANCO := 0.82
 const PE_SENTADO := Vector3(0.27, 0.05, 0.62)
 const MAO_NO_JOELHO := Vector3(0.36, 1.0, 0.5)
+## No banco da rua, de assento grosso, o quadril encosta em cima dele e os pés
+## ficam pendurados além da beirada, para a perna não passar por dentro.
+const QUADRIL_NO_ASSENTO := 0.68
+const PE_NO_ASSENTO := Vector3(0.27, 0.28, 0.4)
 ## A boca, no desenho do corpo: o repouso do osso da cabeça é torto e a poria
 ## fora do lugar.
 const BOCA := Vector3(0, 2.36, 0.54)
@@ -108,6 +112,7 @@ var _tinta_do_olho := Malha.material()
 var _estilo := -1
 var sentado := false
 var tragada := 0.0
+var _de_rua := false
 var _no_banco := 0.0
 ## Sentado, cabeceia até acordar.
 var dormindo := false
@@ -549,7 +554,9 @@ func por_oculos(estilo: int) -> void:
 		avermelhar(0.0)
 
 
-func sentar(sim: bool, ja := false) -> void:
+func sentar(sim: bool, ja := false, de_rua := false) -> void:
+	if sim:
+		_de_rua = de_rua
 	sentado = sim
 	tragada = 0.0
 	fumada.isqueiro = 0.0
@@ -579,7 +586,7 @@ func _sentar(dt: float) -> void:
 		return
 	var peso := smoothstep(0.0, 1.0, _no_banco)
 	var bacia: int = _ossos["Body_2"]
-	var desce := _esqueleto.get_bone_global_pose(_ossos["UpperLeg.L"]).origin.y - QUADRIL_NO_BANCO
+	var desce := _esqueleto.get_bone_global_pose(_ossos["UpperLeg.L"]).origin.y - (QUADRIL_NO_ASSENTO if _de_rua else QUADRIL_NO_BANCO)
 	_esqueleto.set_bone_pose_position(bacia, _esqueleto.get_bone_pose_position(bacia) + _para_o_osso(bacia, Vector3(0, -desce * peso, 0)))
 	_deitar(brinca.deita * peso)
 	if fumada.sopra > 0.0:
@@ -592,10 +599,10 @@ func _sentar(dt: float) -> void:
 	var ponta := boca_agora + rumo * _comprido()
 	for lado: String in ["R", "L"]:
 		var s := Vector3(1.0 if lado == "L" else -1.0, 1, 1)
-		_levar_pe(lado, PE_SENTADO.lerp(brinca.pe, brinca.pes) * s, peso)
+		_levar_pe(lado, (PE_NO_ASSENTO if _de_rua else PE_SENTADO).lerp(brinca.pe, brinca.pes) * s, peso)
 		if lado == "R" and _guarda < 1.0:
 			continue
-		var alvo := MAO_NO_JOELHO * s
+		var alvo := MAO_NO_JOELHO * s + (Vector3(0, -0.16, -0.04) if _de_rua else Vector3.ZERO)
 		var jeito := Basis()
 		if lado == "R":
 			var na_boca := _mao_assim(rumo, Vector3(0.15, 1, 0))
@@ -614,7 +621,7 @@ func _sentar(dt: float) -> void:
 		if bola > 0.0:
 			# Os dedos vão e vêm, uma mão ao contrário da outra.
 			var vai := sin(_respira * 24.0) * s.x * smoothstep(0.1, 0.3, fumada.enrolado)
-			var junto := NA_BOLA + Vector3(s.x * 0.36, -0.17 + 0.03 * vai, -0.16 + 0.025 * vai)
+			var junto := _onde_bola() + Vector3(s.x * 0.36, -0.17 + 0.03 * vai, -0.16 + 0.025 * vai)
 			alvo = alvo.lerp(junto, bola)
 			jeito = jeito.orthonormalized().slerp(_mao_assim(Vector3(s.x * 0.5, -0.2, 1), Vector3(-s.x * 0.7, 0.55, 0.45)), bola)
 		alvo = alvo.lerp(brinca.mao * s, brinca.maos)
@@ -627,6 +634,10 @@ func _sentar(dt: float) -> void:
 	_segurar()
 	_conviver(dt)
 	_cochilar(dt)
+
+
+func _onde_bola() -> Vector3:
+	return NA_BOLA + Vector3(0, QUADRIL_NO_ASSENTO - QUADRIL_NO_BANCO if _de_rua else 0.0, 0)
 
 
 ## Inclina as costas a partir da cintura; o pescoço devolve parte do olhar.
@@ -768,7 +779,7 @@ func _bolar() -> void:
 	if bola <= 0.0:
 		return
 	var treme := sin(_respira * 24.0) * smoothstep(0.1, 0.3, feito)
-	var onde := NA_BOLA + Vector3(0, 0.012 * treme, 0)
+	var onde := _onde_bola() + Vector3(0, 0.012 * treme, 0)
 	var tela := _camera()
 	# A seda vai fechando de baixo para cima até virar canudo.
 	var aberta := 1.0 - 0.75 * smoothstep(0.25, 0.7, feito)
