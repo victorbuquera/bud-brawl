@@ -23,12 +23,21 @@ const CASA := 0.5
 const TURMA := 10
 ## Depois dos de `Quem` vêm os de `Amigos.GENTE`.
 const AMIGOS := 4
+## Daqui para cima, quem fala é um dos `moradores`.
+const MORADORES := 100
 ## Reciclagem e Caixa d'água.
 const QUADRA_DA_PECA: Array[int] = [1, 3]
 const BALCAO_DO_PASTEL := Vector3(29.7, 0, 9.4)
 
 var jogo: Principal
 var vizinhos: Array[Vizinho] = []
+## Os de `Moradores.GENTE` que ainda não são vizinhos, pela chave.
+var moradores := {}
+## Onde começa, em `_obstaculos`, o retângulo de cada um dos `moradores`.
+var _obstaculo_dos_moradores := 0
+## Onde cada um dos `vizinhos` fica de dia.
+var _lugares: Array[Vector3] = []
+var _xadrez := MeshInstance3D.new()
 ## Só é montado no primeiro passeio, para não atrasar a abertura do jogo.
 var bairro: Bairro
 var figurantes: Array[Figurante] = []
@@ -137,6 +146,20 @@ func _ready() -> void:
 	barracas.material_override = Malha.material()
 	barracas.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(barracas)
+	_lugares.assign(lugares)
+	_xadrez.mesh = Moradores.xadrez()
+	_xadrez.material_override = Malha.material()
+	_xadrez.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_xadrez.position = Moradores.XADREZ
+	add_child(_xadrez)
+	_obstaculo_dos_moradores = _obstaculos.size()
+	for g in Moradores.GENTE:
+		if g.has("modelo"):
+			var v := Vizinho.new(g.nome, null, g.modelo, g.cores)
+			v.na_cabeca(Moradores.enfeite(g.chave))
+			add_child(v)
+			moradores[g.chave] = v
+			_obstaculos.append(Rect2())
 	add_child(rolagem)
 	add_child(_nuvens)
 	_montar_tela()
@@ -728,12 +751,12 @@ func comecar() -> void:
 	viatura.vir(jogo.progresso.cidade.ronda, jogo.progresso.cidade.blitz)
 	(figurantes[0] as Cachorro).nome = jogo.progresso.predio.nome_cachorro
 	(figurantes[0] as Cachorro).vir(not jogo.progresso.cidade.cavou)
-	jogo.horda.definir_obstaculos(_paredes())
+	_seguir_rotina()
 	jogo.jogador.limite_sul = Bairro.FIM
 	jogo.jogador.position = CHEGADA
 	jogo.jogador.rotation.y = 0.0
 	jogo.jogador.pressa = PASSADA
-	for v in vizinhos:
+	for v: Vizinho in vizinhos + moradores.values():
 		v.acordar()
 	for lado: String in ["left", "right", "bottom"]:
 		_margem.add_theme_constant_override("margin_" + lado, 12)
@@ -768,7 +791,7 @@ func terminar() -> void:
 	jogo.controle.area_guardar = Rect2()
 	jogo.jogador.guardar(false, true)
 	jogo.clima.limpar()
-	for v in vizinhos:
+	for v: Vizinho in vizinhos + moradores.values():
 		v.dormir()
 	jogo.jogador.pulando = false
 	jogo.controle.area_esquiva = Rect2()
@@ -790,6 +813,7 @@ func avancar(dt: float) -> void:
 	bairro.acender(jogo.clima.escuro)
 	if jogo.clima.parte() != _parte:
 		_parte = jogo.clima.parte()
+		_seguir_rotina()
 		avisar(["Amanheceu!", "Caiu a tarde!", "Anoiteceu!\nA carpa colorida aparece no lago."][_parte], preload("res://icones/lua.svg") if _parte == Clima.Parte.NOITE else preload("res://icones/sol.svg"))
 	elif virou:
 		_virar_tempo()
@@ -829,8 +853,13 @@ func avancar(dt: float) -> void:
 	_perto = -1
 	for i in vizinhos.size():
 		vizinhos[i].avancar(dt, onde, tem_novidade(i))
-		if onde.distance_to(vizinhos[i].position) < Vizinho.ALCANCE:
+		if vizinhos[i].visible and onde.distance_to(vizinhos[i].position) < Vizinho.ALCANCE:
 			_perto = i
+	for i in moradores.size():
+		var morador: Vizinho = moradores.values()[i]
+		morador.avancar(dt, onde, false)
+		if morador.visible and onde.distance_to(morador.position) < Vizinho.ALCANCE:
+			_perto = MORADORES + i
 	if _perto < 0 and piquenique.perto_de() >= 0:
 		_perto = TURMA + piquenique.perto_de()
 	_lanche = ""
@@ -905,6 +934,28 @@ func _soar_o_chao() -> void:
 
 func _paredes() -> Array[Rect2]:
 	return bairro.obstaculos + _obstaculos
+
+
+## Leva a Dona Cida, os moradores e quem sai à noite para o lugar desta hora.
+func _seguir_rotina() -> void:
+	var parte := jogo.clima.parte()
+	var noite := parte == Clima.Parte.NOITE
+	_xadrez.visible = noite
+	var saem := { Quem.ZE: "ze", Quem.CAIO: "caio", AMIGOS: "tonho", AMIGOS + 1: "lila" }
+	for quem: int in saem:
+		_por(vizinhos[quem], Moradores.NOITE[saem[quem]] if noite else _lugares[quem], quem)
+	_por(vizinhos[Quem.CIDA], Moradores.PONTOS.cida[parte], Quem.CIDA)
+	var i := _obstaculo_dos_moradores
+	for chave: String in moradores:
+		_por(moradores[chave], Moradores.PONTOS[chave][parte], i)
+		i += 1
+	jogo.horda.definir_obstaculos(_paredes())
+
+
+func _por(quem: Vizinho, onde: Vector3, obstaculo: int) -> void:
+	quem.visible = onde != Moradores.FORA
+	quem.position = onde
+	_obstaculos[obstaculo] = Rect2(onde.x - 0.35, onde.z - 0.35, 0.7, 0.7) if quem.visible else Rect2()
 
 
 ## Altura do cenário em cada quadradinho do mapa, tirada das próprias malhas.
@@ -1013,6 +1064,8 @@ func _unhandled_key_input(evento: InputEvent) -> void:
 
 
 func _nome_de(quem: int) -> String:
+	if quem >= MORADORES:
+		return moradores.values()[quem - MORADORES].nome
 	return vizinhos[quem].nome if quem < TURMA else Piquenique.NOMES[quem - TURMA]
 
 
@@ -1108,6 +1161,9 @@ func tem_novidade(quem: int) -> bool:
 
 ## Cada conversa: fala, o que se dá e o que se recebe, e o botão do negócio.
 func _assunto(quem: int) -> Dictionary:
+	if quem >= MORADORES:
+		var chave: String = moradores.keys()[quem - MORADORES]
+		return { "fala": Moradores.GENTE.filter(func(g: Dictionary) -> bool: return g.chave == chave)[0].fala }
 	if quem >= TURMA:
 		return piquenique.assunto(quem - TURMA)
 	var p := jogo.progresso
@@ -1311,7 +1367,7 @@ func _mostrar() -> void:
 	_painel.custom_minimum_size.x = minf(1040.0 if a.get("itens", []).size() > 1 else 560.0, get_viewport().get_visible_rect().size.x - 24.0)
 	Tela._esvaziar(_conversa)
 	var alto := HBoxContainer.new()
-	alto.add_child(Tela._imagem(vizinhos[falando].icone if falando < TURMA else preload("res://icones/baseado.svg"), 40))
+	alto.add_child(Tela._imagem(vizinhos[falando].icone if falando < TURMA else preload("res://icones/coracao.svg") if falando >= MORADORES else preload("res://icones/baseado.svg"), 40))
 	var nome := Loja._rotulo(_nome_de(falando), 27, Tela.OURO)
 	nome.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	alto.add_child(nome)
@@ -1407,7 +1463,7 @@ class Setas:
 		_postas.clear()
 		for i in passeio.vizinhos.size():
 			# Dos amigos, só quem já espera a missão, para não encher a beira.
-			if i < AMIGOS or passeio.jogo.progresso.missao_pronta(i - AMIGOS):
+			if passeio.vizinhos[i].visible and (i < AMIGOS or passeio.jogo.progresso.missao_pronta(i - AMIGOS)):
 				_apontar(passeio.vizinhos[i].position, passeio.vizinhos[i].icone)
 		_apontar(PORTA, preload("res://icones/flor.svg"))
 
