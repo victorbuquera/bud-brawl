@@ -15,6 +15,10 @@ Exporte sempre nessas pastas. `pc-novo`, `pc-proxima` e `windows` são versões 
 
 Feche o jogo e abra `Gerar versao de PC.bat`, na pasta do projeto. Ele chama o `exportar.ps1`, que compila o C++ e gera `exportado/pc/`; a janela fica aberta no fim com o resultado. Leva a pasta como está, com o que ainda não foi salvo no Git.
 
+## Só o APK, com dois cliques
+
+Abra `Gerar APK.bat`, na pasta do projeto. Ele chama `exportar.ps1 -SoApk`, que confere se falta algo no computador, compila o C++ e gera `exportado/android/BudBrawl.apk`, sem mexer na versão de PC. O jogo pode ficar aberto. O APK antigo só é trocado depois que a assinatura do novo é conferida. Leva a pasta como está, igual ao da versão de PC.
+
 ## Número da versão
 
 Mora só em `config/version`, no `project.godot`. O menu Opções, a versão de PC e o APK (`version/name` vazio no `export_presets.cfg`) leem dali. Sobe um a cada leva de novidades (0.1, 0.2...), e a 1.0 é o lançamento. A 0.1 é a versão antiga que o Victor mandou para os amigos, sem número na tela; a 0.2 é a primeira que mostra.
