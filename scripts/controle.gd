@@ -113,7 +113,8 @@ func _unhandled_input(evento: InputEvent) -> void:
 		_apertar(evento.index, evento.position, evento.pressed)
 	elif evento is InputEventScreenDrag:
 		# Um dedo que ficou apoiado durante a escolha volta a mandar ao se mexer.
-		if _dedo == SEM_DEDO:
+		# O do botão de ataque, não: ele continua cortando.
+		if _dedo == SEM_DEDO and evento.index != _dedo_ataque:
 			_apertar(evento.index, evento.position, true)
 		_mover(evento.index, evento.position)
 	elif evento is InputEventMouse and not _veio_do_toque(evento):
@@ -165,6 +166,9 @@ func atualizar() -> void:
 	_ultimo_quadro = Time.get_ticks_usec() / 1000000.0
 	# Soltar em cima de um botão da tela não chega ao _unhandled_input.
 	atirando = atirando and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	# O dedo que atravessou uma carta ou a pausa no botão volta a cortar.
+	if _dedo_ataque != SEM_DEDO:
+		atacando = com_ataque
 	if _dedo == DEDO_DO_MOUSE and not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
 		_apertar(DEDO_DO_MOUSE, Vector2.ZERO, false)
 	if _puxando == DEDO_ESQUERDO and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
@@ -185,7 +189,6 @@ func soltar() -> void:
 	atirando = false
 	atacando = false
 	atacou = false
-	_dedo_ataque = SEM_DEDO
 	esquivar = false
 	golpes = [false, false]
 	trocar_skate = false
@@ -198,6 +201,8 @@ func soltar() -> void:
 func _notification(aviso: int) -> void:
 	if aviso == NOTIFICATION_APPLICATION_FOCUS_OUT or aviso == NOTIFICATION_APPLICATION_PAUSED:
 		soltar()
+		# Fora do jogo, o aviso de que o dedo saiu pode não chegar.
+		_dedo_ataque = SEM_DEDO
 
 
 func _apertar(dedo: int, posicao: Vector2, apertado: bool) -> void:
@@ -281,6 +286,14 @@ func _guiar() -> Vector2:
 		return _arrasto
 	# Dedo parado não manda evento, mas também conta tempo.
 	_anotar(_onde)
+	if com_ataque:
+		# Na partida o tranco só pede o avanço: o rumo é sempre o do dedo, para
+		# dar para fugir de repente.
+		if not _armado and _percorreu(0.1) < _tranco() * 0.15:
+			_armado = true
+			_rastro.clear()
+			_anotar(_onde)
+		return _arrasto
 	if not _armado:
 		var sossegou := _percorreu(0.1) < _tranco() * 0.15
 		if not sossegou and agora < _preso_ate:

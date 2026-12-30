@@ -1,9 +1,12 @@
 class_name Cortes
 extends Node3D
-## O que o fininho do Seda deixa no ar: o rastro atrás da lâmina, os riscos em
-## quem é cortado e as duas metades de quem cai.
+## O que o fininho do Seda deixa no ar: o rastro de fumaça atrás da lâmina, os
+## tufos, os riscos em quem é cortado e as duas metades de quem cai.
 
-const DURA_RASTRO := 0.13
+const DURA_RASTRO := 0.3
+## Quanto a fumaça do rastro sobe antes de sumir.
+const SOBE := 0.5
+const TUFOS := 16
 const RISCOS := 24
 const DURA_RISCO := 0.16
 const METADES := 24
@@ -20,13 +23,19 @@ var _voo: Array[Dictionary] = []
 var _proxima_metade := 0
 ## As duas metades de cada tipo de salgadinho, cortadas uma vez só.
 var _cortadas := {}
-var cor := Color(0.75, 0.93, 1.0)
+## Com o Fininho aceso, a fumaça sai alaranjada.
+var acesa := false
+var _tufos: Array[MeshInstance3D] = []
+var _bafos: Array[Dictionary] = []
+var _proximo_tufo := 0
 
 
 func _init() -> void:
 	var no := MeshInstance3D.new()
 	no.mesh = _rastro
-	no.material_override = _luz()
+	var fumaca := _luz()
+	fumaca.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
+	no.material_override = fumaca
 	no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# O rastro é refeito todo quadro: uma caixa fixa evita ele sumir da vista.
 	no.custom_aabb = AABB(Vector3(-40, -1, -40), Vector3(80, 6, 80))
@@ -41,6 +50,23 @@ func _init() -> void:
 		add_child(r)
 		_riscos.append(r)
 		_idade_risco.append(DURA_RISCO)
+	var placa := PlaneMesh.new()
+	placa.size = Vector2(2, 2)
+	for i in TUFOS:
+		var t := MeshInstance3D.new()
+		var bafo := ShaderMaterial.new()
+		bafo.shader = preload("res://shaders/fumaca.gdshader")
+		bafo.set_shader_parameter("cor", Color("fff6e2"))
+		bafo.set_shader_parameter("sombra", Color("d8cdb8"))
+		bafo.set_shader_parameter("semente", i * 3.7)
+		bafo.set_shader_parameter("beirada", 2.2)
+		t.mesh = placa
+		t.material_override = bafo
+		t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		t.hide()
+		add_child(t)
+		_tufos.append(t)
+		_bafos.append({})
 	var material := Malha.material(1.0)
 	for i in METADES:
 		var m := MeshInstance3D.new()
@@ -73,6 +99,17 @@ static func _malha_do_risco() -> ArrayMesh:
 ## Mais uma posição da lâmina; `centro` é em volta de quem ela gira.
 func lamina(pe: Vector3, ponta: Vector3) -> void:
 	_marcas.append([pe, ponta, 0.0])
+
+
+## Um bafo de fumaça, que anda, cresce e some.
+func tufo(onde: Vector3, raio: float, dura: float, indo := Vector3.ZERO) -> void:
+	var t := _tufos[_proximo_tufo]
+	_bafos[_proximo_tufo] = { "raio": raio, "dura": dura, "idade": 0.0, "indo": indo }
+	_proximo_tufo = (_proximo_tufo + 1) % TUFOS
+	t.position = onde
+	t.rotation.y = randf() * TAU
+	t.scale = Vector3.ONE * raio * 0.5
+	t.show()
 
 
 ## O traço de um corte em cima de quem levou.
@@ -134,6 +171,16 @@ func avancar(dt: float, centro: Vector3) -> void:
 	while not _marcas.is_empty() and _marcas[0][2] > DURA_RASTRO:
 		_marcas.pop_front()
 	_desenhar(centro)
+	for i in TUFOS:
+		if not _tufos[i].visible:
+			continue
+		var b := _bafos[i]
+		b.idade += dt
+		var k: float = b.idade / b.dura
+		_tufos[i].position += (b.indo + Vector3.UP * 0.6) * dt * maxf(0.0, 1.0 - k)
+		_tufos[i].scale = Vector3.ONE * b.raio * (0.5 + 0.9 * sqrt(k))
+		(_tufos[i].material_override as ShaderMaterial).set_shader_parameter("forca", 1.5 * maxf(0.0, 1.0 - k))
+		_tufos[i].visible = k < 1.0
 	for i in RISCOS:
 		if not _riscos[i].visible:
 			continue
@@ -162,22 +209,55 @@ func _desenhar(centro: Vector3) -> void:
 	_rastro.clear_surfaces()
 	if _marcas.size() < 2:
 		return
+	var marcas := _alisar(centro)
 	_rastro.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in _marcas.size() - 1:
-		var a := _marcas[i]
-		var b := _marcas[i + 1]
+	for i in marcas.size() - 1:
+		var a := marcas[i]
+		var b := marcas[i + 1]
 		var antes := [a[0], a[1], a[2]]
-		for k in range(1, 5):
-			var t := k / 4.0
+		var partes := 6
+		for k in range(1, partes + 1):
+			var t := k / float(partes)
 			var agora := [_arco(a[0], b[0], centro, t), _arco(a[1], b[1], centro, t), lerpf(a[2], b[2], t)]
-			var f0: float = 1.0 - antes[2] / DURA_RASTRO
-			var f1: float = 1.0 - agora[2] / DURA_RASTRO
-			var pe0 := Color(cor, 0.0)
-			for par: Array in [[antes[0], pe0], [antes[1], Color(cor, f0)], [agora[1], Color(cor, f1)], [antes[0], pe0], [agora[1], Color(cor, f1)], [agora[0], pe0]]:
-				_rastro.surface_set_color(par[1])
-				_rastro.surface_add_vertex(par[0])
+			var a0 := _faixa(antes)
+			var a1 := _faixa(agora)
+			for q in a0.size() - 1:
+				for par: Array in [a0[q], a0[q + 1], a1[q + 1], a0[q], a1[q + 1], a1[q]]:
+					_rastro.surface_set_color(par[1])
+					_rastro.surface_add_vertex(par[0])
 			antes = agora
 	_rastro.surface_end()
+
+
+## As marcas com a distância e a altura da ponta suavizadas, porque a mão avança e
+## recua no meio do golpe. A última fica como está, colada na espada.
+func _alisar(centro: Vector3) -> Array[Array]:
+	var marcas: Array[Array] = []
+	for marca in _marcas:
+		var ponta: Vector3 = marca[1] - centro
+		marcas.append([marca[0], marca[1], marca[2], Vector2(Vector2(ponta.x, ponta.z).length(), ponta.y)])
+	for vez in 3:
+		var antes: Vector2 = marcas[0][3]
+		for i in range(1, marcas.size() - 1):
+			var meio: Vector2 = marcas[i][3]
+			marcas[i][3] = (antes + meio * 2.0 + marcas[i + 1][3]) / 4.0
+			antes = meio
+	for i in range(1, marcas.size() - 1):
+		var rumo: Vector3 = marcas[i][1] - centro
+		var no_chao := Vector2(rumo.x, rumo.z).normalized() * (marcas[i][3] as Vector2).x
+		marcas[i][1] = centro + Vector3(no_chao.x, (marcas[i][3] as Vector2).y, no_chao.y)
+	return marcas
+
+
+## Do pé à ponta: nada, fumaça creme que sobe, e a beirada em brasa enquanto é nova.
+func _faixa(marca: Array) -> Array[Array]:
+	var k := clampf(marca[2] / DURA_RASTRO, 0.0, 1.0)
+	var pe: Vector3 = marca[0]
+	var ponta: Vector3 = marca[1]
+	var sobe := Vector3.UP * SOBE * k
+	var fumaca := Color(Color(1.0, 0.74, 0.42) if acesa else Color(1.0, 0.96, 0.86), 0.8 * (1.0 - k))
+	return [[pe.lerp(ponta, 0.15) + sobe, Color(fumaca, 0.0)], [pe.lerp(ponta, 0.62) + sobe, fumaca],
+		[pe.lerp(ponta, 0.9) + sobe * 0.6, fumaca], [ponta, Color(1.0, 0.5, 0.15, 0.95 * maxf(0.0, 1.0 - k * 2.2))]]
 
 
 static func _arco(de: Vector3, ate: Vector3, centro: Vector3, t: float) -> Vector3:

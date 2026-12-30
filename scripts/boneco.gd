@@ -1,6 +1,8 @@
 class_name Boneco
 extends Node3D
 
+## Tempo para sair de um golpe de corpo inteiro para a guarda ou para outro golpe.
+const EMENDA := 0.25
 const CENA := preload("res://modelos/personagem/casual.gltf")
 const ESCALA := 0.72
 ## Velocidade do pé no chão na animação de corrida, para ele não patinar.
@@ -101,12 +103,20 @@ var _corpo: MeshInstance3D
 var _outra: ArrayMesh
 var _pele: Skin
 var _chapeu: BoneAttachment3D
-## O que o Seda leva no corpo além do chapéu: cachecol e fininho nas costas.
+## O que o Seda leva no corpo: capuz, máscara, tênis, correia e a espada nas costas.
 var _enfeites: Array[BoneAttachment3D] = []
-var _cauda: MeshInstance3D
 var _nas_costas: MeshInstance3D
 ## O fininho na mão e o golpe em curso, de GolpesDeEspada.
 var _na_espada: MeshInstance3D
+## O comprimento da espada, que cresce com o nível.
+var _tamanho_da_espada := 1.0
+## Como o corpo estava no quadro anterior, para um golpe emendar no outro sem salto.
+var _antes := {}
+var _lamina := Vector3.UP
+var _emenda := 0.0
+## Para que lado está o fio, e a lâmina do quadro anterior.
+var _lado_do_fio := 1.0
+var _lamina_antes := Vector3.UP
 ## Do punho ao meio da palma, nas medidas do modelo.
 const MEIO_DA_PALMA := 0.12
 var _sacado := false
@@ -114,8 +124,6 @@ var _golpe := 0
 var _golpe_t := 0.0
 var _golpe_dura := 0.2
 var _postura := {}
-var _cauda_no_ar := 0.0
-var _vento := 0.0
 static var _prontas := {}
 var _solto := MeshInstance3D.new()
 ## Por cima dos olhos do desenho: o vermelho de quem fumou e os óculos escuros.
@@ -183,7 +191,7 @@ func montar(material: Material) -> void:
 	var esqueleto: Skeleton3D = corpo.get_parent()
 	_cena = cena
 	_esqueleto = esqueleto
-	for nome: String in ["UpperArm.L", "LowerArm.L", "Fist.L", "UpperArm.R", "LowerArm.R", "Fist.R", "Torso", "PoleTarget.L", "PoleTarget.R", "Body_2", "Abdomen", "Neck", "Head", "UpperLeg.L", "LowerLeg.L", "Foot.L", "UpperLeg.R", "LowerLeg.R", "Foot.R"]:
+	for nome: String in ["UpperArm.L", "LowerArm.L", "Fist.L", "UpperArm.R", "LowerArm.R", "Fist.R", "Torso", "PoleTarget.L", "PoleTarget.R", "Body_2", "Hips", "Abdomen", "Neck", "Head", "UpperLeg.L", "LowerLeg.L", "Foot.L", "UpperLeg.R", "LowerLeg.R", "Foot.R"]:
 		_ossos[nome] = esqueleto.find_bone(nome)
 	for lado: String in ["L", "R"]:
 		_canela[lado] = esqueleto.get_bone_global_rest(_ossos["LowerLeg." + lado]).affine_inverse() * esqueleto.get_bone_global_rest(_ossos["Foot." + lado]).origin
@@ -231,13 +239,6 @@ func avancar(dt: float, ritmo: float, mirando: bool) -> void:
 	_brincar(dt)
 	_balancar(dt, ritmo)
 	_esgrimir(dt)
-	if _cauda != null:
-		# Parado, o cachecol cai; correndo, voa atrás.
-		_cauda_no_ar = lerpf(_cauda_no_ar, _correndo, 1.0 - exp(-6.0 * dt))
-		_vento += dt * (3.0 + 9.0 * _cauda_no_ar)
-		var torce := Basis(Vector3.RIGHT, lerpf(-1.25, -0.15, _cauda_no_ar) + 0.12 * sin(_vento)) * Basis(Vector3.UP, 0.15 * sin(_vento * 0.7))
-		var junta := _esqueleto.get_bone_global_rest(_ossos["Neck"]).affine_inverse()
-		_cauda.transform = junta * Transform3D(torce, Vector3(0.14, 1.95, -0.28))
 
 
 ## O passo é o pé que estava no alto chegando ao chão: assim o som casa com a
@@ -382,7 +383,6 @@ func vestir(pessoa: Dictionary) -> void:
 	for enfeite in _enfeites:
 		enfeite.queue_free()
 	_enfeites.clear()
-	_cauda = null
 	_nas_costas = null
 	if _na_espada != null:
 		_na_espada.queue_free()
@@ -396,7 +396,7 @@ func vestir(pessoa: Dictionary) -> void:
 		if not _prontas.has(pessoa.chave):
 			var cena: Node = pessoa.modelo.instantiate()
 			var corpo: MeshInstance3D = cena.find_children("*", "MeshInstance3D", true, false)[0]
-			_prontas[pessoa.chave] = [Vizinho._pintar(corpo.mesh, pessoa.cores), corpo.skin]
+			_prontas[pessoa.chave] = [Vizinho._pintar(corpo.mesh, pessoa.cores, pessoa.get("roupa", {}), corpo.skin), corpo.skin]
 			cena.free()
 		_outra = _prontas[pessoa.chave][0]
 		_corpo.skin = _prontas[pessoa.chave][1]
@@ -442,34 +442,93 @@ func _prender(osso: String, malha: Mesh, onde: Transform3D) -> MeshInstance3D:
 	return no
 
 
-## Faixa de seda na testa, cachecol verde comprido e o fininho nas costas.
+## Ninja de rua: moletom de capuz, máscara, calça e tênis escuros, com o verde
+## só nos detalhes, e a espada nas costas.
 func _vestir_de_seda() -> void:
 	var verde := Color("46c48a")
-	var seda := Color("fbf6e6")
+	var pano := Color("4c586e")
+	var escuro := Color("1d2028")
+	var calca := Color("2a2e3a")
+	# A máscara é pintada no rosto, em vizinho.gd; aqui, só a dobra e a gola.
 	var m := Malha.new()
 	for i in 16:
 		var a := TAU * i / 16.0
 		var b := TAU * (i + 1) / 16.0
-		m.vara(Vector3(cos(a) * 0.53, 0, sin(a) * 0.57), Vector3(cos(b) * 0.53, 0, sin(b) * 0.57), 0.07, 0.07, 6, seda)
-	m.vara(Vector3(0, 0, -0.57), Vector3(-0.18, -0.5, -0.8), 0.08, 0.03, 4, seda)
-	_prender("Head", m.pronta(), Transform3D(Basis.IDENTITY, Vector3(0, 2.78, 0.02)))
+		m.vara(Vector3(sin(a) * 0.485, 2.41, cos(a) * 0.485), Vector3(sin(b) * 0.485, 2.41, cos(b) * 0.485), 0.03, 0.03, 5, escuro.lightened(0.05))
+		m.vara(Vector3(sin(a) * 0.25, 2.06, cos(a) * 0.25), Vector3(sin(b) * 0.25, 2.06, cos(b) * 0.25), 0.1, 0.1, 5, escuro)
+	_prender("Head", m.pronta(), Transform3D.IDENTITY)
 	m = Malha.new()
-	for i in 12:
-		var a := TAU * i / 12.0
-		var b := TAU * (i + 1) / 12.0
-		m.vara(Vector3(cos(a) * 0.3, 0, sin(a) * 0.3), Vector3(cos(b) * 0.3, 0, sin(b) * 0.3), 0.11, 0.11, 6, verde)
-	_prender("Neck", m.pronta(), Transform3D(Basis.IDENTITY, Vector3(0, 1.95, 0.02)))
+	# Capuz caído: um rolo de pano em volta da nuca, aberto na frente.
+	for i in 10:
+		var a := lerpf(0.55, TAU - 0.55, i / 10.0)
+		var b := lerpf(0.55, TAU - 0.55, (i + 1) / 10.0)
+		var gordo := func(x: float) -> float: return 0.09 + 0.1 * (0.5 - 0.5 * cos(x))
+		m.vara(Vector3(sin(a) * 0.4, -0.05, cos(a) * 0.38), Vector3(sin(b) * 0.4, -0.05, cos(b) * 0.38), gordo.call(a), gordo.call(b), 6, pano if i % 2 else pano.lightened(0.05))
+	m.bola(Vector3(0, -0.12, -0.46), Vector3(0.3, 0.2, 0.17), 8, 5, pano)
+	m.bola(Vector3(0, -0.01, -0.43), Vector3(0.2, 0.1, 0.12), 8, 4, verde.darkened(0.25))
+	_prender("Torso", m.pronta(), Transform3D(Basis.IDENTITY, Vector3(0, 1.93, 0.0)))
+	# Punhos e tênis.
+	for lado: String in ["L", "R"]:
+		var pe := Vector3(0.265 if lado == "L" else -0.265, 0, -0.03)
+		var punho := _repouso("Fist." + lado)
+		m = Malha.new()
+		m.vara(punho.lerp(_repouso("LowerArm." + lado), 0.2), punho, 0.14, 0.14, 8, escuro)
+		_calcar("LowerArm." + lado, m.pronta())
+		m = Malha.new()
+		m.caixa(Vector3(pe.x, 0.015, pe.z + 0.1), Vector3(0.3, 0.1, 0.56), Color("dfe3ea"))
+		m.caixa(Vector3(pe.x, 0.13, pe.z + 0.06), Vector3(0.27, 0.14, 0.46), escuro)
+		m.caixa(Vector3(pe.x, 0.13, pe.z + 0.1), Vector3(0.285, 0.05, 0.16), verde)
+		_calcar("Foot." + lado, m.pronta())
+	# Correia da espada, bolso do moletom e pochete.
 	m = Malha.new()
-	m.caixa(Vector3(0, 0, -0.55), Vector3(0.26, 0.07, 1.1), verde)
-	m.caixa(Vector3(0, 0, -1.2), Vector3(0.18, 0.06, 0.25), verde.darkened(0.15))
-	_cauda = _prender("Neck", m.pronta(), Transform3D(Basis.IDENTITY, Vector3(0.14, 1.95, -0.28)))
-	_nas_costas = _prender("Torso", Fininho.malha(), Transform3D(Basis(Vector3.BACK, 0.75).scaled(Vector3.ONE * 1.25), Vector3(0.45, 0.95, -0.5)))
+	m.vara(Vector3(-0.27, 1.86, 0.24), Vector3(0.24, 1.14, 0.38), 0.045, 0.045, 4, escuro)
+	m.caixa(Vector3(-0.02, 1.49, 0.365), Vector3(0.12, 0.1, 0.05), verde.darkened(0.2))
+	_prender("Torso", m.pronta(), Transform3D.IDENTITY)
+	m = Malha.new()
+	m.caixa(Vector3(0.34, 0.95, 0.12), Vector3(0.16, 0.24, 0.26), escuro)
+	m.caixa(Vector3(0.425, 1.0, 0.12), Vector3(0.02, 0.05, 0.2), verde.darkened(0.2))
+	_prender("Hips", m.pronta(), Transform3D.IDENTITY)
+	_nas_costas = _prender("Torso", Fininho.malha(), Transform3D.IDENTITY)
+	_tamanho_da_espada = 1.0
+	_embainhar()
 	_na_espada = MeshInstance3D.new()
 	_na_espada.mesh = Fininho.malha()
 	_na_espada.material_override = _corpo.material_override
 	_na_espada.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_na_espada.hide()
 	_esqueleto.add_child(_na_espada)
+
+
+## Onde o osso fica no desenho do corpo, de braços abertos. O repouso do
+## esqueleto é outra pose, a de corrida.
+func _repouso(osso: String) -> Vector3:
+	return _corpo.skin.get_bind_pose(_vinculo(_corpo.skin, osso)).affine_inverse().origin
+
+
+## Peça que veste o corpo, nas medidas do desenho dele.
+func _calcar(osso: String, malha: Mesh) -> void:
+	_prender(osso, malha, Transform3D.IDENTITY).transform = _corpo.skin.get_bind_pose(_vinculo(_corpo.skin, osso))
+
+
+## Mais comprida e, na metade disso, mais grossa; na mão e nas costas.
+func crescer_espada(tamanho: float) -> void:
+	if _nas_costas == null or tamanho == _tamanho_da_espada:
+		return
+	_tamanho_da_espada = tamanho
+	_embainhar()
+
+
+## Nas costas, o cabo fica acima do ombro direito e a lâmina desce, com o gume
+## para cima; quanto mais comprida, mais deitada, para não encostar no chão.
+func _embainhar() -> void:
+	var deita := lerpf(0.78, 1.1, clampf((_tamanho_da_espada - 1.0) / 0.5, 0.0, 1.0))
+	var onde := Transform3D(Basis(Vector3.BACK, deita + PI), Vector3(-0.52, 1.96, -0.64))
+	_nas_costas.transform = _esqueleto.get_bone_global_rest(_ossos["Torso"]).affine_inverse() * onde.scaled_local(_escala_da_espada() * 1.15)
+
+
+func _escala_da_espada() -> Vector3:
+	var grossa := 1.0 + (_tamanho_da_espada - 1.0) * 0.5
+	return Vector3(grossa, _tamanho_da_espada, grossa)
 
 
 func golpear(tipo: int, dura: float) -> void:
@@ -484,13 +543,15 @@ func sacar_fininho(sim: bool) -> void:
 	if sim and not _sacado:
 		_postura = {}
 	_sacado = sim
-	_nas_costas.visible = not sim
-	_na_espada.visible = sim
+	# Para a mão ela só passa em `_esgrimir()`, já na pose certa.
+	if not sim:
+		_nas_costas.show()
+		_na_espada.hide()
 
 
 func fio() -> Array[Vector3]:
-	if _na_espada == null:
-		return [global_position, global_position]
+	if _na_espada == null or not _na_espada.visible:
+		return []
 	var t := _na_espada.global_transform
 	return [t * Vector3(0, 0.4, 0), t * Vector3(0, 1.7, 0)]
 
@@ -511,11 +572,21 @@ func _fechar_no_cabo(lado: String, lamina: Vector3) -> Vector3:
 func _esgrimir(dt: float) -> void:
 	if not _sacado:
 		_cena.position.y = 0.0
+		_antes.clear()
+		_emenda = 0.0
 		return
 	if _golpe != GolpesDeEspada.Tipo.GUARDA:
 		_golpe_t += dt / _golpe_dura
 		if _golpe_t >= 1.0:
 			_golpe = GolpesDeEspada.Tipo.GUARDA
+	var inteira := PosesDeEspada.pose(_golpe, _golpe_t)
+	if not inteira.is_empty():
+		_mover_o_corpo(inteira)
+		_emendar(inteira.lamina, 1.0 - exp(-60.0 * dt))
+		_emenda = EMENDA
+		_postura.clear()
+		_por_na_mao(_lamina)
+		return
 	var alvo := GolpesDeEspada.pose(_golpe, minf(_golpe_t, 1.0))
 	if _postura.is_empty():
 		_postura = alvo.duplicate()
@@ -544,11 +615,61 @@ func _esgrimir(dt: float) -> void:
 	else:
 		# A outra mão abre para o lado contrário e dá o equilíbrio.
 		_levar_mao(Vector3(0.85, 1.35 + 0.3 * _postura.agacha, -0.3), 0.85, "L")
-	var y: Vector3 = _postura.lamina.normalized()
+	_emenda = maxf(0.0, _emenda - dt)
+	_emendar(_postura.lamina.normalized(), k if _emenda > 0.0 else 1.0)
+	_por_na_mao(_lamina)
+
+
+## Golpe de corpo inteiro. Correndo, as pernas seguem correndo e só o tronco golpeia.
+func _mover_o_corpo(d: Dictionary) -> void:
+	var parado := 1.0 - _correndo
+	_cena.position.y = 0.0
+	var bacia := Quaternion.IDENTITY.slerp(d.bacia, parado)
+	for par: Array in [["Hips", bacia], ["Abdomen", bacia.slerp(d.peito, 0.5)], ["Torso", d.peito], ["Head", Quaternion.IDENTITY.slerp(d.cabeca, 0.6)]]:
+		var osso: int = _ossos[par[0]]
+		_girar(osso, Basis(par[1]) * _esqueleto.get_bone_global_rest(osso).basis.orthonormalized())
+	if parado > 0.05:
+		var chao := _esqueleto.get_bone_global_rest(_ossos["Foot.R"]).origin.y
+		var perna := _esqueleto.get_bone_global_rest(_ossos["UpperLeg.R"]).origin.y - chao
+		var osso: int = _ossos["Body_2"]
+		_esqueleto.set_bone_pose_position(osso, _esqueleto.get_bone_pose_position(osso) + _para_o_osso(osso, d.desce * perna) * parado)
+		_levar_pe("L", d.pe_l * perna + Vector3(0.1, chao, 0), parado)
+		_levar_pe("R", d.pe_r * perna + Vector3(-0.1, chao, 0), parado)
+	for lado: String in ["L", "R"]:
+		_apontar("UpperArm." + lado, "LowerArm." + lado, d["UpperArm." + lado])
+		_apontar("LowerArm." + lado, "Fist." + lado, d["LowerArm." + lado])
+
+
+## Vira um osso até o seguinte ficar no rumo pedido.
+func _apontar(de: String, para: String, rumo: Vector3) -> void:
+	var osso := _esqueleto.get_bone_global_pose(_ossos[de])
+	var ponta := _esqueleto.get_bone_global_pose(_ossos[para]).origin
+	_girar(_ossos[de], Basis(Quaternion((ponta - osso.origin).normalized(), rumo)) * osso.basis.orthonormalized())
+
+
+## Leva o corpo e a lâmina da pose anterior para a de agora; com 1, vai de uma vez.
+func _emendar(lamina: Vector3, k: float) -> void:
+	for osso in _esqueleto.get_bone_count():
+		var agora := _esqueleto.get_bone_pose_rotation(osso)
+		if k < 1.0 and _antes.has(osso):
+			agora = (_antes[osso] as Quaternion).slerp(agora, k)
+			_esqueleto.set_bone_pose_rotation(osso, agora)
+		_antes[osso] = agora
+	# Lâminas opostas não têm caminho do meio: aí ela vira de uma vez.
+	_lamina = _lamina.slerp(lamina, k) if k < 1.0 and _lamina.dot(lamina) > -0.95 else lamina
+
+
+func _por_na_mao(y: Vector3) -> void:
 	var palma := _fechar_no_cabo("R", y)
 	var z := Vector3.UP.slide(y)
 	z = Vector3.BACK.slide(y).normalized() if z.length() < 0.2 else z.normalized()
-	_na_espada.transform = Transform3D(Basis(y.cross(z), y, z).scaled_local(Vector3.ONE * 1.15), palma + y * 0.04)
+	var anda := y - _lamina_antes
+	_lamina_antes = y
+	if anda.length() > 0.06:
+		_lado_do_fio = -1.0 if anda.dot(y.cross(z)) > 0.0 else 1.0
+	_na_espada.transform = Transform3D(Basis(y.cross(z) * _lado_do_fio, y, z * _lado_do_fio).scaled_local(_escala_da_espada() * 1.15), palma + y * 0.04)
+	_na_espada.show()
+	_nas_costas.hide()
 
 
 func guardando() -> bool:

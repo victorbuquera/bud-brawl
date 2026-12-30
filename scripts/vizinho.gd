@@ -52,6 +52,20 @@ static func vestir(modelo: PackedScene, cores: Dictionary) -> Node3D:
 	return cena
 
 
+## A cor do triângulo `n` da pele: a da roupa que cobre o osso dele, ou `nua`.
+static func _cobrir(dados: Array, ordem: PackedInt32Array, n: int, roupa: Dictionary, pele: Skin, nua: String) -> String:
+	var v: PackedVector3Array = dados[Mesh.ARRAY_VERTEX]
+	var meio := (v[ordem[n]] + v[ordem[n + 1]] + v[ordem[n + 2]]) / 3.0
+	var maior := ordem[n] * 4
+	for k in 4:
+		if dados[Mesh.ARRAY_WEIGHTS][ordem[n] * 4 + k] > dados[Mesh.ARRAY_WEIGHTS][maior]:
+			maior = ordem[n] * 4 + k
+	var osso := pele.get_bind_name(dados[Mesh.ARRAY_BONES][maior])
+	if osso in ["Head", "Neck"]:
+		return roupa.get("mascara", nua) if meio.y < 2.43 else nua
+	return roupa.get(osso.get_slice(".", 0), nua)
+
+
 ## O boné do Ralado, virado para trás.
 static func bone() -> ArrayMesh:
 	var m := Malha.new()
@@ -109,7 +123,9 @@ func avancar(dt: float, jogador: Vector3, novidade: bool) -> void:
 	rotation.y = lerp_angle(rotation.y, alvo, 1.0 - exp(-8.0 * dt))
 
 
-static func _pintar(original: Mesh, cores: Dictionary) -> ArrayMesh:
+## `roupa` cobre a pele de alguns ossos, de triângulo em triângulo: a chave é o começo
+## do nome do osso, e "mascara", o rosto abaixo dos olhos.
+static func _pintar(original: Mesh, cores: Dictionary, roupa := {}, pele: Skin = null) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for s in original.get_surface_count():
@@ -118,7 +134,11 @@ static func _pintar(original: Mesh, cores: Dictionary) -> ArrayMesh:
 			continue
 		var dados := original.surface_get_arrays(s)
 		st.set_color(Color(cores[parte]))
-		for i: int in dados[Mesh.ARRAY_INDEX]:
+		var ordem: PackedInt32Array = dados[Mesh.ARRAY_INDEX]
+		for n in ordem.size():
+			var i := ordem[n]
+			if n % 3 == 0 and parte == "Skin" and not roupa.is_empty():
+				st.set_color(Color(_cobrir(dados, ordem, n, roupa, pele, cores[parte])))
 			st.set_normal(dados[Mesh.ARRAY_NORMAL][i])
 			st.set_bones(dados[Mesh.ARRAY_BONES].slice(i * 4, i * 4 + 4))
 			st.set_weights(dados[Mesh.ARRAY_WEIGHTS].slice(i * 4, i * 4 + 4))

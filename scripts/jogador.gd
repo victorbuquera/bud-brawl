@@ -276,9 +276,13 @@ func golpear(tipo: int, dura: float) -> void:
 	_corpo.golpear(tipo, dura)
 
 
-## O pé e a ponta da lâmina na mão, no mundo.
+## O pé e a ponta da lâmina na mão, no mundo; vazio com ela nas costas.
 func fio() -> Array[Vector3]:
 	return _corpo.fio()
+
+
+func crescer_espada(tamanho: float) -> void:
+	_corpo.crescer_espada(tamanho)
 
 
 func sacar_fininho(sim: bool) -> void:

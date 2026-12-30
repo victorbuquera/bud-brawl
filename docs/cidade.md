@@ -14,7 +14,7 @@ Tudo em `scripts/`.
 | `mapinha.gd` | Minimapa e mapa inteiro, sobre uma foto do cenário | `Passeio` (`_mini` e `_grande`) |
 | `bar.gd` | Bar do Arlindo: telhado que fica transparente, mesas para sentar, conversas, café e pastel, e o temporal (abrigo, peças caídas, baldes) | `Passeio._montar_tela()` (`bar`) |
 | `equipe_do_bar.gd` | Beto, o barman, e Rose, a garçonete: o que fazem parados, por onde andam e a entrega do pedido | `Bar` (`equipe`) |
-| `vizinho.gd` | Morador com conversa; `vestir()` repinta qualquer modelo de pessoa | `Passeio._ready()`; `vestir()` também nos figurantes |
+| `vizinho.gd` | Morador com conversa; `vestir()` repinta qualquer modelo de pessoa. Em `_pintar()`, `roupa` cobre a pele por osso; hoje só o Seda usa, por `Predio.TURMA` | `Passeio._ready()`; `vestir()` também nos figurantes |
 | `amigos.gd` | Seu Tonho, Lila e Jurema: assuntos, missões em sequência e segredos | `Passeio` e `Progresso` (`cidade.amigos`) |
 | `moradores.gd` | Ficha dos seis moradores combinados (rotina, gostos, relações e aparência); rotina pela hora (`PONTOS`) e uma fala cada um | `Passeio._seguir_rotina()` |
 | `figurante.gd` | Base de quem se mexe sozinho: percurso, freio, sombra, braços e pernas dobrados por código | Herdada por `cachorro.gd`, `ciclista.gd`, `sorveteiro.gd`, `viatura.gd`, `bola.gd` e `fumante.gd` |

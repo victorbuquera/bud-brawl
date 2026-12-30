@@ -15,16 +15,17 @@ const JEITOS := {
 	2: "botão do Redemoinho, um corte em toda a volta.",
 	3: "botão da Queda da Brasa, um salto que finca o fininho no chão.",
 }
-## A espada é o modelo que Victor mandou.
-const MODELO := preload("res://modelos/arma/seda_espada.glb")
-const CORES_DO_MODELO := {
-	"Dark handle wrap": Color8(48, 29, 22), "Cannabis green": Color8(54, 143, 79),
-	"Paper seam": Color8(177, 145, 99), "Rolling paper": Color8(222, 199, 151),
-	"Ember orange": Color8(245, 91, 23), "Ember core": Color8(255, 184, 58),
-}
-const ESCALA_DO_MODELO := 2.2
-const GUARDA_NO_MODELO := 0.24
-const ALTURA_DA_GUARDA := 0.07
+const CABO := Color8(38, 30, 30)
+const PITEIRA := Color8(214, 176, 116)
+const VERDE := Color8(54, 143, 79)
+const PAPEL := Color8(222, 203, 160)
+const EMENDA := Color8(196, 170, 124)
+const FIO := Color8(255, 250, 232)
+const CINZA := Color8(74, 66, 66)
+const PONTA := Color8(245, 91, 23)
+const MIOLO := Color8(255, 196, 74)
+## O comprimento da espada em cada nível.
+const TAMANHOS: Array[float] = [1.0, 1.1, 1.2, 1.35, 1.5]
 ## Parte do combo que cada um dos três golpes toma.
 const PARTES: Array[float] = [0.27, 0.27, 0.46]
 const ABERTURA := 1.2
@@ -43,8 +44,18 @@ const CORTES_PARA_ENCHER := 60
 ## No celular, o tempo entre dois avanços pelo tranco.
 const RECARGA_DO_AVANCO := 2.5
 const CORTES_DO_ZIGUE := 6
+## O dano espera a lâmina chegar: a parte do gesto do golpe largo em que ela
+## passa pela frente, os segundos do Redemoinho e quanto antes do chão a Queda finca.
+const DESCE_EM := 0.3
+const GIRA_EM := 0.12
+const FINCA_ANTES := 0.09
 const CREME := Color(0.99, 0.96, 0.88, 0.8)
 const BRASA := Color(1.0, 0.48, 0.18, 0.85)
+## Parado este tanto, ele sopra a brasa da ponta; e de novo a cada tantos segundos.
+const QUIETO := 4.0
+const ENTRE_SOPROS := 9.0
+const DURA_SOPRO := 1.5
+const DURA_FLOREIO := 0.6
 const OURO := Color(1.0, 0.82, 0.25, 0.85)
 
 enum Modo { LIVRE, AVANCO, QUEDA, ZIGUE }
@@ -72,6 +83,14 @@ var seguidos := 0
 var _zera := 0.0
 var _rumo_do_golpe := Vector2(0, 1)
 var _caem := 0.0
+## O golpe armado que ainda não acertou, e o que falta para isso.
+var _armado := Callable()
+var _acerta_em := 0.0
+var _fincando := false
+var _quieto := 0.0
+## O sopro em curso, e se o bafo dele já saiu.
+var _soprando := 0.0
+var _bafou := false
 
 
 func _init() -> void:
@@ -103,6 +122,7 @@ func evoluir() -> void:
 
 
 func desequipar() -> void:
+	_armado = Callable()
 	jogo.jogador.sacar_fininho(false)
 	jogo.tela.cortes_seguidos(0)
 
@@ -157,10 +177,17 @@ func avancar(dt: float) -> void:
 		seguidos = 0
 		jogo.tela.cortes_seguidos(0)
 	_recarga_do_avanco = maxf(0.0, _recarga_do_avanco - dt)
+	if _armado.is_valid():
+		_acerta_em -= dt
+		if _acerta_em <= 0.0:
+			var acerta := _armado
+			_armado = Callable()
+			acerta.call()
 	var clicando := not jogo.tiro_automatico and jogo.controle.atirando
 	if clicando and not _clicava:
 		soltar_mil_cortes()
 	_clicava = clicando
+	_descansar(dt)
 	var parado := jogo.jogador.esquivando <= 0.0
 	match _modo:
 		Modo.AVANCO:
@@ -169,6 +196,9 @@ func avancar(dt: float) -> void:
 			if parado:
 				_modo = Modo.LIVRE
 		Modo.QUEDA:
+			if not _fincando and jogo.jogador.esquivando <= FINCA_ANTES:
+				_fincando = true
+				_gesto(GolpesDeEspada.Tipo.FINCA, 0.35)
 			if parado:
 				_fincar()
 		Modo.ZIGUE:
@@ -218,17 +248,37 @@ func _golpear() -> void:
 	if passo == 2 and nivel >= 1 and not jogo.tiro_automatico:
 		_avancar_cortando(rumo)
 	else:
-		var largo := passo == 2
-		var abertura := ABERTURA_LARGA if largo else ABERTURA
-		var alcance: float = dados.alcance * (1.2 if largo else 1.0)
-		_marcar(centro, rumo, alcance, abertura)
-		var quantos := jogo.horda.golpear_cone(centro, rumo, alcance, abertura, dados.dano * (2.0 if largo else 1.0), _em_brasa(), RECUO if largo else RECUO * 0.4)
-		jogo.efeitos.leque(centro, rumo, alcance, abertura * 0.9, Color(BRASA, 0.45) if largo else Color(CREME, 0.3))
-		var gesto: GolpesDeEspada.Tipo = GolpesDeEspada.Tipo.PESADO if largo else GolpesDeEspada.Tipo.REVES if passo == 1 else GolpesDeEspada.Tipo.DIREITO
-		_gesto(gesto, clampf(_espera * 1.15, 0.18, 0.42))
-		jogo.sons.tocar("corte_forte" if largo else "corte_%d" % (passo + 1))
-		_contar(quantos, largo)
+		var dura := clampf(_espera * 1.15, 0.18, 0.42)
+		if passo == 2:
+			_gesto(GolpesDeEspada.Tipo.PESADO, dura)
+			_armar(_golpe_largo.bind(rumo), dura * DESCE_EM)
+			return
+		_marcar(centro, rumo, dados.alcance, ABERTURA)
+		var quantos := jogo.horda.golpear_cone(centro, rumo, dados.alcance, ABERTURA, dados.dano, _em_brasa(), RECUO * 0.4)
+		jogo.efeitos.leque(centro, rumo, dados.alcance, ABERTURA * 0.9, Color(CREME, 0.3))
+		_gesto(GolpesDeEspada.Tipo.REVES if passo == 1 else GolpesDeEspada.Tipo.DIREITO, dura)
+		jogo.sons.tocar("corte_%d" % (passo + 1))
+		_contar(quantos, false)
 	if passo == 2 and jogo.tem(Ventilador):
+		_onda_de_corte(rumo)
+
+
+func _armar(golpe: Callable, segundos: float) -> void:
+	_armado = golpe
+	_acerta_em = segundos
+
+
+## O terceiro golpe, na hora em que a lâmina desce.
+func _golpe_largo(rumo: Vector2) -> void:
+	var dados := NIVEIS[nivel]
+	var centro := jogo.jogador.plano()
+	var alcance: float = dados.alcance * 1.2
+	_marcar(centro, rumo, alcance, ABERTURA_LARGA)
+	var quantos := jogo.horda.golpear_cone(centro, rumo, alcance, ABERTURA_LARGA, dados.dano * 2.0, _em_brasa(), RECUO)
+	jogo.efeitos.leque(centro, rumo, alcance, ABERTURA_LARGA * 0.9, Color(BRASA, 0.45))
+	jogo.sons.tocar("corte_forte")
+	_contar(quantos, true)
+	if jogo.tem(Ventilador):
 		_onda_de_corte(rumo)
 
 
@@ -254,7 +304,8 @@ func _cortar_aqui() -> void:
 	_ultimo_corte = jogo.jogador.plano()
 	_marcar(_ultimo_corte, Vector2.DOWN, LARGURA_DO_AVANCO, PI)
 	_contar(jogo.horda.golpear_cone(_ultimo_corte, Vector2.DOWN, LARGURA_DO_AVANCO, PI, dados.dano * 1.6, _em_brasa(), RECUO * 0.5), false)
-	jogo.fagulhas.estourar(Vector3(_ultimo_corte.x, 0.8, _ultimo_corte.y), 6, Fagulhas.POEIRA, 2.5, 0.2, 0.5)
+	_cortes.tufo(Vector3(_ultimo_corte.x, 0.45, _ultimo_corte.y), 1.1, 0.8)
+	jogo.fagulhas.estourar(Vector3(_ultimo_corte.x, 1.0, _ultimo_corte.y), 5, Fagulhas.FOGO, 2.5, 0.1, 0.45)
 
 
 func _redemoinho() -> void:
@@ -262,14 +313,26 @@ func _redemoinho() -> void:
 	var centro := jogo.jogador.plano()
 	var raio: float = dados.alcance * 1.5
 	_rumo_do_golpe = Vector2(sin(jogo.jogador.rotation.y), cos(jogo.jogador.rotation.y))
-	_marcar(centro, Vector2.DOWN, raio, PI)
-	_contar(jogo.horda.golpear_cone(centro, Vector2.DOWN, raio, PI, dados.dano * 2.5, _em_brasa(), RECUO * 1.4), true)
-	jogo.efeitos.onda(centro, raio, OURO)
+	jogo.efeitos.onda(centro, raio, Color(BRASA, 0.6))
 	jogo.efeitos.onda(centro, raio * 0.65, CREME)
-	jogo.fagulhas.estourar(Vector3(centro.x, 1.0, centro.y), 22, Fagulhas.BRILHO, 6.0, 0.15, 0.6)
+	for i in 11:
+		var lado := Vector2.from_angle(TAU * i / 11.0 + randf_range(-0.15, 0.15))
+		var vai := lado.rotated(0.8) * randf_range(3.0, 4.5)
+		_cortes.tufo(Vector3(centro.x + lado.x * 1.4, 0.45, centro.y + lado.y * 1.4), randf_range(0.8, 1.3), randf_range(0.5, 0.75), Vector3(vai.x, 0, vai.y))
+	jogo.fagulhas.estourar(Vector3(centro.x, 1.0, centro.y), 16, Fagulhas.FOGO, 6.0, 0.13, 0.6)
 	jogo.sons.tocar("giro_de_lamina")
 	_gesto(GolpesDeEspada.Tipo.GIRO, 0.45)
+	_armar(_cortar_em_volta, GIRA_EM)
 	_espera = 0.3
+
+
+## O dano do Redemoinho, com a lâmina já girando.
+func _cortar_em_volta() -> void:
+	var dados := NIVEIS[nivel]
+	var centro := jogo.jogador.plano()
+	var raio: float = dados.alcance * 1.5
+	_marcar(centro, Vector2.DOWN, raio, PI)
+	_contar(jogo.horda.golpear_cone(centro, Vector2.DOWN, raio, PI, dados.dano * 2.5, _em_brasa(), RECUO * 1.4), true)
 
 
 func _saltar() -> void:
@@ -283,6 +346,7 @@ func _saltar() -> void:
 	if rumo == Vector2.ZERO:
 		rumo = Vector2.DOWN
 	_modo = Modo.QUEDA
+	_fincando = false
 	jogo.jogador.arrancar(rumo, clampf(centro.distance_to(onde), 0.5, SALTO), 2.0)
 	_rumo_do_golpe = rumo
 	_gesto(GolpesDeEspada.Tipo.ERGUE, 0.4)
@@ -297,7 +361,6 @@ func _fincar() -> void:
 	_toque_da_brasa = 0.3
 	_marcar(_onde_brasa, Vector2.DOWN, RAIO_DA_QUEDA, PI)
 	jogo.horda.explodir(_onde_brasa, RAIO_DA_QUEDA, dados.dano * 4.0, true)
-	_gesto(GolpesDeEspada.Tipo.FINCA, 0.35)
 	jogo.sons.tocar("corte_forte", 0.7)
 	jogo.congelar(0.08)
 	jogo.sacudir(1.0)
@@ -325,6 +388,9 @@ func _proximo_do_zigue() -> void:
 	var perto: Variant = jogo.horda.mais_proximo(centro + Vector2.from_angle(randf() * TAU) * 3.0, 6.0)
 	if _cortes_no_zigue <= 0 or perto == null or centro.distance_squared_to(perto) < 0.01:
 		_modo = Modo.LIVRE
+		# Quem segue atacando corta por cima do floreio, sem esperar.
+		_gesto(GolpesDeEspada.Tipo.FLOREIO, DURA_FLOREIO)
+		_sacado = DURA_FLOREIO
 		return
 	_cortes_no_zigue -= 1
 	_modo = Modo.ZIGUE
@@ -337,10 +403,41 @@ func _proximo_do_zigue() -> void:
 
 
 func _gesto(tipo: int, dura: float) -> void:
+	# Um golpe novo desmancha o que ainda estava no alto.
+	_armado = Callable()
+	_soprando = 0.0
 	_sacado = maxf(0.9, dura + 0.4)
 	_riscando = dura * 0.85
 	jogo.jogador.sacar_fininho(true)
 	jogo.jogador.golpear(tipo, dura)
+
+
+## Parado e sem atacar, ele cuida da brasa. Andar ou atacar interrompe na hora.
+func _descansar(dt: float) -> void:
+	var ocupado := jogo.jogador.direcao != Vector2.ZERO or _modo != Modo.LIVRE or _armado.is_valid() or jogo.controle.atacando or jogo.controle.atirando
+	if ocupado:
+		if _soprando > 0.0:
+			_soprando = 0.0
+			_sacado = 0.0
+			jogo.jogador.golpear(GolpesDeEspada.Tipo.GUARDA, 0.2)
+		_quieto = 0.0
+		return
+	_quieto += dt
+	if _soprando > 0.0:
+		_soprando -= dt
+		if not _bafou and _soprando <= DURA_SOPRO * 0.52:
+			_bafou = true
+			var fio := jogo.jogador.fio()
+			if not fio.is_empty():
+				_cortes.tufo(fio[1], 0.4, 0.9)
+				jogo.fagulhas.estourar(fio[1], 7, Fagulhas.FOGO, 1.6, 0.09, 0.6, 2.0)
+	elif _quieto >= QUIETO:
+		_quieto = QUIETO - ENTRE_SOPROS
+		_gesto(GolpesDeEspada.Tipo.SOPRA, DURA_SOPRO)
+		_riscando = 0.0
+		_sacado = DURA_SOPRO
+		_soprando = DURA_SOPRO
+		_bafou = false
 
 
 ## Risca quem está no alcance, antes de a horda levar o golpe.
@@ -396,11 +493,13 @@ func _fatiar_quem_caiu(dt: float) -> void:
 func _mostrar(dt: float) -> void:
 	_sacado = maxf(0.0, _sacado - dt)
 	_riscando = maxf(0.0, _riscando - dt)
+	jogo.jogador.crescer_espada(TAMANHOS[nivel])
 	jogo.jogador.sacar_fininho(_sacado > 0.0)
-	_cortes.cor = Color(1.0, 0.55, 0.2) if _em_brasa() else Color(0.7, 0.92, 1.0)
+	_cortes.acesa = _em_brasa()
 	if _riscando > 0.0:
 		var fio := jogo.jogador.fio()
-		_cortes.lamina(fio[0], fio[1])
+		if not fio.is_empty():
+			_cortes.lamina(fio[0], fio[1])
 	_cortes.avancar(dt, jogo.jogador.global_position)
 
 
@@ -409,26 +508,50 @@ func malha_item() -> Mesh:
 	return malha()
 
 
-## Junta as peças do modelo numa malha só, com a cor em cada vértice, para o
-## celular desenhar de uma vez. O modelo vem deitado em Z, a ponta para a frente.
+## A espada, de pé, com o cabo na origem e o fio para -x: lâmina de papel
+## bolado, achatada e com gume, e a brasa comendo a ponta em diagonal.
 static func malha() -> ArrayMesh:
 	if _malha != null:
 		return _malha
 	var m := Malha.new()
-	var de_pe := Transform3D(Basis(Vector3.RIGHT, -PI / 2.0).scaled(Vector3.ONE * ESCALA_DO_MODELO), Vector3(0, ALTURA_DA_GUARDA - GUARDA_NO_MODELO * ESCALA_DO_MODELO, 0))
-	var cena := MODELO.instantiate()
-	for peca: MeshInstance3D in cena.find_children("*", "MeshInstance3D", true, false):
-		var onde := de_pe * peca.transform
-		for s in peca.mesh.get_surface_count():
-			var cor: Color = CORES_DO_MODELO.get(peca.mesh.surface_get_material(s).resource_name, Color.WHITE)
-			var dados := peca.mesh.surface_get_arrays(s)
-			var pontos: PackedVector3Array = dados[Mesh.ARRAY_VERTEX]
-			var ordem: PackedInt32Array = dados[Mesh.ARRAY_INDEX]
-			for t in range(0, ordem.size(), 3):
-				var a := onde * pontos[ordem[t]]
-				var b := onde * pontos[ordem[t + 1]]
-				var c := onde * pontos[ordem[t + 2]]
-				m.triangulo(a, b, c, (c - a).cross(b - a), cor)
-	cena.free()
+	# Cabo de piteira, com a fita trançada, e a guarda.
+	m.vara(Vector3(0, -0.42, 0), Vector3(0, 0.05, 0), 0.055, 0.06, 8, CABO)
+	for i in 5:
+		m.vara(Vector3(0, -0.36 + 0.085 * i, 0), Vector3(0, -0.325 + 0.085 * i, 0), 0.068, 0.068, 8, VERDE)
+	m.vara(Vector3(0, -0.47, 0), Vector3(0, -0.41, 0), 0.075, 0.075, 8, PITEIRA)
+	m.caixa(Vector3(0, 0.07, 0), Vector3(0.36, 0.05, 0.16), VERDE)
+	m.caixa(Vector3(0, 0.12, 0), Vector3(0.27, 0.06, 0.11), CABO)
+	const PASSOS := 14
+	for i in PASSOS:
+		var a := _fatia(i / float(PASSOS))
+		var b := _fatia((i + 1) / float(PASSOS))
+		var meio := (i + 0.5) / PASSOS
+		var papel := PAPEL if i % 4 != 2 else EMENDA
+		var gume := FIO
+		if meio > 0.86:
+			papel = PONTA
+			gume = MIOLO
+		elif meio > 0.78:
+			papel = CINZA
+			gume = PONTA
+		for z: float in [1.0, -1.0]:
+			var v := func(f: Array, n: int) -> Vector3: return Vector3(f[n].x, f[n].y, f[n].z * z)
+			# Gume, chanfro e dorso; as emendas do papel sobem em diagonal.
+			m.quadro(v.call(a, 0), v.call(a, 1), v.call(b, 1), v.call(b, 0), Vector3(-0.3, 0, z), gume)
+			m.quadro(v.call(a, 1), v.call(a, 2), v.call(b, 2), v.call(b, 1), Vector3(-0.1, 0, z), papel.lightened(0.12))
+			m.quadro(v.call(a, 2), v.call(a, 3), v.call(b, 3), v.call(b, 2), Vector3(0.1, 0, z), papel.darkened(0.12))
+		m.quadro(a[3], b[3], Vector3(b[3].x, b[3].y, -b[3].z), Vector3(a[3].x, a[3].y, -a[3].z), Vector3.RIGHT, papel.darkened(0.3))
 	_malha = m.pronta()
 	return _malha
+
+
+## Um corte da lâmina em `t`, de 0 na guarda a 1 na ponta: gume, chanfro, meio e dorso.
+static func _fatia(t: float) -> Array[Vector3]:
+	var y := lerpf(0.14, 1.78, t)
+	var curva := 0.2 * t * t
+	# Na ponta, o gume sobe em diagonal até encontrar o dorso.
+	var fecha := smoothstep(0.8, 1.0, t)
+	var dorso := 0.09 + curva
+	var gume := lerpf(-0.17 + curva * 0.8, dorso - 0.005, fecha)
+	var grossa := 0.05 * (1.0 - 0.9 * fecha)
+	return [Vector3(gume, y - 0.02, 0.0), Vector3(lerpf(gume, dorso, 0.3), y, grossa * 0.55), Vector3(lerpf(gume, dorso, 0.62), y + 0.03 * (1.0 - fecha), grossa), Vector3(dorso, y + 0.05 * (1.0 - fecha), grossa * 0.6)]

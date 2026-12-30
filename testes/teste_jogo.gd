@@ -1546,6 +1546,10 @@ func _testar_seda() -> void:
 	jogo.controle.atacando = true
 	_passar(f, 90)
 	verificar("os três cortes derrubam quem está perto", jogo.horda.total() < antes)
+	_testar_golpe_na_hora(f)
+	_testar_dedos_do_seda()
+	_testar_sopro(f)
+	_testar_corpo_do_golpe(f)
 	jogo._cuidar_dos_golpes()
 	verificar("no nível 1 não há botão de especial", not jogo.tela.golpes[0].visible and not jogo.tela.golpes[1].visible and not jogo.controle.com_golpes)
 
@@ -1572,7 +1576,7 @@ func _testar_seda() -> void:
 	jogo.horda.cercar(jogo.jogador.plano(), 2.0, 10)
 	jogo.controle.golpes[0] = true
 	jogo._cuidar_dos_golpes()
-	_quadro()
+	_passar(f, 12)
 	verificar("o Redemoinho corta em volta e entra em recarga", jogo.horda.tirar_golpes().size() > 0 and f.recargas[0] > 0.0)
 	jogo.horda.limpar()
 	jogo.jogador.position = Vector3.ZERO
@@ -1614,6 +1618,129 @@ func _testar_seda() -> void:
 	jogo.tiro_automatico = false
 	jogo.reiniciar()
 	jogo.set_process(true)
+
+
+## O golpe largo só fere, e só segura o jogo, quando a lâmina desce.
+func _testar_golpe_na_hora(f: Fininho) -> void:
+	jogo.horda.limpar()
+	jogo.horda.definir_vida(1000.0)
+	jogo.jogador.position = Vector3.ZERO
+	jogo.horda.cercar(Vector2(1.4, 0), 0.3, 3)
+	jogo.jogador.sacar_fininho(false)
+	verificar("nas costas, a lâmina não risca o ar", jogo.jogador.fio().is_empty())
+	jogo.horda.tirar_golpes()
+	jogo._congelado = 0.0
+	f._passo = 2
+	f._espera = 0.0
+	jogo.controle.atacando = true
+	f.avancar(1.0 / 60)
+	_quadro()
+	verificar("no começo do golpe largo ninguém apanha", jogo.horda.tirar_golpes().is_empty() and jogo._congelado == 0.0)
+	verificar("a espada só aparece na mão já na pose", not jogo.jogador._corpo._na_espada.visible)
+	jogo.controle.atacando = false
+	for i in 20:
+		jogo.jogador.avancar(1.0 / 60)
+		f.avancar(1.0 / 60)
+		_quadro()
+	verificar("quando ela desce, acerta e segura o jogo", jogo.horda.tirar_golpes().size() > 0 and jogo._congelado > 0.0 and jogo.jogador._corpo._na_espada.visible)
+	jogo._congelado = 0.0
+
+
+## Parado, ele sopra a brasa; andar interrompe. E a espada cresce com o nível.
+func _testar_sopro(f: Fininho) -> void:
+	jogo.horda.limpar()
+	jogo.controle.atacando = false
+	jogo.controle.atirando = false
+	jogo.jogador.direcao = Vector2.ZERO
+	var corpo: Boneco = jogo.jogador._corpo
+	var passa := func(quadros: int) -> void:
+		for i in quadros:
+			jogo.jogador.avancar(1.0 / 60)
+			f.avancar(1.0 / 60)
+	passa.call(120)
+	verificar("sem golpe, a espada volta para as costas", corpo._nas_costas.visible and not corpo._na_espada.visible)
+	f._quieto = 0.0
+	passa.call(int(Fininho.QUIETO * 60) + 20)
+	verificar("parado, ele puxa a espada e sopra a brasa", f._soprando > 0.0 and corpo._na_espada.visible)
+	jogo.jogador.direcao = Vector2.RIGHT
+	passa.call(2)
+	verificar("andar interrompe o sopro", f._soprando == 0.0 and corpo._nas_costas.visible)
+	jogo.jogador.direcao = Vector2.ZERO
+	var antes := corpo._nas_costas.scale.y
+	f.nivel = 4
+	passa.call(1)
+	verificar("a espada cresce até uma vez e meia", is_equal_approx(corpo._nas_costas.scale.y / antes, 1.5))
+	f.nivel = 0
+	passa.call(1)
+	jogo.controle.atacando = true
+
+
+## Os cortes usam o corpo inteiro e devolvem a guarda; o golpe forte segue à parte.
+func _testar_corpo_do_golpe(f: Fininho) -> void:
+	jogo.horda.limpar()
+	jogo.controle.atacando = false
+	jogo.jogador.direcao = Vector2.ZERO
+	var corpo: Boneco = jogo.jogador._corpo
+	var cabeca := func() -> float: return corpo._esqueleto.get_bone_global_pose(corpo._ossos["Head"]).origin.y
+	var passa := func(quadros: int) -> void:
+		for i in quadros:
+			jogo.jogador.avancar(1.0 / 60)
+			f.avancar(1.0 / 60)
+	passa.call(120)
+	var em_pe: float = cabeca.call()
+	var tipos := GolpesDeEspada.Tipo
+	verificar("cortes e avanço têm o corpo inteiro; o golpe forte, não", not PosesDeEspada.pose(tipos.DIREITO, 0.5).is_empty()
+		and not PosesDeEspada.pose(tipos.REVES, 1.0).is_empty() and not PosesDeEspada.pose(tipos.AVANCO, 0.0).is_empty() and PosesDeEspada.pose(tipos.PESADO, 0.5).is_empty())
+	for tipo: int in [tipos.DIREITO, tipos.REVES, tipos.AVANCO]:
+		f._gesto(tipo, 0.3)
+		var baixo := em_pe
+		for i in 18:
+			passa.call(1)
+			baixo = minf(baixo, cabeca.call())
+		verificar("o corpo desce no golpe %d" % tipo, baixo < em_pe - 0.2)
+		passa.call(120)
+		verificar("e volta a ficar em pé depois do golpe %d" % tipo, absf(cabeca.call() - em_pe) < 0.15)
+	jogo.controle.atacando = true
+
+
+## Com o Seda, o tranco não prende o rumo, e o dedo no botão atravessa uma carta.
+func _testar_dedos_do_seda() -> void:
+	var c := Controle.new()
+	root.add_child(c)
+	c.com_ataque = true
+	c.gestos = true
+	c.area_ataque = Rect2(400, 800, 100, 100)
+	var toque := func(dedo: int, onde: Vector2, desce: bool) -> void:
+		var e := InputEventScreenTouch.new()
+		e.index = dedo
+		e.position = onde
+		e.pressed = desce
+		c._input(e)
+		c._unhandled_input(e)
+	var arrasta := func(dedo: int, onde: Vector2) -> void:
+		var e := InputEventScreenDrag.new()
+		e.index = dedo
+		e.position = onde
+		c._input(e)
+		c._unhandled_input(e)
+	toque.call(0, Vector2(200, 500), true)
+	arrasta.call(0, Vector2(260, 500))
+	c.atualizar()
+	var ia := c.direcao.x
+	# O tranco conta desde onde o dedo encostou.
+	arrasta.call(0, Vector2(200 - c._tranco() * 1.3, 500))
+	var pediu := c.gesto.x
+	c.atualizar()
+	verificar("dedo rápido para trás pede o avanço e vira na hora %s" % [[ia, pediu, c.direcao.x]], ia > 0.9 and pediu < 0.0 and c.direcao.x < -0.9)
+	toque.call(1, Vector2(450, 850), true)
+	c.soltar()
+	arrasta.call(1, Vector2(480, 850))
+	c.atualizar()
+	verificar("depois da carta, o dedo no botão segue cortando e não anda", c.atacando and c.direcao == Vector2.ZERO)
+	toque.call(1, Vector2(480, 850), false)
+	c.atualizar()
+	verificar("tirou o dedo, parou de cortar", not c.atacando)
+	c.queue_free()
 
 
 func _testar_novas_armas() -> void:

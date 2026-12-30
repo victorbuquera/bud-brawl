@@ -7,6 +7,8 @@ uniform vec3 cor : source_color = vec3(0.93, 0.95, 0.9);
 uniform vec3 sombra : source_color = vec3(0.6, 0.66, 0.68);
 uniform float forca = 1.0;
 uniform float semente = 0.0;
+// O quanto a beirada desmancha: pequena, é nuvem de desenho; grande, é bafo.
+uniform float beirada = 0.15;
 
 float tufos(vec2 p, float t) {
 	float soma = 0.0;
@@ -24,7 +26,7 @@ void fragment() {
 	float t = TIME + semente;
 	float cheio = tufos(p, t);
 	float luz = tufos(p + vec2(0.1, 0.14), t);
-	float dentro = smoothstep(1.25, 1.4, cheio) * smoothstep(1.0, 0.92, length(p));
-	ALBEDO = mix(sombra, cor, smoothstep(1.45, 1.6, luz));
+	float dentro = smoothstep(1.25, 1.25 + beirada, cheio) * smoothstep(1.0, 0.92, length(p));
+	ALBEDO = mix(sombra, cor, smoothstep(1.45, 1.45 + beirada, luz));
 	ALPHA = dentro * forca * 0.62;
 }

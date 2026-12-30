@@ -131,7 +131,8 @@ static var TURMA: Array[Dictionary] = [
 	{ "chave": "ralado", "nome": "Ralado", "texto": "Skate Bumerangue: atropela na ida e na volta.\nPasso 12% mais rápido, -20 de vida.", "vida": -20, "passo": 1.12, "arma": Shape,
 		"modelo": preload("res://modelos/personagem/ciclista.gltf"), "cores": { "Skin": "c98660", "Pants": "6b6f55", "Shirt": "ff7a2f", "Detail": "ffd23f", "Belt": "2b2636", "Face": Vizinho.OLHOS, "Hair": "d9b25a" } },
 	{ "chave": "seda", "nome": "Seda", "texto": "Fininho: três cortes em sequência e golpes especiais.\n+10 de vida, passo 6% mais rápido.", "vida": 10, "passo": 1.06, "arma": Fininho,
-		"modelo": preload("res://modelos/personagem/casual.gltf"), "cores": { "Skin": "c98660", "Pants": "3a3550", "Shirt": "2f6f6a", "Belt": "5b3a29", "Face": Vizinho.OLHOS, "Hair": "2b2636" } },
+		"modelo": preload("res://modelos/personagem/casual.gltf"), "cores": { "Skin": "c98660", "Pants": "2a2e3a", "Shirt": "4c586e", "Belt": "1d2028", "Face": Vizinho.OLHOS, "Hair": "2b2636" },
+		"roupa": { "mascara": "1d2028", "Torso": "4c586e", "UpperArm": "4c586e", "LowerArm": "4c586e", "UpperLeg": "2a2e3a", "LowerLeg": "2a2e3a", "Foot": "1d2028" } },
 ]
 
 

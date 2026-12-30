@@ -10,7 +10,7 @@ A partida é o jogo de ação: o Bud anda por uma arena de quadras, a horda corr
 | `principal.gd` | Classe `Principal`: relógio, modos, vida, nível, cartas, itens, eventos, câmera | A cena |
 | `jogador.gd` | Posição, velocidade, esquiva, pulo e skate do Bud | `Principal.jogador` |
 | `boneco.gd` | Corpo do Bud: malha repintada, mistura de animações, mãos e pés por conta | `Jogador`; a `Vitrine` da loja usa outro |
-| `controle.gd` | Toque, mouse e teclado viram `direcao`, `mira`, `atirando`, `esquivar`, `gesto` | `Principal._andar()` |
+| `controle.gd` | Toque, mouse e teclado viram `direcao`, `mira`, `atirando`, `esquivar`, `gesto`. O tranco do dedo só prende o rumo no skate da cidade; com o Seda (`com_ataque`) ele pede o avanço e o rumo continua o do dedo. O dedo no botão de ataque atravessa `soltar()` | `Principal._andar()` |
 | `clima.gd` | Climas da partida e, por `passear()`, o clima e a hora da cidade | `Principal._process()`; `Passeio` |
 | `desafio.gd` | Baú trancado: ficar na zona até abrir | `Principal._process()` |
 | `entregas.gd` | Buscar o pedido e levar ao cliente; paga ouro e, com flor da estufa, dá poder | `Principal._process()` |
