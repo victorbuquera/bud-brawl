@@ -30,6 +30,14 @@ O Android pede ainda o Android SDK, o NDK 29.0.14206865 e o JDK 17. O `exportar.
 
 ## Testar
 
+Só a parte que mudou, em segundos (sem nome, mostra a lista de partes):
+
+```
+godot --path . --audio-driver Dummy -s testes/teste_parte.gd -- skate pesca
+```
+
+Tudo, antes de gerar o APK e a versão de PC:
+
 ```
 godot --path . --audio-driver Dummy -s testes/teste_jogo.gd
 ```

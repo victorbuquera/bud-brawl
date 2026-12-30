@@ -153,7 +153,10 @@ Quase nada aqui tem `_process()`: quem não é chamado por `avancar()` fica para
 
 ## Testes
 
-`_testar_passeio()` é a entrada: loja, vizinhos, conversas, aposta e gravação. Ela chama `_testar_bairro()` (obstáculos, caminhos, figurantes), que chama:
+Só uma parte: `teste_parte.gd -- pesca` (comando no [AGENTS.md](../AGENTS.md)); `cidade` roda todas. `conversas` é `_testar_passeio()` sem o resto da cidade.
+
+`_testar_passeio()` é a entrada: loja, vizinhos, conversas, aposta e gravação. Ela chama `_testar_bairro()`, que chama:
+- `_testar_ruas()` (obstáculos, caminhos, figurantes);
 - `_testar_cavar()`, `_testar_latido()`, `_testar_bola()`, `_testar_turma()`, `_testar_piquenique()`, `_testar_ronda()`;
 - `_testar_noite()`, `_testar_vento()`, `_testar_tempo_da_cidade()`, `_testar_banquinho()`, `_testar_guardar()`;
 - `_testar_pista()`, `_testar_bowl()` (do lábio só o dash passa, e quem pula não fica preso do outro lado), `_testar_skate()`, `_testar_skate_shop()`, `_testar_pulo()` (todo obstáculo tem de ser pulável), `_testar_chao()`;

@@ -49,7 +49,8 @@ Rode na pasta do projeto. `godot` é o Godot 4.8; no Windows, use o programa que
 | Para | Comando |
 |---|---|
 | Importar, sempre que houver arquivo novo | `godot --headless --path . --import` |
-| Testar tudo (abre uma janela, uns 3 minutos) | `godot --path . --audio-driver Dummy -s testes/teste_jogo.gd` |
+| Testar só o que mudou, por nome (sem nome, mostra a lista) | `godot --path . --audio-driver Dummy -s testes/teste_parte.gd -- skate pesca` |
+| Testar tudo, só antes de gerar o APK e a versão de PC (abre uma janela, uns 3 minutos) | `godot --path . --audio-driver Dummy -s testes/teste_jogo.gd` |
 | Jogar | `godot --path .` |
 | Exportar para o PC | `godot --headless --path . --export-release Windows exportado/pc/BudBrawl.exe` |
 | Exportar para o Android | `godot --headless --path . --export-debug Android exportado/android/BudBrawl.apk` |
@@ -85,7 +86,7 @@ Já foram tomadas. Não desfaça sem perguntar.
 
 ## Antes de terminar
 
-1. Rode os testes. O fim certo é `0 falha(s)`.
+1. Rode os testes da parte que mudou, com `testes/teste_parte.gd`. O fim certo é `0 falha(s)`. A rodada completa fica para logo antes de gerar o APK e a versão de PC. Teste novo em `teste_jogo.gd` entra também na tabela `PARTES` de `teste_parte.gd`.
 2. Atualize o guia da parte em que mexeu: arquivo novo entra na tabela, e receita que mudou também muda lá. Mudou regra ou número do jogo: `REGRAS.md`.
 3. Se houver `PASSAGEM.md`, anote o que ficou pela metade e o próximo passo.
 4. Confira se todo script está em algum guia. Este comando (Git Bash) não pode mostrar nada:

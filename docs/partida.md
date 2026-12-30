@@ -147,7 +147,7 @@ Carta que não é bônus, como o Chinelo, entra direto em `_montar_opcoes()`; `T
 2. Teste o núcleo com `native/testes/rodar.cmd`: compila em `%TEMP%\bud-brawl-testes`, sem tocar no jogo. Ele não cobre a ponte `horda.cpp`.
 3. Compile da raiz do projeto: `G:\godot-dev\venv\Scripts\scons.exe platform=windows arch=x86_64 target=template_debug -j10`, e de novo com `target=template_release`. Android: os dois alvos com `platform=android arch=arm64 ndk_version=29.0.14206865`, com `ANDROID_HOME` e `JAVA_HOME` como em `exportar.ps1`, que faz tudo isso e ainda exporta.
 4. O resultado vai para `bin/libbud_brawl.<plataforma>.<alvo>.<arquitetura>`. Rodar pelo Godot, inclusive os testes, usa a `template_debug`; a exportação final usa a `template_release`. Compilar só uma deixa teste e jogo com regras diferentes.
-5. Rode `testes/teste_jogo.gd` e meça com `-- --medir` se mexeu em `avancar()`.
+5. Rode `testes/teste_parte.gd -- partida armas` e meça com `-- --medir` se mexeu em `avancar()`.
 
 ## Cuidados
 
@@ -172,7 +172,9 @@ Carta que não é bônus, como o Chinelo, entra direto em `_montar_opcoes()`; `T
 
 `testes/teste_jogo.gd` abre uma janela e roda com `Godot --path . --audio-driver Dummy -s testes/teste_jogo.gd`; não usa o progresso real. Arquivo novo pede `--import` antes. Para montar uma horda à mão, use antes `jogo.set_process(false)`: `definir_alvo()` roda a cada quadro.
 
-- `_rodar()`: controles, tiro, subir de nível, cartas, reinício, modo de teste.
+Só uma parte: `teste_parte.gd -- inimigos` (comando no [AGENTS.md](../AGENTS.md)); `partida` roda todas.
+
+- `_testar_controles()`: controles e tiro. `_testar_cartas()`: subir de nível, cartas, reinício. `_testar_horda()`: inimigos e modo de teste.
 - `_testar_heroi_e_cidade()`, `_testar_animacoes()`: corpo, queda, obstáculos, estilingue, fagulhas. `_testar_novidades()`: cerco, chefe, baú, ímã, entregas, `ponto_livre()`.
 - `_testar_poderes_e_fusoes()`: indica, sativa, baseado. `_testar_eventos_novos()`: esquiva, desafio, climas, Cozinheiro e Escudeiro.
 - `_testar_novos_inimigos()`: Boleto, Boca Seca e água. `_testar_socorro()`: avião e fumaça.
