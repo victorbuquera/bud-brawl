@@ -288,7 +288,7 @@ Na chuva, Vaso regado e Adubação valem mesmo sem o Regador, e o choque dobrado
   - **Amarelinha:** casa sozinha é um pé, casa dupla são dois. A casa da pedra é pulada, e a pedra muda a cada ida e volta. O tempo para escolher começa em 1,4 s e cai 0,03 s por casa, até 0,5 s. Pé errado ou demora acaba.
 - **Olho vermelho:** cada baseado inteiro no banco sobe 35% do vermelho; o vermelho todo some em 150 s de cidade ou depois de uma partida. Na partida não muda nada.
 - **Blitz:** uma vez por partida jogada, para quem estiver perto da viatura. De olho limpo ela para a 4,8 de distância e a taxa é de 10 de ouro. Quanto mais vermelho, de mais longe ela para (até 9) e mais cobra (até 25). De óculos escuros, só para a 3,6 e cobra 5, com qualquer olho.
-- **Óculos escuros:** o Ralado dá os primeiros a quem já caiu numa blitz com 30% de vermelho ou mais. Os outros dois estilos custam 60 de ouro cada, só mudam a aparência e depois se trocam de graça. Põe e tira no olho do alto da tela, ou na tecla G.
+- **Óculos escuros:** o Ralado dá os primeiros a quem já caiu numa blitz com 30% de vermelho ou mais; antes disso, eles nem aparecem na lista dele. Os outros dois estilos custam 60 de ouro cada, só mudam a aparência e depois se trocam de graça. Põe e tira no olho do alto da tela, ou na tecla G.
 - **Passos:** na partida há três pisos com som próprio (rua, calçada e grama); não muda nada no jogo.
 
 ## Amigos da cidade: missões e segredos

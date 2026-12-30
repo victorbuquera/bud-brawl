@@ -1109,17 +1109,18 @@ func _itens_do_ralado() -> Array:
 		"preco": Skate.PRECO_PINTURA, "botao": "Trocar" if todas else "", "pode": p.cidade.skate.shape > 0 and (todas or p.ouro >= Skate.PRECO_PINTURA), "acao": p.pintar_skate })
 	if p.cidade.skate.shape == 0:
 		itens[-1].texto = "Essa tábua rachada não segura tinta"
-	itens.append(_item_dos_oculos())
+	if p.cidade.flagrado or p.cidade.oculos > 0:
+		itens.append(_item_dos_oculos())
 	return itens
 
 
-## Os primeiros se ganham; os outros estilos se compram e só mudam a aparência.
+## Só entra na lista depois da primeira blitz de olho vermelho. Os primeiros se ganham; os outros estilos se compram e só mudam a aparência.
 func _item_dos_oculos() -> Dictionary:
 	var p := jogo.progresso
 	var icone := preload("res://icones/oculos.svg")
 	if p.cidade.oculos == 0:
-		return { "icone": icone, "titulo": Oculos.ESTILOS[0].nome, "texto": "Toma, esconde esse olho aí" if p.cidade.flagrado else "Ele dá a quem cai na blitz de olho vermelho",
-			"preco": 0, "botao": "Pegar" if p.cidade.flagrado else "Ainda não", "pode": p.pode_ganhar_oculos(), "acao": p.ganhar_oculos, "som": "achou" }
+		return { "icone": icone, "titulo": Oculos.ESTILOS[0].nome, "texto": "Toma, esconde esse olho aí",
+			"preco": 0, "botao": "Pegar", "pode": p.pode_ganhar_oculos(), "acao": p.ganhar_oculos, "som": "achou" }
 	var todos: bool = p.cidade.oculos >= Oculos.ESTILOS.size()
 	var proximo: int = (p.cidade.estilo + 1) % Oculos.ESTILOS.size() if todos else p.cidade.oculos
 	return { "icone": icone, "titulo": Oculos.ESTILOS[proximo].nome, "texto": "Só muda o visual. Para pôr ou tirar, " + ("toque nele no alto" if OS.has_feature("mobile") else "tecla G"),
