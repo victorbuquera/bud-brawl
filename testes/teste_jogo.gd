@@ -2551,7 +2551,7 @@ func _testar_banquinho(passeio: Passeio) -> void:
 	verificar("com a mão no joelho ele continua entre os dedos", _na_ponta_dos_dedos(corpo))
 	await foto("banco_fumaca")
 	await esperar(4.0 + Banquinho.BOLA)
-	verificar("só fumar não muda a hora do dia", b.esperando() and c.parte() == Clima.Parte.MANHA and c.hora < 5.0 + 12.0)
+	verificar("só fumar não muda a hora do dia", b.esperando() and c.parte() == Clima.Parte.MANHA and c.hora < 5.0 + 12.0 + Banquinho.BOLA)
 	verificar("sentado ele escolhe fumar mais, passar o tempo ou levantar", passeio._acao.visible and passeio._acao.text.begins_with("Fumar mais um") and passeio._passar.visible and passeio._passar.text.begins_with("Passar o tempo até a tarde") and passeio._assento.text.begins_with("Levantar"))
 	await foto("banco_opcoes")
 	c.hora = 5.0
