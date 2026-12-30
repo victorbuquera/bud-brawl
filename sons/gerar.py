@@ -285,6 +285,12 @@ SONS = {
     "violao": violao,
     "sirene": lambda: tom(1.5, lambda p: 620 + 300 * math.sin(math.pi * ((p * 2) % 1)), "tri", 0.8, 0.05, 1.2),
     "latido": latido,
+    # Toques de mensagem do Highphone.
+    "cel_brisa": lambda: juntar(*[(0.11 * i, juntar((0, tom(0.6, f, "seno", 0.8, 0.004, 5)), (0, tom(0.35, f * 2, "tri", 0.18, 0.002, 7)))) for i, f in enumerate([659.3, 784.0, 987.8, 1318.5])]),
+    "cel_vibra": lambda: juntar(*[(t, juntar((0, tom(0.24, 96, "quadrada", 0.8, 0.012, 1.0)), (0, tom(0.24, 192, "serra", 0.25, 0.012, 1.0)))) for t in [0, 0.34]]),
+    "cel_gotinha": lambda: juntar(*[(t, tom(0.13, lambda p, f=f: f * (1 + 0.9 * p), "seno", 0.9, 0.002, 5)) for t, f in [(0, 620), (0.15, 820), (0.3, 540)]]),
+    "cel_reggae": lambda: juntar(*[(t, tom(0.12, f, "serra", 0.35, 0.003, 5)) for t in [0.2, 0.6, 1.0] for f in [440.0, 523.3, 659.3]], *[(t, tom(0.32, f, "seno", 1.0, 0.008, 3)) for t, f in [(0, 110), (0.4, 110), (0.6, 130.8), (0.8, 98)]]),
+    "cel_flauta": lambda: juntar(*[(t, juntar((0, tom(d, lambda p, f=f: f * (1 + 0.008 * math.sin(math.tau * 5 * p)), "seno", 0.8, 0.05, 1.2)), (0, ruido(d, 1800, 0.06, 0.05, 1.5)))) for t, d, f in [(0, 0.35, 587.3), (0.32, 0.3, 698.5), (0.6, 0.8, 440.0)]]),
     "toque": lambda: tom(0.045, desce(900, 620), "tri", 0.8, 0.001, 4),
 }
 

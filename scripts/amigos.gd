@@ -38,7 +38,7 @@ static var GENTE: Array[Dictionary] = [
 			{ "nome": "Coisa de velho", "tipo": "aguentar", "segundos": 240, "quanto": 1, "resumo": "Aguente 4 minutos numa partida",
 				"pede": "No meu tempo se aguentava o trânsito das seis sem reclamar.\nQuero ver você aguentar quatro minutos lá fora.",
 				"andando": "Quatro minutos, meu filho. Eu já peguei sinal vermelho maior que isso.",
-				"fim": "Quatro minutos! Dava um belo motorista.\nDaqui para a frente você é da mesa.", "premio": { "ouro": 120, "colheita": 10 } },
+				"fim": "Quatro minutos! Dava um belo motorista.\nDaqui para a frente você é da mesa.", "premio": { "ouro": 120, "colheita": 10, "toque": 4 } },
 		],
 		"segredos": [
 			{ "titulo": "O bingo", "quando": "noite", "desde": 2, "fala": "Já que é de noite... Eu perco no bingo de propósito.\nEu canto errado, deixo passar. É que a Cida ri tão bonito quando ganha.\nSe você contar para alguém, eu nego.", "premio": { "ouro": 60 } },
@@ -72,7 +72,7 @@ static var GENTE: Array[Dictionary] = [
 			{ "nome": "Radicais do bairro", "tipo": "manobra", "quanto": 8, "resumo": "Acerte 8 manobras de skate",
 				"pede": "Edição especial de domingo: \"Radicais do Bairro\"!\nMe faz oito manobras que eu fico de olho daqui.",
 				"andando": "Estou contando, hein? Tombo não vale, mas rende foto.",
-				"fim": "Esgotou em dez minutos! Está bem, eu comprei sete.\nVocê é minha melhor fonte.", "premio": { "ouro": 120, "colheita": 10 } },
+				"fim": "Esgotou em dez minutos! Está bem, eu comprei sete.\nVocê é minha melhor fonte.", "premio": { "ouro": 120, "colheita": 10, "toque": 5 } },
 		],
 		"segredos": [
 			{ "titulo": "O horóscopo", "quando": "noite", "desde": 1, "fala": "Banca fechada? Então eu conto: o horóscopo sou eu que invento.\nTodos! Menos o seu. O seu eu sonho, e acontece.\nEsta noite sonhei que você ganhava isto.", "premio": { "ouro": 60 } },
@@ -107,7 +107,7 @@ static var GENTE: Array[Dictionary] = [
 			{ "nome": "Mão boa", "tipo": "entrega", "quanto": 3, "resumo": "Faça 3 entregas nas partidas",
 				"pede": "Flor boa é flor que chega em quem precisa.\nFaz três entregas lá fora. Pode ser em mais de uma partida.",
 				"andando": "Uma de cada vez, como quem rega.",
-				"fim": "Três casas mais felizes. Isso também é plantar.\nA horta é sua, vem quando quiser.", "premio": { "ouro": 120, "colheita": 10 } },
+				"fim": "Três casas mais felizes. Isso também é plantar.\nA horta é sua, vem quando quiser.", "premio": { "ouro": 120, "colheita": 10, "toque": 3 } },
 		],
 		"segredos": [
 			{ "titulo": "O canto da chuva", "quando": "chuva", "desde": 1, "fala": "Shhh... Fica quietinho. Ouviu?\nQuando chove, elas cantam. A do canto é desafinada, mas ninguém tem coragem de falar.\nEla pediu para eu te dar uma filha dela.", "premio": { "raras": 1 } },
@@ -193,7 +193,14 @@ static func pagamento(premio: Dictionary) -> Array[Array]:
 		pares.append([preload("res://icones/sementes.svg"), "1 rara"])
 	if premio.has("colheita"):
 		pares.append([preload("res://icones/colheita.svg"), str(premio.colheita)])
+	if premio.has("toque"):
+		pares.append([preload("res://icones/celular.svg"), "Toque " + Highphone.TOQUES[premio.toque].nome])
 	return pares
+
+
+## Quem dá o toque do Highphone como prêmio de missão, ou -1.
+static func quem_da_toque(toque: int) -> int:
+	return GENTE.find_custom(func(g: Dictionary) -> bool: return g.missoes.any(func(m: Dictionary) -> bool: return m.premio.get("toque", -1) == toque))
 
 
 ## A conversa, no formato de `Passeio._assunto()`.

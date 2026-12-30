@@ -1492,6 +1492,7 @@ func _testar_bairro(passeio: Passeio) -> void:
 	await _testar_aquario(passeio)
 	await _testar_pulo(passeio)
 	await _testar_mapinha(passeio)
+	await _testar_highphone(passeio)
 	await _testar_skate(passeio)
 	await _testar_pesca(passeio)
 	await _testar_skate_shop(passeio)
@@ -2892,6 +2893,65 @@ func _testar_mapinha(passeio: Passeio) -> void:
 	await foto("cidade_minimapa_deitado")
 	root.size = Vector2i(540, 960)
 	await _quadros_do_jogo()
+
+
+func _testar_highphone(passeio: Passeio) -> void:
+	const ARQUIVO := "user://teste_highphone.cfg"
+	DirAccess.remove_absolute(ARQUIVO)
+	var antes := jogo.progresso
+	var p := Progresso.new(ARQUIVO)
+	p.marcos.partida = true
+	jogo.progresso = p
+	p.visitar()
+	var tel := passeio.celular
+	jogo.jogador.position = Passeio.CHEGADA
+	await _quadros_do_jogo()
+	verificar("o botão do Highphone fica na tela", passeio._botao_celular.visible and root.get_visible_rect().encloses(passeio._botao_celular.get_global_rect()))
+	verificar("sem missão feita ninguém manda mensagem", p.mensagens_novas() == 0 and not passeio._novas.visible)
+	tecla(KEY_C, true)
+	tecla(KEY_C, false)
+	await _quadros_do_jogo()
+	verificar("a tecla C abre o Highphone e para o Bud", tel.visible and passeio.ocupado() and not passeio._acao.visible and not passeio._botao_celular.visible)
+	passeio.abrir_mapa(true)
+	verificar("com o Highphone na mão o mapa não abre", not passeio._mapa.visible)
+	for app in range(1, Highphone.APPS.size() + 1):
+		tel._ir(app)
+		await _quadros_do_jogo()
+		verificar("o aplicativo %s abre vazio, em jogo novo" % Highphone.APPS[app - 1].nome, tel.app == app and tel._pagina.get_child_count() == 2)
+	p.amigo(0).feitas = 1
+	p.amigo(1).aceita = true
+	p.amigo(2).feitas = 1
+	p.amigo(2).descansa = true
+	verificar("só manda mensagem quem tem missão nova", p.mensagem_nova(0) and not p.mensagem_nova(1) and not p.mensagem_nova(2))
+	verificar("a conversa traz só o que já foi dito", tel._baloes(p, 0).size() == 3 and tel._baloes(p, 1).size() == 2 and tel._baloes(p, 2).size() == 2)
+	jogo.sons.tocados.erase("cel_brisa")
+	tel.fechar()
+	passeio._toca_em = 0.01
+	await _quadros_do_jogo()
+	verificar("a mensagem nova toca e aparece no botão", jogo.sons.tocados.get("cel_brisa", 0) == 1 and passeio._novas.visible and passeio._novas.text == "1")
+	passeio.abrir_celular()
+	tel._ir(Highphone.App.MENSAGENS)
+	tel.conversa = 0
+	p.ler_mensagens(0)
+	tel._refazer()
+	verificar("ler apaga o aviso", p.mensagens_novas() == 0)
+	(tel._pagina.get_child(2) as Button).pressed.emit()
+	verificar("responder aceita a missão", p.amigo(0).aceita and tel._pagina.get_child_count() == 2 and not p.aceitar_missao(0))
+	tel.voltar()
+	verificar("voltar sai da conversa para a lista", tel.app == Highphone.App.MENSAGENS and tel.conversa < 0)
+	tel.voltar()
+	tel.voltar()
+	verificar("e do início para o bolso", not tel.visible and not passeio.ocupado())
+	verificar("item bloqueado não entra", not p.personalizar("toque", 3) and not p.personalizar("fundo", 2) and not p.personalizar("toque", 99) and p.cidade.celular.toque == 0)
+	verificar("item livre fica gravado", p.personalizar("toque", 2) and p.personalizar("fundo", 1) and Progresso.new(ARQUIVO).cidade.celular.toque == 2 and Progresso.new(ARQUIVO).cidade.celular.fundo == 1 and not Progresso.new(ARQUIVO).mensagem_nova(0))
+	p.amigo(0).feitas = 4
+	p.gravar()
+	verificar("quem já fez as missões do vizinho recebe o toque dele", Progresso.new(ARQUIVO).cidade.celular.livres == ["toque_4"])
+	p.cidade.celular.livres.append("toque_3")
+	verificar("liberado, o item entra e continua depois de fechar o jogo", p.personalizar("toque", 3) and Progresso.new(ARQUIVO).cidade.celular.toque == 3)
+	verificar("gravação estragada volta ao de fábrica", Highphone.conferir({ "toque": 5, "fundo": -1, "livres": [7], "lidas": { "tonho": "x" } }) == Highphone.conferir(null))
+	jogo.progresso = antes
+	DirAccess.remove_absolute(ARQUIVO)
 
 
 func _testar_skate(passeio: Passeio) -> void:

@@ -84,7 +84,8 @@ var cidade := { "pedido": {}, "atendidos": 0, "troca": {}, "trocas": 0, "duelo":
 	"vara": 0, "isca": 0, "iscas": [0, 0, 0], "peixes": {}, "raros": 0, "pescados": 0, "peca_trocada": false, "recorde_cesta": 0, "recorde_balanco": 0, "recorde_amarelinha": 0, "recorde_gangorra": 0, "ordem": 0, "arremessou": false, "aquario": [], "sem_estilingue": false,
 	"pastel": 0, "picole": 0, "larica": [], "dicas": [false, false], "nando_quer": -1, "trocou_semente": false,
 	"ronda": -1, "blitz": false, "astral": false, "formigas": false, "amigos": Amigos.conferir(null),
-	"olho": 0.0, "flagrado": false, "oculos": 0, "estilo": 0, "de_oculos": false }
+	"olho": 0.0, "flagrado": false, "oculos": 0, "estilo": 0, "de_oculos": false,
+	"celular": Highphone.conferir(null) }
 ## O prédio. `colheita` é a moeda das árvores, guardada até quando se perde.
 ## vitrine e precos têm uma casa por vaga; extratos, uma lista por tipo de `Extracao`; codigo é o do cadeado, já sorteado.
 var predio := { "andares": 1, "colheita": 0, "arvore": {}, "vitrine": [-1, -1, -1], "precos": [1, 1, 1],
@@ -779,10 +780,44 @@ func entregar_missao(quem: int) -> bool:
 	return true
 
 
+## A missão nova que ainda não foi lida no Highphone. A primeira de cada um é
+## pedida cara a cara: só manda mensagem quem já conhece o Bud.
+func mensagem_nova(quem: int) -> bool:
+	var a := amigo(quem)
+	return a.feitas > 0 and not a.aceita and not a.descansa and a.feitas < Amigos.GENTE[quem].missoes.size() and cidade.celular.lidas.get(Amigos.GENTE[quem].chave, 0) < a.feitas
+
+
+func mensagens_novas() -> int:
+	return range(Amigos.GENTE.size()).filter(mensagem_nova).size()
+
+
+func ler_mensagens(quem: int) -> void:
+	if mensagem_nova(quem):
+		cidade.celular.lidas[Amigos.GENTE[quem].chave] = amigo(quem).feitas
+		gravar()
+
+
+## `o_que` é "toque" ou "fundo"; bloqueado não entra.
+func personalizar(o_que: String, qual: int) -> bool:
+	if not Highphone.livre(cidade.celular, o_que, qual):
+		return false
+	cidade.celular[o_que] = qual
+	gravar()
+	return true
+
+
 func _premiar(premio: Dictionary) -> void:
 	ouro += premio.get("ouro", 0)
 	cidade.raras += premio.get("raras", 0)
 	predio.colheita += premio.get("colheita", 0)
+	_liberar_toque(premio)
+
+
+## O toque do Highphone que veio num prêmio.
+func _liberar_toque(premio: Dictionary) -> void:
+	var item := "toque_%d" % premio.get("toque", -1)
+	if premio.has("toque") and item not in cidade.celular.livres:
+		cidade.celular.livres.append(item)
 
 
 func ler_papo(quem: int, i: int) -> void:
@@ -1145,6 +1180,11 @@ func _ler() -> void:
 			cidade[chave] = lembram[chave]
 	cidade.raras = maxi(0, cidade.raras)
 	cidade.amigos = Amigos.conferir(cidade.amigos)
+	cidade.celular = Highphone.conferir(cidade.celular)
+	# Quem já tinha feito as missões antes de existir o celular recebe também.
+	for quem in Amigos.GENTE.size():
+		for i: int in amigo(quem).feitas:
+			_liberar_toque(Amigos.GENTE[quem].missoes[i].premio)
 	var guardado_skate: Dictionary = cidade.skate
 	cidade.skate = {}
 	for peca in Skate.PECAS:
