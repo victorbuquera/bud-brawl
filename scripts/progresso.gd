@@ -72,6 +72,10 @@ const MELHORIAS: Array[Dictionary] = [
 ]
 
 var ouro := 0
+## Modo de desenvolvedor: dinheiro sem fim. Não é gravado: fechar o jogo desliga.
+const OURO_SEM_FIM := 999999999
+var sem_fim := false
+var _ouro_guardado := 0
 var niveis := {}
 ## Quantas flores de cada tipo e, em `_finas`, quantas de cada estrela.
 var estoque: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0, 0]
@@ -1156,11 +1160,29 @@ func comecou() -> bool:
 	return ouro > 0 or not niveis.is_empty() or estoque.max() > 0 or vasos.any(func(v: Dictionary) -> bool: return v.flor >= 0)
 
 
+## Liga ou desliga o dinheiro sem fim. Ao desligar, volta o ouro de antes.
+func alternar_sem_fim() -> void:
+	sem_fim = not sem_fim
+	if sem_fim:
+		_ouro_guardado = ouro
+		ouro = OURO_SEM_FIM
+	else:
+		ouro = _ouro_guardado
+	gravar()
+
+
+func ouro_na_tela() -> String:
+	return "∞" if sem_fim else str(ouro)
+
+
 func gravar() -> void:
+	# Toda compra grava: é aqui que o bolso se enche de novo.
+	if sem_fim:
+		ouro = OURO_SEM_FIM
 	if _arquivo == "":
 		return
 	var c := ConfigFile.new()
-	c.set_value("loja", "ouro", ouro)
+	c.set_value("loja", "ouro", _ouro_guardado if sem_fim else ouro)
 	c.set_value("loja", "niveis", niveis)
 	c.set_value("estufa", "estoque", estoque)
 	c.set_value("estufa", "finas", _finas)

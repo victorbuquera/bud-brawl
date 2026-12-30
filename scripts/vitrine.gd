@@ -7,6 +7,8 @@ extends TextureRect
 ## Tocaram em alguém da turma, no quartinho.
 signal tocou(quem: int)
 signal acordou
+## Tocaram no quadro da folha, na parede do térreo.
+signal tocou_no_quadro
 
 const PECAS := "res://modelos/loja/%s"
 ## Em que sala fica cada vaso, na ordem de Predio.Sala.
@@ -20,6 +22,8 @@ const CONVIDADOS: Array[Array] = [
 	[preload("res://modelos/personagem/cauboi.gltf"), { "Skin": "c98660", "Jacket": "2b2636", "Top": "e8505b", "Scarf": "ffd23f", "HatBrown": "2b1d1a", "HatLightBrown": "8e5bd6", "Pants": "3a2f5c", "Face": Vizinho.OLHOS, "Hair": "2b1d1a" }],
 	[preload("res://modelos/personagem/freguesa.gltf"), { "Skin": "7a4e34", "Pants": "35528f", "Shirt": "f7f3ee", "Detail": "5fd0ff", "Belt": "2b2636", "Face": Vizinho.OLHOS, "Hair": "2b1d1a" }],
 ]
+## Onde fica o quadro da folha, na sala do térreo.
+const ONDE_O_QUADRO := Vector3(0, 3.5, -2.8)
 const TERRA := Color("5a3a28")
 const MOLHADA := Color("3a241a")
 const PLACAS := 5
@@ -144,7 +148,7 @@ func mostrar(qual: String, ja := false) -> void:
 	_bud.visible = qual != "quarto"
 	if turma != null:
 		turma.calar()
-	mouse_filter = Control.MOUSE_FILTER_STOP if qual == "quarto" else Control.MOUSE_FILTER_IGNORE
+	mouse_filter = Control.MOUSE_FILTER_STOP if qual in ["quarto", "loja"] else Control.MOUSE_FILTER_IGNORE
 	# No quartinho a luz da janela também passa pelo corpo dele.
 	_pele.shader = _janela.sala.shader if qual == "quarto" else Malha.SHADER
 	_enquadrar()
@@ -176,11 +180,23 @@ func _enquadrar() -> void:
 	_alvo_ate = o + Vector3(0, lerpf(3.9, 1.85, larga) + folga.x, -0.6)
 
 
-## No quartinho dá para tocar em cada um da turma.
+## No quartinho dá para tocar em cada um da turma; no térreo, no quadro.
 func _gui_input(evento: InputEvent) -> void:
-	if sala == "quarto" and evento is InputEventMouseButton and evento.pressed and evento.button_index == MOUSE_BUTTON_LEFT:
+	if not (evento is InputEventMouseButton and evento.pressed and evento.button_index == MOUSE_BUTTON_LEFT):
+		return
+	if sala == "quarto":
 		accept_event()
 		tocou.emit(turma.em(evento.position, _no_quadro))
+	elif sala == "loja" and _area_do_quadro().has_point(evento.position):
+		accept_event()
+		tocou_no_quadro.emit()
+
+
+## O quadro como aparece na tela, com uma folga para o dedo.
+func _area_do_quadro() -> Rect2:
+	var meio := Salas.origem("loja") + ONDE_O_QUADRO
+	var canto := _no_quadro(meio + Vector3(-0.85, 0.75, 0))
+	return Rect2(canto, _no_quadro(meio + Vector3(0.85, -0.75, 0)) - canto).abs().grow(12.0)
 
 
 func cochilando() -> bool:
@@ -466,7 +482,7 @@ func _montar_loja() -> void:
 	var m := Malha.new()
 	_piso(m, 0.0, Color("a8683c"))
 	_parede(m, 0.0, Color("2f6b50"), Color("7c4a2c"))
-	placa(m, Transform3D(Basis.IDENTITY, Vector3(0, 3.5, -2.8)), 0.95)
+	placa(m, Transform3D(Basis.IDENTITY, ONDE_O_QUADRO), 0.95)
 	for lado: float in [-1.0, 1.0]:
 		for andar: float in [2.75, 5.0, 7.0]:
 			_prateleira(m, Vector3(lado * 3.35, andar, -2.6), int(andar * 4.0 + lado))

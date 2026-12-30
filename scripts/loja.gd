@@ -9,6 +9,10 @@ signal som_pedido
 signal mexeu(som: String)
 
 const ESPERA := 400
+## Modo de desenvolvedor: tantos toques seguidos no quadro, com até este tempo
+## (em milissegundos) entre um e outro.
+const TOQUES_DO_SEGREDO := 3
+const ENTRE_OS_TOQUES := 600
 const ICONES_DAS_SALAS := {
 	"loja": preload("res://icones/ouro.svg"), "vitrine": preload("res://icones/pacote.svg"), "alcapao": preload("res://icones/alcapao.svg"), "aquario": preload("res://icones/peixe.svg"),
 	"quente": preload("res://icones/flor.svg"), "prensa": preload("res://icones/dichavador.svg"), "quarto": preload("res://icones/sofa.svg"),
@@ -57,6 +61,8 @@ var _corpo := BoxContainer.new()
 var _margem := MarginContainer.new()
 var _vitrine := Vitrine.new()
 var _aceita_em := 0
+var _toques := 0
+var _ultimo_toque := 0
 var _porta: Button
 var _passear: Button
 var _grade: GridContainer
@@ -109,6 +115,7 @@ func _init(tema: Theme) -> void:
 	_vitrine.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	frente.add_child(_vitrine)
 	_vitrine.tocou.connect(_tocar_em)
+	_vitrine.tocou_no_quadro.connect(_tocar_no_quadro)
 	_vitrine.acordou.connect(_acordar)
 	frente.add_child(_aquario)
 	_vitrine.add_child(Toldo.new())
@@ -295,7 +302,7 @@ func _sair() -> void:
 
 func _refazer() -> void:
 	var p := progresso
-	_ouro.text = str(p.ouro)
+	_ouro.text = p.ouro_na_tela()
 	_colheita.text = str(p.predio.colheita)
 	_titulo.text = p.predio.nome_loja
 	_caber_o_titulo.call_deferred()
@@ -650,6 +657,19 @@ func _mostrar_arvore() -> void:
 			coluna.add_child(_no(n))
 	if andar == 2 and range(1, Predio.TURMA.size()).any(progresso.pode_escalar):
 		_lista.add_child(_botao("Trocar quem sai, no sofá do 1º andar", func() -> void: _ir(1, "quarto")))
+
+
+## Três toques seguidos no quadro ligam ou desligam o dinheiro sem fim.
+func _tocar_no_quadro() -> void:
+	var agora := Time.get_ticks_msec()
+	_toques = _toques + 1 if agora - _ultimo_toque <= ENTRE_OS_TOQUES else 1
+	_ultimo_toque = agora
+	if _toques < TOQUES_DO_SEGREDO:
+		return
+	_toques = 0
+	progresso.alternar_sem_fim()
+	mexeu.emit("toque")
+	_refazer()
 
 
 ## Toca em quem está no sofá: senta o próximo que já foi liberado.
