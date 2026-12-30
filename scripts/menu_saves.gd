@@ -11,6 +11,8 @@ var _lista := VBoxContainer.new()
 var _aviso: Label
 ## Qual está com a pergunta "Tem certeza?" aberta, ou -1.
 var _certeza := -1
+## Na tela de título ninguém está jogando ainda: o jogo atual também se escolhe.
+var _no_titulo := false
 
 
 func _init(quais: Sons, tema: Theme) -> void:
@@ -43,7 +45,8 @@ func _init(quais: Sons, tema: Theme) -> void:
 	coluna.add_child(voltar)
 
 
-func abrir(na_partida: bool) -> void:
+func abrir(na_partida: bool, no_titulo := false) -> void:
+	_no_titulo = no_titulo
 	_certeza = -1
 	_aviso.visible = na_partida
 	_refazer()
@@ -75,18 +78,18 @@ func _cartao(qual: int) -> Control:
 	textos.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	textos.add_theme_constant_override("separation", 2)
 	linha.add_child(textos)
-	var nome := Loja._rotulo("%d. %s" % [qual + 1, r.nome if not r.is_empty() else "Jogo novo" if este else "Vazio"], 21, Tela.OURO if este else Color.WHITE)
+	var nome := Loja._rotulo("%d. %s" % [qual + 1, r.nome if not r.is_empty() else "Jogo novo" if este and not _no_titulo else "Vazio"], 21, Tela.OURO if este else Color.WHITE)
 	nome.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	nome.custom_minimum_size.x = 120
 	textos.add_child(nome)
 	if not r.is_empty():
 		textos.add_child(Loja._rotulo("%d andar%s, %d de ouro" % [r.andares, "" if r.andares == 1 else "es", r.ouro], 17, Color.WHITE))
-		if not este:
+		if not este or _no_titulo:
 			textos.add_child(Loja._rotulo("Jogado em " + r.quando, 15, Color("cdbff0")))
-	if este:
+	if este and not _no_titulo:
 		textos.add_child(Loja._rotulo("Jogando agora", 16, Tela.VERDE))
 		return quadro
-	if not r.is_empty():
+	if not r.is_empty() and not este:
 		var some := Loja._botao("Apagar mesmo?" if _certeza == qual else "Apagar", _apagar.bind(qual))
 		some.custom_minimum_size = Vector2(88, 54)
 		if _certeza == qual:
