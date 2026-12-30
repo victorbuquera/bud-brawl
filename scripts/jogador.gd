@@ -13,6 +13,9 @@ const PASSO_TENIS := 0.03
 const DE_LADO := 1.1
 
 var direcao := Vector2.ZERO
+## Alguém o leva pela mão, como o Parquinho até a escada: as pernas correm
+## nesta velocidade, sem o controle.
+var levado := 0.0
 var limite := 35.0
 ## No passeio o mapa vai mais longe para o sul.
 var limite_sul := 35.0
@@ -109,6 +112,8 @@ func avancar(dt: float) -> void:
 	if frente.length_squared() > 0.001:
 		rotation.y = lerp_angle(rotation.y, atan2(frente.x, frente.y), 1.0 - exp(-(30.0 if _mirando > 0.0 else 14.0) * dt))
 	var ritmo := direcao.length() * velocidade if not skate.visible else 0.0
+	if levado > 0.0:
+		ritmo = levado
 	# Mirando para trás, as pernas correm de ré em vez de deslizar.
 	if direcao.dot(Vector2(sin(rotation.y), cos(rotation.y))) < -0.1:
 		ritmo = -ritmo

@@ -63,6 +63,14 @@ func baforar(onde: Vector3, rumo: Vector3) -> void:
 		_soltar(onde + rumo * 0.08 * i, rumo * randf_range(0.5, 1.1) + Vector3(randf_range(-0.15, 0.15), randf_range(0.35, 0.7), 0), randf_range(0.3, 0.55), randf_range(1.6, 2.8))
 
 
+## Um puf: a nuvem que esconde quem chega ou some.
+func sopro(onde: Vector3, quantas: int) -> void:
+	visible = true
+	for i in quantas:
+		var vai := Vector2.from_angle(TAU * i / quantas) * randf_range(0.5, 1.5)
+		_soltar(onde + Vector3(vai.x * 0.2, randf_range(-0.5, 0.6), vai.y * 0.2), Vector3(vai.x, randf_range(0.2, 0.9), vai.y), randf_range(0.8, 1.3), randf_range(1.0, 1.8))
+
+
 func _soltar(onde: Vector3, velocidade: Vector3, tamanho: float, duracao: float) -> void:
 	multimesh.set_instance_transform(_proxima, Transform3D(Basis(velocidade, Vector3(_agora, duracao, tamanho), Vector3.ZERO), onde))
 	multimesh.set_instance_color(_proxima, CORES.pick_random())

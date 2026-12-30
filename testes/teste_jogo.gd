@@ -1693,6 +1693,8 @@ func _testar_parquinho(passeio: Passeio) -> void:
 	var cao := passeio.figurantes[0] as Cachorro
 	p.cidade.recorde_balanco = 0
 	p.cidade.recorde_amarelinha = 0
+	p.cidade.recorde_gangorra = 0
+	p.cidade.ordem = 0
 	jogo.clima.hora = 5.0
 	var lugares: Array[Vector3] = [Vector3(-1.1, 0, -1.0), Vector3(1.8, 0, -1.6), Vector3(0.2, 0, 2.7), Vector3(-2.5, 0, 4.0)]
 	for i in 4:
@@ -1704,27 +1706,41 @@ func _testar_parquinho(passeio: Passeio) -> void:
 	await _quadros_do_jogo()
 	tecla(KEY_E, true)
 	tecla(KEY_E, false)
-	await esperar(Parquinho.PULA + 0.5)
+	await _ate(func() -> bool: return j._corpo.brinca.sobe > 0.0)
+	verificar("ele sobe pela escada do escorregador", q.fase == Parquinho.Fase.SUBINDO and Vector2(j.position.x, j.position.z).distance_to(Vector2(meio.x, meio.z) + Vector2(Parquinho.ESCADA.x, Parquinho.ESCADA.z)) < 0.2)
+	await foto("parque_escada")
+	await _ate(func() -> bool: return q.fase == Parquinho.Fase.BRINCANDO)
+	await esperar(0.4)
 	verificar("ele desce o escorregador sentado", q.fase == Parquinho.Fase.BRINCANDO and j._corpo.sentado and j.position.y > 0.0 and not j._corpo._baseado.visible and passeio.ocupado())
 	await foto("parque_escorregador")
-	await esperar(1.6)
+	await _ate(func() -> bool: return not q.ativo())
 	verificar("e levanta no chão, sem ficar preso", not q.ativo() and j.position.y == 0.0 and j.rotation.x == 0.0 and jogo.horda.afastar(j.plano(), Jogador.RAIO).distance_to(j.plano()) < 0.05)
 	# Balanço.
 	j.position = meio + lugares[1]
 	await _quadros_do_jogo()
 	passeio._acao.pressed.emit()
-	await esperar(Parquinho.PULA + 0.3)
+	await _ate(func() -> bool: return q.fase == Parquinho.Fase.BRINCANDO)
+	await _quadros_do_jogo()
 	verificar("no balanço há impulso e salto", passeio._acao.text.begins_with("Dar impulso") and passeio._assento.visible and passeio._assento.text.begins_with("Saltar"))
-	q._vai = 0.1
-	q._volta = 0.0
+	var rende := func(angulo: float, rapidez: float) -> float:
+		_por_no_balanco(q, angulo, rapidez)
+		q.agir()
+		return q._empurra
+	verificar("o impulso na hora certa rende mais", rende.call(-0.02, 1.5) > rende.call(-0.5, 0.1) and q._empurra > 0.0)
 	q.agir()
-	var bom := q._vai
-	q._vai = 0.1
-	q._volta = PI
-	q.agir()
-	verificar("o impulso na hora certa rende mais", bom > q._vai and q._vai > 0.1)
-	q._vai = 0.95
-	q._volta = 0.9
+	verificar("dois toques na mesma passagem valem um", q._empurra <= Parquinho.IMPULSO[0] + 0.001)
+	_por_no_balanco(q, 0.0, 1.0)
+	var maior_tranco := 0.0
+	var passagens := 0
+	for i in 60 * 22:
+		var antes := q._vel[q._lugar]
+		if not q._usou and q._desde < 0.02:
+			q.agir()
+			passagens += 1
+		q._mover_os_balancos(1.0 / 60)
+		maior_tranco = maxf(maior_tranco, absf(q._vel[q._lugar] - antes))
+	verificar("%d impulsos no tempo levam ao alto, sem tranco (%.2f)" % [passagens, maior_tranco], q.vaivem(q._lugar) > 1.1 and maior_tranco < 0.25)
+	_por_no_balanco(q, 0.75, 1.0)
 	await _quadros_do_jogo()
 	await foto("parque_balanco")
 	root.size = Vector2i(1280, 720)
@@ -1733,38 +1749,104 @@ func _testar_parquinho(passeio: Passeio) -> void:
 	await foto("parque_balanco_deitado")
 	root.size = Vector2i(540, 960)
 	await _quadros_do_jogo()
-	q._volta = 0.5
+	_por_no_balanco(q, 0.5, 1.4)
 	passeio._assento.pressed.emit()
 	var longe: int = p.cidade.recorde_balanco
-	verificar("saltar alto vai longe e marca recorde", longe > 20 and longe <= Parquinho.SALTO_MAXIMO * 10.0)
+	verificar("saltar vai longe e marca recorde", longe > 15 and longe < Parquinho.ALEM_DA_GANGORRA * 10.0 and not q._passou)
 	await foto("parque_salto")
-	await esperar(0.9)
-	verificar("e ele cai de pé", not q.ativo() and j.position.y == 0.0 and not j._corpo.sentado)
+	await _ate(func() -> bool: return not q.ativo())
+	verificar("e ele cai de pé", not q.ativo() and j.position.y == 0.0 and not j._corpo.sentado and p.cidade.ordem == 0)
 	j.position = meio + lugares[1]
 	q.brincar(Parquinho.Qual.BALANCO)
-	await esperar(Parquinho.PULA + 0.2)
+	await _ate(func() -> bool: return q.fase == Parquinho.Fase.BRINCANDO)
 	q.outro()
 	verificar("salto fraco não apaga o recorde", p.cidade.recorde_balanco == longe)
-	await esperar(0.9)
+	await _ate(func() -> bool: return not q.ativo())
+	# O segredo: por cima da gangorra.
+	await _saltar_alem(q, meio + lugares[1])
+	verificar("do alto ele passa da gangorra", q._passou and p.cidade.recorde_balanco >= Parquinho.ALEM_DA_GANGORRA * 10.0)
+	await _ate(func() -> bool: return q.mestre.visible)
+	verificar("e encontra o Mestre", q.em_cena() and q.mestre.visible and p.cidade.ordem == 0)
+	await _ate(func() -> bool: return q.mestre.botao() != "")
+	q.mestre.continuar()
+	await _quadros_do_jogo()
+	var tela := root.get_visible_rect()
+	verificar("a fala do Mestre cabe na tela", passeio._acao.visible and passeio._acao.text.begins_with("Continuar") and q.mestre._painel.visible and tela.encloses(q.mestre._painel.get_global_rect()) and tela.encloses(passeio._acao.get_global_rect()))
+	await foto("parque_mestre")
+	root.size = Vector2i(1280, 720)
+	await _quadros_do_jogo()
+	verificar("deitado também", root.get_visible_rect().encloses(q.mestre._painel.get_global_rect()) and root.get_visible_rect().encloses(passeio._acao.get_global_rect()))
+	await foto("parque_mestre_deitado")
+	root.size = Vector2i(540, 960)
+	await _quadros_do_jogo()
+	var toques := 0
+	while q.mestre.botao() != "" and toques < 40:
+		passeio._acao.pressed.emit()
+		toques += 1
+	verificar("todas as falas passam com o botão", toques < 40 and q.mestre._qual == Mestre.CONVITE.size())
+	await _ate(func() -> bool: return not q.ativo())
+	verificar("ele some e o Bud é escolhido", not q.ativo() and not q.mestre.visible and p.cidade.ordem == 1 and not passeio.ocupado())
+	await _saltar_alem(q, meio + lugares[1])
+	await _ate(func() -> bool: return q.mestre.botao() != "")
+	verificar("na volta ele dá só um ensinamento", q.mestre._falas.size() == 1 and q.mestre._falas[0] in Mestre.ENSINAMENTOS)
+	q.largar()
+	await _ate(func() -> bool: return not q.ativo())
+	verificar("e o botão de voltar encerra a conversa", not q.ativo() and not q.mestre.visible and p.cidade.ordem == 1)
 	# Gangorra.
 	cao.position = Cachorro.CASA
 	j.position = meio + lugares[2]
 	await _quadros_do_jogo()
 	passeio._acao.pressed.emit()
-	await esperar(Parquinho.CHAMA_O_CACHORRO + 0.3)
+	await _ate(func() -> bool: return q.fase == Parquinho.Fase.BRINCANDO)
+	await _quadros_do_jogo()
 	var ponta := meio + Parquinho.PIVO + Vector3(Parquinho.PONTA, 0, 0)
-	verificar("o Caramelo vem para a outra ponta", cao.carona and cao.position.distance_to(ponta) < 0.8)
+	verificar("o Caramelo vem para a outra ponta", cao.carona and cao.position.distance_to(ponta) < 1.0)
 	await foto("parque_gangorra")
+	verificar("a gangorra convida para a música", passeio._acao.text.begins_with("Tocar a música") and passeio._assento.text.begins_with("Descer"))
+	passeio._acao.pressed.emit()
+	await _quadros_do_jogo()
+	verificar("tocando, os botões dão lugar à pista", q.ritmo.tocando and q.ritmo.visible and not passeio._acao.visible)
+	var notas := q.ritmo._notas
 	var alturas := [9.0, -9.0]
-	for i in 6:
-		q.agir()
-	for i in 90:
-		await process_frame
-		alturas = [minf(alturas[0], j.position.y), maxf(alturas[1], j.position.y)]
-	verificar("com impulso os dois sobem e descem", alturas[1] - alturas[0] > 0.4)
-	await foto("parque_gangorra_alta")
+	# As duas primeiras, na tecla e no dedo; a terceira passa; o resto no ponto.
+	q.ritmo.batida = notas[0].batida
+	tecla(KEY_A if notas[0].pista == 0 else KEY_D, true)
+	tecla(KEY_A if notas[0].pista == 0 else KEY_D, false)
+	await process_frame
+	verificar("a tecla toca a nota", notas[0].nota > 0.0)
+	q.ritmo.batida = notas[1].batida
+	var polegar := Vector2(root.get_visible_rect().size.x * (0.2 if notas[1].pista == 0 else 0.8), root.get_visible_rect().size.y * 0.85)
+	dedo(polegar, true)
+	dedo(polegar, false)
+	await process_frame
+	verificar("o dedo também, em cada lado da tela", notas[1].nota > 0.0)
+	jogo.set_process(false)
+	var fotografou := false
+	for i in 60 * 60:
+		if not q.ritmo.tocando:
+			break
+		for n in notas.slice(3):
+			if n.nota < 0.0 and absf(n.batida - q.ritmo.batida) < 0.03:
+				q.ritmo.tocar(n.pista)
+		if q.ritmo.batida > 30.0:
+			alturas = [minf(alturas[0], j.position.y), maxf(alturas[1], j.position.y)]
+			if not fotografou:
+				fotografou = true
+				await foto("parque_gangorra_musica")
+		q.avancar(1.0 / 60)
+	jogo.set_process(true)
+	verificar("nota esquecida conta como erro", notas[2].nota == 0.0)
+	verificar("com a música os dois sobem e descem", alturas[1] - alturas[0] > 0.4)
+	verificar("a música acaba e marca o recorde (%d%%)" % p.cidade.recorde_gangorra, not q.ritmo.visible and q.ativo() and p.cidade.recorde_gangorra >= Ritmo.PARA_TRES and p.cidade.recorde_gangorra < 100)
+	await _quadros_do_jogo()
+	verificar("e dá para tocar de novo", passeio._acao.visible and passeio._acao.text.begins_with("Tocar a música"))
+	passeio._acao.pressed.emit()
+	await _quadros_do_jogo()
+	q.largar()
+	verificar("parar no meio volta para a gangorra", not q.ritmo.tocando and q.fase == Parquinho.Fase.BRINCANDO)
+	await _quadros_do_jogo()
 	passeio._assento.pressed.emit()
-	await esperar(0.9)
+	await _ate(func() -> bool: return not q.ativo())
 	verificar("descer solta os dois no chão", not q.ativo() and not cao.carona and cao.position.y == 0.0 and j.position.y == 0.0)
 	# Amarelinha.
 	j.position = meio + lugares[3]
@@ -1791,12 +1873,43 @@ func _testar_parquinho(passeio: Passeio) -> void:
 	else:
 		q.agir()
 	verificar("pé errado acaba e guarda o recorde", q.fase == Parquinho.Fase.SAINDO and p.cidade.recorde_amarelinha == 14)
-	await esperar(0.9)
+	await _ate(func() -> bool: return not q.ativo())
 	verificar("o estilingue volta como estava", j.guardou() == p.cidade.sem_estilingue and not q.ativo() and j._corpo.fuma)
 	q.brincar(Parquinho.Qual.GANGORRA)
 	await esperar(0.3)
 	q.terminar()
 	verificar("acabar o passeio no meio não deixa ninguém no ar", not q.ativo() and j.position.y == 0.0 and not cao.carona and not j._corpo.sentado)
+	await _saltar_alem(q, meio + lugares[1])
+	await _ate(func() -> bool: return q.mestre.botao() != "")
+	q.terminar()
+	await _quadros_do_jogo()
+	verificar("nem o Mestre esperando", not q.ativo() and not q.mestre.visible and not q.mestre._painel.visible)
+
+
+## Espera jogando até acontecer, com um limite para não travar a rodada.
+func _ate(aconteceu: Callable, limite := 8.0) -> void:
+	var fim := Time.get_ticks_msec() + limite * 1000.0
+	while not aconteceu.call() and Time.get_ticks_msec() < fim:
+		await process_frame
+
+
+func _por_no_balanco(q: Parquinho, angulo: float, rapidez: float) -> void:
+	q._ang[q._lugar] = angulo
+	q._vel[q._lugar] = rapidez
+	q._empurra = 0.0
+	q._desde = 9.0
+	q._usou = false
+	q._usou_a_proxima = false
+
+
+## Senta no balanço, já no alto, e salta na melhor hora.
+func _saltar_alem(q: Parquinho, de: Vector3) -> void:
+	jogo.jogador.position = de
+	q.brincar(Parquinho.Qual.BALANCO)
+	await _ate(func() -> bool: return q.fase == Parquinho.Fase.BRINCANDO)
+	_por_no_balanco(q, 0.6, sqrt(2.0 * Parquinho.PESO / Parquinho.CORRENTE * (cos(0.6) - cos(1.18))))
+	q._balancar(jogo.jogador, 0.0)
+	q.outro()
 
 
 func _testar_banquinho(passeio: Passeio) -> void:

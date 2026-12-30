@@ -135,8 +135,13 @@ var fumada := { "isqueiro": 0.0, "chama": 0.0, "acesa": 1.0, "queimou": 0.25, "s
 
 ## Nos brinquedos da cidade: onde vão mãos e pés de quem está sentado (lado
 ## esquerdo; o direito é espelhado) e, de pé, um pé no alto ou os dois abertos.
-var brinca := { "maos": 0.0, "mao": Vector3.ZERO, "pes": 0.0, "pe": PE_SENTADO, "um_pe": 0.0, "abertos": 0.0 }
-var _pulinho := { "um_pe": 0.0, "abertos": 0.0 }
+## `deita` inclina as costas, para a frente quando positivo. De pé: `voa` abre
+## os braços no ar, `encolhe` recolhe as pernas, `agacha` amortece o pouso,
+## `sobe` escala (com `degrau` contando as passadas).
+var brinca := { "maos": 0.0, "mao": Vector3.ZERO, "pes": 0.0, "pe": PE_SENTADO, "deita": 0.0, "degrau": 0.0, "encolhe": 0.0,
+	"um_pe": 0.0, "abertos": 0.0, "voa": 0.0, "agacha": 0.0, "sobe": 0.0 }
+var _pulinho := { "um_pe": 0.0, "abertos": 0.0, "voa": 0.0, "agacha": 0.0, "sobe": 0.0 }
+var _brincou := 0.0
 
 
 func montar(material: Material) -> void:
@@ -499,6 +504,7 @@ func _sentar(dt: float) -> void:
 	var bacia: int = _ossos["Body_2"]
 	var desce := _esqueleto.get_bone_global_pose(_ossos["UpperLeg.L"]).origin.y - QUADRIL_NO_BANCO
 	_esqueleto.set_bone_pose_position(bacia, _esqueleto.get_bone_pose_position(bacia) + _para_o_osso(bacia, Vector3(0, -desce * peso, 0)))
+	_deitar(brinca.deita * peso)
 	if fumada.sopra > 0.0:
 		for osso: String in ["Neck", "Head"]:
 			_girar(_ossos[osso], Basis(Vector3.RIGHT, -0.17 * fumada.sopra) * _esqueleto.get_bone_global_pose(_ossos[osso]).basis.orthonormalized())
@@ -536,11 +542,66 @@ func _sentar(dt: float) -> void:
 	_cochilar(dt)
 
 
+## Inclina as costas a partir da cintura; o pescoço devolve parte do olhar.
+func _deitar(quanto: float) -> void:
+	if absf(quanto) < 0.001:
+		return
+	for par: Array in [["Abdomen", 0.45], ["Torso", 0.55], ["Neck", -0.3], ["Head", -0.3]]:
+		var osso: int = _ossos[par[0]]
+		_girar(osso, Basis(Vector3.RIGHT, quanto * par[1]) * _esqueleto.get_bone_global_pose(osso).basis.orthonormalized())
+
+
+## Um ponto do mundo visto pelo esqueleto, para pôr mão ou pé nele.
+func daqui(onde: Vector3) -> Vector3:
+	return _esqueleto.global_transform.affine_inverse() * onde
+
+
+func _levar_os_dois(mao_ate: Vector3, pe_ate: Vector3, lado: String, peso: float) -> void:
+	_levar_pe(lado, pe_ate, peso)
+	if lado == "R" and _guarda < 1.0:
+		return
+	var agora := _esqueleto.get_bone_global_pose(_ossos["Fist." + lado]).origin
+	_levar_mao(agora.lerp(mao_ate, peso), peso, lado)
+
+
+## No ar, pousando ou na escada: o corpo inteiro ajuda.
+func _aventurar(dt: float) -> void:
+	_brincou += dt
+	var voa: float = smoothstep(0.0, 1.0, _pulinho.voa)
+	var agacha: float = _pulinho.agacha
+	var sobe: float = smoothstep(0.0, 1.0, _pulinho.sobe)
+	if voa + agacha + sobe <= 0.0:
+		return
+	if agacha > 0.0:
+		var bacia: int = _ossos["Body_2"]
+		_esqueleto.set_bone_pose_position(bacia, _esqueleto.get_bone_pose_position(bacia) + _para_o_osso(bacia, Vector3(0, -0.55, -0.22) * agacha))
+	_deitar(0.75 * agacha + 0.22 * voa * brinca.encolhe + 0.12 * sobe)
+	for lado: String in ["R", "L"]:
+		var s := 1.0 if lado == "L" else -1.0
+		var ombro := _esqueleto.get_bone_global_pose(_ossos["UpperArm." + lado]).origin
+		if voa > 0.0:
+			# Os braços remam no ar, um atrasado do outro.
+			var a := _brincou * 9.0 + s * 0.7
+			_levar_os_dois(ombro + Vector3(s * 0.72, 0.42 + 0.2 * sin(a), 0.1 + 0.2 * cos(a)),
+				Vector3(s * 0.24, 0.1, 0.34).lerp(Vector3(s * 0.26, 0.6, 0.36 + s * 0.08), brinca.encolhe), lado, voa)
+		if agacha > 0.0:
+			_levar_os_dois(ombro + Vector3(s * 0.62, -0.42, 0.42), Vector3(s * 0.3, 0.05, 0.06), lado, agacha)
+		if sobe > 0.0:
+			# Pé e mão trocados; quem segura desce junto com o degrau, quem solta busca o de cima.
+			var parte := func(atraso: float) -> float:
+				var u := fposmod(brinca.degrau + atraso, 1.0)
+				return lerpf(1.0, -1.0, u / 0.6) if u < 0.6 else lerpf(-1.0, 1.0, smoothstep(0.0, 1.0, (u - 0.6) / 0.4))
+			var de_la := 0.0 if lado == "L" else 0.5
+			_levar_os_dois(Vector3(s * 0.42, ombro.y + 0.12 + 0.28 * parte.call(de_la), 0.5),
+				Vector3(s * 0.22, 0.38 + 0.28 * parte.call(de_la + 0.5), 0.34), lado, sobe)
+
+
 ## Amarelinha: num pé só, o outro dobra para trás; nos dois, as pernas abrem.
 ## Os braços abrem para equilibrar.
 func _brincar(dt: float) -> void:
 	for nome: String in _pulinho:
 		_pulinho[nome] = move_toward(_pulinho[nome], brinca[nome], dt * 9.0)
+	_aventurar(dt)
 	var um: float = _pulinho.um_pe
 	var dois: float = _pulinho.abertos
 	if um + dois <= 0.0:

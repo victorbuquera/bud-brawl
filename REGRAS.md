@@ -280,10 +280,11 @@ Na chuva, Vaso regado e Adubação valem mesmo sem o Regador, e o choque dobrado
 
 - **Rodinha de violão:** ficar parado 8 s perto dela, no piquenique, dá +20 de vida máxima na próxima partida, uma vez por partida. O bônus some quando ela acaba.
 - **Hora do dia:** só existe na cidade: 50 s de manhã, 50 s de tarde e 70 s de noite, correndo sozinhos. Num banco, as opções aparecem logo que o Bud acende; sentar e fumar não muda a hora; já sentado, "Passar o tempo" pula para o próximo pedaço do dia, de graça e sem limite. Na partida não muda nada.
-- **Parquinho:** de graça, sem prêmio em ouro; só guarda dois recordes.
-  - **Escorregador:** sobe e desce sozinho.
-  - **Balanço:** cada impulso aumenta o vaivém, e rende mais do triplo na ida para a frente. O salto vai de 0,7 a 3,6 m, conforme o embalo e a hora de saltar.
-  - **Gangorra:** o Caramelo vem para a outra ponta, de onde estiver. Com muito embalo ele descola do assento e late.
+- **Parquinho:** de graça, sem prêmio em ouro; só guarda três recordes.
+  - **Escorregador:** dá a volta, sobe a escada e desce sozinho.
+  - **Balanço:** o impulso vale quando ele passa embaixo, na ida e na volta, e só um por passagem. No ponto (até 0,13 s) soma 0,38 de velocidade; perto (até 0,26 s), 0,25; fora de hora, 0,05. O salto vai de 0,7 a 5,6 m, conforme o embalo e a hora de saltar.
+  - **Segredo do balanço:** saltar 4,75 m ou mais passa por cima da gangorra e chama o Mestre da Brisa. Na primeira vez ele escolhe o Bud para a Ordem da Brisa, e isso fica guardado; nas outras, dá um ensinamento. Ainda não muda mais nada no jogo.
+  - **Gangorra:** o Caramelo vem para a outra ponta, de onde estiver. "Tocar a música" abre o jogo de ritmo: duas pistas, a do Bud (metade esquerda da tela, A ou ←) e a do Caramelo (metade direita, D ou →). São 12 compassos, de 92 a 128 batidas por minuto. Até 0,075 s de erro é perfeito e vale a nota inteira; até 0,15 s vale 0,6. O recorde é a porcentagem; 60% é "Boa música!" e 85%, "Show da dupla!". Quanto mais acertos, mais alto os dois pulam.
   - **Amarelinha:** casa sozinha é um pé, casa dupla são dois. A casa da pedra é pulada, e a pedra muda a cada ida e volta. O tempo para escolher começa em 1,4 s e cai 0,03 s por casa, até 0,5 s. Pé errado ou demora acaba.
 - **Olho vermelho:** cada baseado inteiro no banco sobe 35% do vermelho; o vermelho todo some em 150 s de cidade ou depois de uma partida. Na partida não muda nada.
 - **Blitz:** uma vez por partida jogada, para quem estiver perto da viatura. De olho limpo ela para a 4,8 de distância e a taxa é de 10 de ouro. Quanto mais vermelho, de mais longe ela para (até 9) e mais cobra (até 25). De óculos escuros, só para a 3,6 e cobra 5, com qualquer olho.

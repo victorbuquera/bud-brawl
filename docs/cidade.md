@@ -23,7 +23,9 @@ Tudo em `scripts/`.
 | `fumante.gd` | Uma pessoa sentada do piquenique | `Passeio._chamar_a_turma()`, lista `turma` |
 | `piquenique.gd` | Conversas da turma e eventos (violão, risada, formigas) | `_chamar_a_turma()` |
 | `banquinho.gd` | Sentar no banco, fumar e passar o tempo | `Passeio._montar_tela()` |
-| `parquinho.gd` | Escorregador, balanço, gangorra e amarelinha: as partes que se mexem e as brincadeiras | `Passeio._montar_tela()`; as malhas em `_montar_bairro()` |
+| `parquinho.gd` | Escorregador, balanço, gangorra e amarelinha: as partes que se mexem, as brincadeiras e o salto que chama o Mestre | `Passeio._montar_tela()`; as malhas em `_montar_bairro()` |
+| `ritmo.gd` | Pista de notas: o jogo de ritmo da gangorra e a hora do impulso no balanço | `Parquinho.montar()`; a música é `MUSICA` e `MELODIA` |
+| `mestre.gd` | Mestre da Brisa: figura, símbolo da Ordem (`simbolo()`), falas e cena. Guarda em `cidade.ordem` | `Parquinho.montar()`; a hora dele é de `Parquinho._encontrar_o_mestre()` |
 | `oculos.gd` | Óculos escuros: estilos, desenho no rosto e o olho no alto da tela | `Passeio._montar_tela()` (`_olho`); `desenhar()` em `Boneco.por_oculos()` |
 | `pescaria.gd` | Minigame da pesca e as tabelas de peixes, varas e iscas | `_montar_tela()` |
 | `cesta.gd` | Minigame do basquete | `_montar_tela()` |
@@ -48,7 +50,7 @@ Também participam: `principal.gd` (`passear()`, `voltar_do_passeio()`, `_passea
 
 Quase nada aqui tem `_process()`: quem não é chamado por `avancar()` fica parado. Exceções: `Rolagem` e os sons de chuva e vento.
 
-**Botões.** `_acao` (tecla E) serve para tudo o que fica perto. A prioridade é pessoa, lanche, lago, quadra, brinquedo, porta, repetida no texto (`avancar()`) e em `agir()`. `_assento` (F) e `_passar` (T) são do banco. No parquinho, `_acao` e `_assento` viram os dois botões do brinquedo, com o texto de `Parquinho.botoes()`. Skate (Q), guardar o estilingue (R) e dash são `BotaoEsquiva`: só desenho; quem lê o toque é o `Controle`, pelas `area_*`, para funcionar com o outro dedo andando.
+**Botões.** `_acao` (tecla E) serve para tudo o que fica perto. A prioridade é pessoa, lanche, lago, quadra, brinquedo, porta, repetida no texto (`avancar()`) e em `agir()`. `_assento` (F) e `_passar` (T) são do banco. No parquinho, `_acao` e `_assento` viram os dois botões do brinquedo, com o texto de `Parquinho.botoes()`; durante a música da gangorra os dois somem e quem lê tecla e dedo é o `Ritmo`. Skate (Q), guardar o estilingue (R) e dash são `BotaoEsquiva`: só desenho; quem lê o toque é o `Controle`, pelas `area_*`, para funcionar com o outro dedo andando.
 
 **Conversas.** `falar(quem)` guarda `falando` e chama `_mostrar()`, que desenha o dicionário de `_assunto(quem)`. O botão do negócio chama `_fechar_negocio()`: executa `acao`, toca `som`, comemora e redesenha. De `TURMA` para cima, `quem` é alguém do piquenique e o assunto vem de `Piquenique.assunto()`. Chaves do dicionário:
 - `fala`: obrigatória.

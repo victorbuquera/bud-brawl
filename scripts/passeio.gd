@@ -369,6 +369,11 @@ func avisar(texto: String, icone: Texture2D, segundos := 5.0) -> void:
 	_aviso_falta = segundos
 
 
+func calar_aviso() -> void:
+	_aviso_falta = 0.0
+	_aviso.hide()
+
+
 func trocar_skate() -> void:
 	var j := jogo.jogador
 	if ocupado() or j.pulando:
@@ -721,7 +726,7 @@ func terminar() -> void:
 func avancar(dt: float) -> void:
 	bairro.avancar(dt)
 	_aviso_falta -= dt
-	_aviso.visible = _aviso_falta > 0.0 and (not ocupado() or banquinho.ativo() or parquinho.ativo())
+	_aviso.visible = _aviso_falta > 0.0 and (not ocupado() or banquinho.ativo() or parquinho.ativo()) and not parquinho.em_cena()
 	banquinho.avancar(dt)
 	parquinho.avancar(dt)
 	_cuidar_do_olho(dt)
@@ -752,7 +757,7 @@ func avancar(dt: float) -> void:
 	_nuvens.avancar(dt)
 	var olha := (Cesta.ARO * Vector3(1, 0, 1) - jogo.jogador.position) * 0.5 if cesta.visible else Vector3.ZERO
 	desvio = parquinho.desvio(dt) if parquinho.ativo() else desvio.lerp(olha, 1.0 - exp(-5.0 * dt))
-	zoom = lerpf(zoom, ZOOM_DA_PESCA if pescaria.visible or banquinho.ativo() or parquinho.ativo() else 1.0, 1.0 - exp(-5.0 * dt))
+	zoom = lerpf(zoom, parquinho.zoom() if parquinho.ativo() else ZOOM_DA_PESCA if pescaria.visible or banquinho.ativo() else 1.0, 1.0 - exp(-5.0 * dt))
 	viatura.pode_parar = not ocupado() and not jogo.jogador.pulando
 	_mover_figurantes(dt)
 	piquenique.avancar(dt)

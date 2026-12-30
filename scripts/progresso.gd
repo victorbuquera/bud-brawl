@@ -78,9 +78,10 @@ var hibridas: Array[int] = []
 ## É o que vai abrindo a estufa aos poucos.
 var marcos := {}
 ## O que cada vizinho lembra. duelo: "", valendo, ganhou ou perdeu.
+## ordem: 1 depois que o Mestre da Brisa escolheu o Bud.
 var cidade := { "pedido": {}, "atendidos": 0, "troca": {}, "trocas": 0, "duelo": "", "vencidos": 0, "raras": 0, "cavou": false,
 	"skate": { "shape": 0, "eixos": 0, "rodas": 0 }, "pintura": 0, "pinturas": 1,
-	"vara": 0, "isca": 0, "iscas": [0, 0, 0], "peixes": {}, "raros": 0, "pescados": 0, "peca_trocada": false, "recorde_cesta": 0, "recorde_balanco": 0, "recorde_amarelinha": 0, "arremessou": false, "aquario": [], "sem_estilingue": false,
+	"vara": 0, "isca": 0, "iscas": [0, 0, 0], "peixes": {}, "raros": 0, "pescados": 0, "peca_trocada": false, "recorde_cesta": 0, "recorde_balanco": 0, "recorde_amarelinha": 0, "recorde_gangorra": 0, "ordem": 0, "arremessou": false, "aquario": [], "sem_estilingue": false,
 	"pastel": 0, "picole": 0, "larica": [], "dicas": [false, false], "nando_quer": -1, "trocou_semente": false,
 	"ronda": -1, "blitz": false, "astral": false, "formigas": false, "amigos": Amigos.conferir(null),
 	"olho": 0.0, "flagrado": false, "oculos": 0, "estilo": 0, "de_oculos": false }
