@@ -27,6 +27,11 @@ var atirando := false
 var esquivar := false
 ## Onde fica o botão de esquiva na tela.
 var area_esquiva := Rect2()
+## Os botões dos especiais do Seda; `com_golpes` diz que ele tem algum, e aí o
+## botão direito e a tecla E passam a ser deles.
+var area_golpes: Array[Rect2] = [Rect2(), Rect2()]
+var golpes: Array[bool] = [false, false]
+var com_golpes := false
 ## O botão do skate, só na cidade.
 var area_skate := Rect2()
 var trocar_skate := false
@@ -79,6 +84,8 @@ func _unhandled_input(evento: InputEvent) -> void:
 		if evento.pressed and area_guardar.has_point(evento.position):
 			guardar = true
 			return
+		if evento.pressed and _botao_de_golpe(evento.position):
+			return
 		if evento.pressed and not area_esquiva.has_point(evento.position):
 			_livres[evento.index] = true
 		var outro_dedo: bool = _dedo != SEM_DEDO and evento.index != _dedo
@@ -93,7 +100,9 @@ func _unhandled_input(evento: InputEvent) -> void:
 		_mover(evento.index, evento.position)
 	elif evento is InputEventMouse and not _veio_do_toque(evento):
 		if evento is InputEventMouseButton:
-			if evento.button_index == MOUSE_BUTTON_RIGHT:
+			if evento.button_index == MOUSE_BUTTON_RIGHT and com_golpes:
+				golpes[0] = golpes[0] or evento.pressed
+			elif evento.button_index == MOUSE_BUTTON_RIGHT:
 				_livres[DEDO_DO_MOUSE] = true
 				_apertar(DEDO_DO_MOUSE, evento.position, evento.pressed)
 			elif evento.button_index == MOUSE_BUTTON_LEFT and evento.pressed:
@@ -103,6 +112,8 @@ func _unhandled_input(evento: InputEvent) -> void:
 					guardar = true
 				elif area_esquiva.has_point(evento.position):
 					esquivar = true
+				elif _botao_de_golpe(evento.position):
+					pass
 				else:
 					atirando = true
 					_puxar(DEDO_ESQUERDO, evento.position)
@@ -115,6 +126,16 @@ func _unhandled_input(evento: InputEvent) -> void:
 func _unhandled_key_input(evento: InputEvent) -> void:
 	if evento.pressed and not evento.echo and evento.physical_keycode in [KEY_SPACE, KEY_SHIFT]:
 		esquivar = true
+	if evento.pressed and not evento.echo and evento.physical_keycode == KEY_E and com_golpes:
+		golpes[1] = true
+
+
+func _botao_de_golpe(onde: Vector2) -> bool:
+	for i in area_golpes.size():
+		if area_golpes[i].has_point(onde):
+			golpes[i] = true
+			return true
+	return false
 
 
 func _agora() -> float:
@@ -145,6 +166,7 @@ func soltar() -> void:
 	direcao = Vector2.ZERO
 	atirando = false
 	esquivar = false
+	golpes = [false, false]
 	trocar_skate = false
 	guardar = false
 	gestos = false

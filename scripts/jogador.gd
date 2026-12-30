@@ -259,6 +259,27 @@ func pular(distancia: float, altura: float) -> void:
 	esquivando = _duracao
 
 
+## Arrancada de um golpe: anda sozinho e sem gastar a esquiva. Com `altura`,
+## é um salto, que passa por cima do que houver no caminho.
+func arrancar(rumo: Vector2, distancia: float, altura := 0.0) -> void:
+	pulando = altura > 0.0
+	_altura = altura
+	_duracao = maxf(distancia / RAPIDEZ_ESQUIVA, 0.08 + 0.09 * altura)
+	_rapidez = distancia / _duracao
+	esquivando = _duracao
+	_rumo_esquiva = rumo
+	_mirando = 0.0
+	rotation.y = atan2(rumo.x, rumo.y)
+
+
+func golpear() -> void:
+	_corpo.golpear()
+
+
+func sacar_fininho(sim: bool) -> void:
+	_corpo.sacar_fininho(sim)
+
+
 func plano() -> Vector2:
 	return Vector2(position.x, position.z)
 

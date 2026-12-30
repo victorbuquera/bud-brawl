@@ -330,6 +330,7 @@ func passear() -> void:
 	tela._margem.hide()
 	tela.marcas.hide()
 	controle.area_esquiva = Rect2()
+	_cuidar_dos_golpes()
 	passeio.comecar()
 
 
@@ -1196,6 +1197,7 @@ func _process(dt: float) -> void:
 	tela.esquiva.prontas = jogador.prontas()
 	tela.esquiva.parte = jogador.parte_da_recarga()
 	controle.area_esquiva = tela.esquiva.get_global_rect() if tela.esquiva.visible else Rect2()
+	_cuidar_dos_golpes()
 	for item in itens.duplicate():
 		if jogador.position.distance_to(item.position) < ItemArma.RAIO:
 			if cabe_arma():
@@ -1242,6 +1244,22 @@ func _process(dt: float) -> void:
 	especiais.apontar()
 	tela.marcas.atualizar(dt, camera, jogador.position, maxf(vida, 0.0) / vida_maxima(), entregas.alvo() if entregas.alvo() != null else desafio.alvo(), entregas.resta if entregas.fase == Entregas.Fase.LEVAR else 0.0)
 	_atualizar_textos()
+
+
+## Os botões dos especiais do Seda: aparecem quando o nível libera cada um.
+func _cuidar_dos_golpes() -> void:
+	var fininho := arma(Fininho) as Fininho
+	controle.com_golpes = false
+	for i in tela.golpes.size():
+		var botao := tela.golpes[i]
+		botao.visible = fininho != null and fininho.liberado(i)
+		controle.area_golpes[i] = botao.get_global_rect() if botao.visible else Rect2()
+		if botao.visible:
+			controle.com_golpes = true
+			botao.parte = 1.0 - fininho.recargas[i] / Fininho.RECARGAS[i]
+			if controle.golpes[i]:
+				fininho.pedir(i)
+		controle.golpes[i] = false
 
 
 func _andar(dt: float) -> void:

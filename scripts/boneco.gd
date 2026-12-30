@@ -101,6 +101,12 @@ var _corpo: MeshInstance3D
 var _outra: ArrayMesh
 var _pele: Skin
 var _chapeu: BoneAttachment3D
+## O que o Seda leva no corpo além do chapéu: cachecol e fininho nas costas.
+var _enfeites: Array[BoneAttachment3D] = []
+var _cauda: MeshInstance3D
+var _nas_costas: MeshInstance3D
+var _cauda_no_ar := 0.0
+var _vento := 0.0
 static var _prontas := {}
 var _solto := MeshInstance3D.new()
 ## Por cima dos olhos do desenho: o vermelho de quem fumou e os óculos escuros.
@@ -196,6 +202,7 @@ func montar(material: Material) -> void:
 	_arvore.active = true
 	# Só a pose do braço esticado interessa; o recuo da animação é de arma de fogo.
 	_arvore["parameters/firme/scale"] = 0.0
+	_arvore["parameters/afiado/scale"] = 2.5
 	levantar()
 
 
@@ -215,6 +222,13 @@ func avancar(dt: float, ritmo: float, mirando: bool) -> void:
 	_sentar(dt)
 	_brincar(dt)
 	_balancar(dt, ritmo)
+	if _cauda != null:
+		# Parado, o cachecol cai; correndo, voa atrás.
+		_cauda_no_ar = lerpf(_cauda_no_ar, _correndo, 1.0 - exp(-6.0 * dt))
+		_vento += dt * (3.0 + 9.0 * _cauda_no_ar)
+		var torce := Basis(Vector3.RIGHT, lerpf(-1.25, -0.15, _cauda_no_ar) + 0.12 * sin(_vento)) * Basis(Vector3.UP, 0.15 * sin(_vento * 0.7))
+		var junta := _esqueleto.get_bone_global_rest(_ossos["Neck"]).affine_inverse()
+		_cauda.transform = junta * Transform3D(torce, Vector3(0.14, 1.95, -0.28))
 
 
 ## O passo é o pé que estava no alto chegando ao chão: assim o som casa com a
@@ -356,6 +370,11 @@ func vestir(pessoa: Dictionary) -> void:
 	if _chapeu != null:
 		_chapeu.queue_free()
 		_chapeu = null
+	for enfeite in _enfeites:
+		enfeite.queue_free()
+	_enfeites.clear()
+	_cauda = null
+	_nas_costas = null
 	if pessoa.has("modelo"):
 		if not _prontas.has(pessoa.chave):
 			var cena: Node = pessoa.modelo.instantiate()
@@ -376,6 +395,8 @@ func vestir(pessoa: Dictionary) -> void:
 			bone.material_override = _corpo.material_override
 			bone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_chapeu.add_child(bone)
+		if pessoa.chave == "seda":
+			_vestir_de_seda()
 		if pessoa.has("enfeite"):
 			_chapeu = BoneAttachment3D.new()
 			_esqueleto.add_child(_chapeu)
@@ -387,6 +408,54 @@ func vestir(pessoa: Dictionary) -> void:
 			_chapeu.add_child(enfeite)
 	_rosto.visible = _outra == null
 	_guardar(0.0)
+
+
+## Peça presa a um osso, desenhada nas medidas do corpo parado.
+func _prender(osso: String, malha: Mesh, onde: Transform3D) -> MeshInstance3D:
+	var junta := BoneAttachment3D.new()
+	_esqueleto.add_child(junta)
+	junta.bone_name = osso
+	_enfeites.append(junta)
+	var no := MeshInstance3D.new()
+	no.mesh = malha
+	no.material_override = _corpo.material_override
+	no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	no.transform = _esqueleto.get_bone_global_rest(_esqueleto.find_bone(osso)).affine_inverse() * onde
+	junta.add_child(no)
+	return no
+
+
+## Faixa de seda na testa, cachecol verde comprido e o fininho nas costas.
+func _vestir_de_seda() -> void:
+	var verde := Color("46c48a")
+	var seda := Color("fbf6e6")
+	var m := Malha.new()
+	for i in 16:
+		var a := TAU * i / 16.0
+		var b := TAU * (i + 1) / 16.0
+		m.vara(Vector3(cos(a) * 0.53, 0, sin(a) * 0.57), Vector3(cos(b) * 0.53, 0, sin(b) * 0.57), 0.07, 0.07, 6, seda)
+	m.vara(Vector3(0, 0, -0.57), Vector3(-0.18, -0.5, -0.8), 0.08, 0.03, 4, seda)
+	_prender("Head", m.pronta(), Transform3D(Basis.IDENTITY, Vector3(0, 2.78, 0.02)))
+	m = Malha.new()
+	for i in 12:
+		var a := TAU * i / 12.0
+		var b := TAU * (i + 1) / 12.0
+		m.vara(Vector3(cos(a) * 0.3, 0, sin(a) * 0.3), Vector3(cos(b) * 0.3, 0, sin(b) * 0.3), 0.11, 0.11, 6, verde)
+	_prender("Neck", m.pronta(), Transform3D(Basis.IDENTITY, Vector3(0, 1.95, 0.02)))
+	m = Malha.new()
+	m.caixa(Vector3(0, 0, -0.55), Vector3(0.26, 0.07, 1.1), verde)
+	m.caixa(Vector3(0, 0, -1.2), Vector3(0.18, 0.06, 0.25), verde.darkened(0.15))
+	_cauda = _prender("Neck", m.pronta(), Transform3D(Basis.IDENTITY, Vector3(0.14, 1.95, -0.28)))
+	_nas_costas = _prender("Torso", Fininho.malha(), Transform3D(Basis(Vector3.BACK, 0.75).scaled(Vector3.ONE * 1.25), Vector3(0.45, 0.95, -0.5)))
+
+
+func golpear() -> void:
+	_arvore["parameters/golpe/request"] = AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE
+
+
+func sacar_fininho(sim: bool) -> void:
+	if _nas_costas != null:
+		_nas_costas.visible = not sim
 
 
 func guardando() -> bool:
@@ -968,7 +1037,22 @@ static func _misturas(esqueleto: NodePath) -> AnimationNodeBlendTree:
 	a.connect_node("correr", 1, "ritmo")
 	a.connect_node("mirar", 0, "correr")
 	a.connect_node("mirar", 1, "firme")
-	a.connect_node("vivo", 0, "mirar")
+	# O golpe de espada do pacote, só nos braços, para as pernas seguirem andando.
+	var golpe := AnimationNodeOneShot.new()
+	golpe.filter_enabled = true
+	golpe.fadein_time = 0.03
+	golpe.fadeout_time = 0.08
+	for osso in BRACOS:
+		golpe.set_filter_path(NodePath("%s:%s" % [esqueleto, osso]), true)
+	var espada := AnimationNodeAnimation.new()
+	espada.animation = "SwordSlash"
+	a.add_node("espada", espada)
+	a.add_node("afiado", AnimationNodeTimeScale.new())
+	a.add_node("golpe", golpe)
+	a.connect_node("afiado", 0, "espada")
+	a.connect_node("golpe", 0, "mirar")
+	a.connect_node("golpe", 1, "afiado")
+	a.connect_node("vivo", 0, "golpe")
 	a.connect_node("vivo", 1, "queda")
 	a.connect_node("output", 0, "vivo")
 	return a

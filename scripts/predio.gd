@@ -48,6 +48,7 @@ const ARVORES: Array[Array] = [
 		{ "nome": "Gente nova", "nos": [
 			{ "chave": "cida", "nome": "Dona Cida", "texto": "Joga com o globo do bingo e mais vida", "maximo": 1, "custo": 90, "pede": 0, "icone": preload("res://icones/bingo.svg") },
 			{ "chave": "ralado", "nome": "Ralado", "texto": "Joga o skate, que vai e volta", "maximo": 1, "custo": 180, "pede": 1, "icone": preload("res://icones/bumerangue.svg") },
+			{ "chave": "seda", "nome": "Seda", "texto": "Corta com um fininho afiado", "maximo": 1, "custo": 320, "pede": 1, "icone": preload("res://icones/fininho.svg") },
 		] },
 		{ "nome": "Sementes", "nos": [
 			{ "chave": "roxa", "nome": "Semente roxa", "texto": "Só nasce na sala fria", "maximo": 1, "custo": 60, "pede": 0, "icone": preload("res://icones/roxa.svg") },
@@ -129,6 +130,8 @@ static var TURMA: Array[Dictionary] = [
 		"modelo": preload("res://modelos/personagem/freguesa.gltf"), "cores": { "Skin": "c98660", "Pants": "7a5cb5", "Shirt": "ffb3c7", "Detail": "e8505b", "Belt": "5b3a29", "Face": Vizinho.OLHOS, "Hair": "e4e0ea" } },
 	{ "chave": "ralado", "nome": "Ralado", "texto": "Skate Bumerangue: atropela na ida e na volta.\nPasso 12% mais rápido, -20 de vida.", "vida": -20, "passo": 1.12, "arma": Shape,
 		"modelo": preload("res://modelos/personagem/ciclista.gltf"), "cores": { "Skin": "c98660", "Pants": "6b6f55", "Shirt": "ff7a2f", "Detail": "ffd23f", "Belt": "2b2636", "Face": Vizinho.OLHOS, "Hair": "d9b25a" } },
+	{ "chave": "seda", "nome": "Seda", "texto": "Fininho: três cortes em sequência e golpes especiais.\n+10 de vida, passo 6% mais rápido.", "vida": 10, "passo": 1.06, "arma": Fininho,
+		"modelo": preload("res://modelos/personagem/casual.gltf"), "cores": { "Skin": "c98660", "Pants": "3a3550", "Shirt": "2f6f6a", "Belt": "5b3a29", "Face": Vizinho.OLHOS, "Hair": "2b2636" } },
 ]
 
 
