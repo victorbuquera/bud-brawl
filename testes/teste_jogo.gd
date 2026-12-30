@@ -1560,6 +1560,8 @@ func _testar_noite(passeio: Passeio) -> void:
 	c.tipo = Clima.Tipo.SOL
 	c.resta = 999.0
 	c.hora = Clima.DIA - 0.5
+	# Em computador lento já pode ter anoitecido antes daqui, com o céu ainda clareando.
+	c._escurecer(0.0)
 	passeio.avancar(0.1)
 	var de_dia := not c.noite and not passeio.bairro._luzes.visible
 	for i in 60 * 5:
