@@ -72,10 +72,11 @@ const MELHORIAS: Array[Dictionary] = [
 ]
 
 var ouro := 0
-## Modo de desenvolvedor: dinheiro sem fim. Não é gravado: fechar o jogo desliga.
-const OURO_SEM_FIM := 999999999
+## Modo de desenvolvedor: as duas moedas sem fim. Não é gravado: fechar o jogo desliga.
+const SEM_FIM := 999999999
 var sem_fim := false
 var _ouro_guardado := 0
+var _colheita_guardada := 0
 var niveis := {}
 ## Quantas flores de cada tipo e, em `_finas`, quantas de cada estrela.
 var estoque: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0, 0]
@@ -1160,14 +1161,15 @@ func comecou() -> bool:
 	return ouro > 0 or not niveis.is_empty() or estoque.max() > 0 or vasos.any(func(v: Dictionary) -> bool: return v.flor >= 0)
 
 
-## Liga ou desliga o dinheiro sem fim. Ao desligar, volta o ouro de antes.
+## Liga ou desliga o ouro e a colheita sem fim. Ao desligar, volta o que se tinha.
 func alternar_sem_fim() -> void:
 	sem_fim = not sem_fim
 	if sem_fim:
 		_ouro_guardado = ouro
-		ouro = OURO_SEM_FIM
+		_colheita_guardada = predio.colheita
 	else:
 		ouro = _ouro_guardado
+		predio.colheita = _colheita_guardada
 	gravar()
 
 
@@ -1175,10 +1177,15 @@ func ouro_na_tela() -> String:
 	return "∞" if sem_fim else str(ouro)
 
 
+func colheita_na_tela() -> String:
+	return "∞" if sem_fim else str(predio.colheita)
+
+
 func gravar() -> void:
 	# Toda compra grava: é aqui que o bolso se enche de novo.
 	if sem_fim:
-		ouro = OURO_SEM_FIM
+		ouro = SEM_FIM
+		predio.colheita = SEM_FIM
 	if _arquivo == "":
 		return
 	var c := ConfigFile.new()
@@ -1190,7 +1197,11 @@ func gravar() -> void:
 	c.set_value("estufa", "hibridas", hibridas)
 	c.set_value("estufa", "marcos", marcos)
 	c.set_value("cidade", "vizinhos", cidade)
-	c.set_value("predio", "dados", predio)
+	var dados := predio
+	if sem_fim:
+		dados = predio.duplicate()
+		dados.colheita = _colheita_guardada
+	c.set_value("predio", "dados", dados)
 	if not _em_andamento.is_empty():
 		c.set_value("partida", "em_andamento", _em_andamento)
 	var erro := Arquivo.gravar(c, _arquivo)

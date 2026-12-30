@@ -303,7 +303,7 @@ func _sair() -> void:
 func _refazer() -> void:
 	var p := progresso
 	_ouro.text = p.ouro_na_tela()
-	_colheita.text = str(p.predio.colheita)
+	_colheita.text = p.colheita_na_tela()
 	_titulo.text = p.predio.nome_loja
 	_caber_o_titulo.call_deferred()
 	for i in _abas.size():
@@ -659,7 +659,7 @@ func _mostrar_arvore() -> void:
 		_lista.add_child(_botao("Trocar quem sai, no sofá do 1º andar", func() -> void: _ir(1, "quarto")))
 
 
-## Três toques seguidos no quadro ligam ou desligam o dinheiro sem fim.
+## Três toques seguidos no quadro ligam ou desligam o ouro e a colheita sem fim.
 func _tocar_no_quadro() -> void:
 	var agora := Time.get_ticks_msec()
 	_toques = _toques + 1 if agora - _ultimo_toque <= ENTRE_OS_TOQUES else 1
