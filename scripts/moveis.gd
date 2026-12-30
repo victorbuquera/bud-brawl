@@ -10,6 +10,7 @@ const LUGARES := {
 	"entrega": [Vector3(4.15, 0, 1.4), -0.15],
 	"esquiva": [Vector3(-0.9, 0, 1.75), 0.0],
 	"chance": [Vector3(0.45, 1.33, 0.85), 0.0],
+	"troca": [Vector3(1.55, 0, 1.75), -0.08],
 }
 const MADEIRA := Color("b9794a")
 const METAL := Color("b9c6d6")
@@ -33,6 +34,8 @@ static func montar(chave: String, nivel: int) -> ArrayMesh:
 			_cadarcos(m, nivel)
 		"chance":
 			_socorro(m)
+		"troca":
+			_cartas(m, nivel)
 	return m.pronta()
 
 
@@ -183,3 +186,23 @@ static func _socorro(m: Malha) -> void:
 		m.caixa(Vector3(x, 0.68, 0), Vector3(0.07, 0.14, 0.09), ESCURO)
 	m.caixa(Vector3(0, 0.3, 0.18), Vector3(0.14, 0.42, 0.03), Color.WHITE)
 	m.caixa(Vector3(0, 0.3, 0.18), Vector3(0.42, 0.14, 0.03), Color.WHITE)
+
+
+## Banquinho com o baralho e uma mão de cartas em leque; a última é a dourada.
+static func _cartas(m: Malha, nivel: int) -> void:
+	m.caixa(Vector3(0, 0.42, 0), Vector3(1.1, 0.1, 0.7), MADEIRA)
+	for x: float in [-0.44, 0.44]:
+		m.caixa(Vector3(x, 0.19, 0), Vector3(0.12, 0.38, 0.56), MADEIRA.darkened(0.3))
+	for i in 3:
+		m.caixa(Vector3(-0.34 + 0.02 * i, 0.5 + i * 0.05, 0.2), Vector3(0.24, 0.045, 0.32), Color.WHITE if i % 2 else CORES[3])
+	var leque := mini(nivel, 4)
+	for i in leque:
+		var giro := Transform3D(Basis(Vector3.BACK, ((leque - 1) * 0.5 - i) * 0.42), Vector3(0.08, 0.4, -0.12 + i * 0.05))
+		var de_ouro := i == 3
+		var alto := 1.02 if de_ouro else 0.9
+		m.transformacao = giro
+		m.caixa(Vector3(0, alto * 0.5 + 0.06, 0), Vector3(0.58, alto, 0.03), OURO if de_ouro else Color.WHITE)
+		m.caixa(Vector3(0, alto * 0.5 + 0.06, 0.018), Vector3(0.46, alto - 0.13, 0.01), OURO.lightened(0.45) if de_ouro else CORES[i])
+		m.transformacao = giro * Transform3D(Basis(Vector3.RIGHT, -PI / 2), Vector3(0, alto * 0.32, 0.035))
+		Planta.folha(m, 0.46, Color("4fc24a") if de_ouro else Color.WHITE, Color("2f7a3c") if de_ouro else Color("d9e4f0"))
+	m.transformacao = Transform3D.IDENTITY

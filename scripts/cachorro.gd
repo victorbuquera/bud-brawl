@@ -35,6 +35,7 @@ var carona := false :
 			rotation.x = 0.0
 			seguindo = 15.0
 			get_child(0).show()
+			_placa.show()
 		carona = sim
 var correndo := false
 var nome := "" :
@@ -202,6 +203,13 @@ func subir_na_carona() -> void:
 	carona = true
 	correndo = true
 	get_child(0).hide()
+
+
+## Na amarelinha ele assiste do chão, sem o nome por cima das casas.
+func assistir() -> void:
+	subir_na_carona()
+	get_child(0).show()
+	_placa.hide()
 
 
 func latir_de_alegria() -> void:

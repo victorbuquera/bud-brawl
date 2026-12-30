@@ -673,6 +673,108 @@ func _testar_socorro() -> void:
 	jogo.reiniciar()
 
 
+func _maximo(chave: String) -> int:
+	return Progresso.MELHORIAS.filter(func(m: Dictionary) -> bool: return m.chave == chave)[0].maximo
+
+
+func _oferecer_agora() -> void:
+	jogo.opcoes = jogo._montar_opcoes()
+	jogo._oferecer_cartas()
+
+
+func _botao_de_trocar() -> Button:
+	var linha: Node = jogo.tela._cartoes.get_child(0)
+	return linha.get_child(1) if linha.get_child_count() > 1 else null
+
+
+## Trocar as cartas: a grátis, as da loja, e o que não pode acontecer.
+func _testar_troca() -> void:
+	var escala := Vector2(root.size) / root.get_visible_rect().size
+	jogo.progresso = Progresso.new()
+	jogo.reiniciar()
+	jogo.set_process(false)
+	verificar("toda partida traz uma troca grátis", jogo.trocas == 1)
+	_oferecer_agora()
+	await _quadros_do_jogo()
+	var antes := jogo.opcoes.map(func(o: Dictionary) -> String: return o.titulo)
+	var b := _botao_de_trocar()
+	verificar("o botão mostra quantas restam", b != null and "(1)" in b.text and not b.disabled)
+	tecla(KEY_R, true)
+	tecla(KEY_R, false)
+	await process_frame
+	verificar("troca imediata é ignorada", jogo.trocas == 1)
+	await esperar(0.5)
+	await foto("cartas_troca")
+	# O botão clicado some junto com as cartas antigas.
+	var onde := b.get_global_rect().get_center() * escala
+	mouse(onde, true)
+	await process_frame
+	mouse(onde, false)
+	await process_frame
+	verificar("clicar troca as três por outras", jogo.trocas == 0 and jogo.opcoes.size() == 3 and jogo.opcoes.all(func(o: Dictionary) -> bool: return o.titulo not in antes))
+	verificar("trocar não gasta o nível nem escolhe carta", jogo.nivel == 1 and jogo.armas.size() == 1 and jogo.bonus.is_empty())
+	await esperar(0.5)
+	verificar("sem trocas o botão fica apagado", _botao_de_trocar().disabled)
+	var ficou := jogo.opcoes.duplicate()
+	tecla(KEY_R, true)
+	tecla(KEY_R, false)
+	await process_frame
+	jogo.trocar_cartas()
+	verificar("e não troca mais", jogo.trocas == 0 and jogo.opcoes == ficou)
+	await foto("cartas_troca_acabou")
+	tecla(KEY_1, true)
+	tecla(KEY_1, false)
+	await process_frame
+	verificar("depois de trocar dá para escolher", jogo.opcoes.is_empty())
+	# As da loja, compradas antes e no meio da partida.
+	jogo.progresso.niveis["troca"] = 2
+	jogo.reiniciar()
+	verificar("a loja soma trocas", jogo.trocas == 3)
+	jogo.trocas = 0
+	jogo.pausar()
+	jogo._abrir_loja_na_pausa()
+	jogo.progresso.niveis["troca"] = 4
+	jogo.tela.loja._aceita_em = 0
+	jogo.tela.loja._sair()
+	verificar("comprada na pausa já vale, sem devolver as usadas", jogo.trocas == 2)
+	jogo.continuar()
+	# Perto do fim faltam cartas: as de antes completam, e sem outra o botão some.
+	jogo.por_achar.clear()
+	jogo.jogador.chinelo = Jogador.CHINELO_MAXIMO
+	for i in Principal.BONUS.size():
+		jogo.bonus[Principal.BONUS[i].chave] = 0 if i < 3 else Principal.BONUS_MAXIMO
+	_oferecer_agora()
+	antes = jogo.opcoes.map(func(o: Dictionary) -> String: return o.titulo)
+	jogo.trocar_cartas()
+	verificar("com quatro possíveis, a que estava fora entra", jogo.opcoes.size() == 3 and jogo.opcoes.any(func(o: Dictionary) -> bool: return o.titulo not in antes))
+	jogo.bonus[Principal.BONUS[0].chave] = Principal.BONUS_MAXIMO
+	_oferecer_agora()
+	var tinha := jogo.trocas
+	jogo.trocar_cartas()
+	verificar("sem outra carta o botão some e a troca não se perde", _botao_de_trocar() == null and jogo.trocas == tinha)
+	# O pior caso de altura, em pé e deitado.
+	jogo.progresso = Progresso.new()
+	jogo.reiniciar()
+	for tipo: Script in [Dichavador, Bastao, Vaporizador]:
+		jogo.ganhar_arma(tipo)
+		jogo.arma(tipo).nivel = 3
+	for i in 400:
+		jogo.opcoes = jogo._montar_opcoes()
+		if jogo.opcoes.all(func(o: Dictionary) -> bool: return o.get("premio", "") != ""):
+			break
+	for lado: Array in [[Vector2i(540, 960), "cartas_troca_cheias"], [Vector2i(1280, 720), "cartas_troca_deitado"]]:
+		root.size = lado[0]
+		jogo._oferecer_cartas()
+		await esperar(0.3)
+		verificar("com o botão as cartas cabem em %s" % lado[0], root.get_visible_rect().encloses(jogo.tela._cartoes.get_global_rect()) and _botao_de_trocar() != null and jogo.tela._cartoes.get_global_rect().encloses(_botao_de_trocar().get_global_rect()))
+		await foto(lado[1])
+	root.size = Vector2i(540, 960)
+	jogo.opcoes.clear()
+	jogo.tela.fechar_escolha()
+	jogo.set_process(true)
+	jogo.reiniciar()
+
+
 func _testar_melhorias() -> void:
 	var todas: Array[Script] = [Estilingue, Folha, Isqueiro, Cachimbo, Ventilador, Vaso, Bastao, Dichavador, Gambiarra, Regador, Tesoura, Vaporizador, Trepadeira, Sementes, QuantumBoard, Bandeja, Polen, Bingo, Shape]
 	var piores := []
@@ -912,14 +1014,14 @@ func _testar_loja() -> void:
 	verificar("planta crescida não encosta na luz da estufa", livres)
 	for nivel in [1, 3]:
 		for chave: String in Moveis.LUGARES:
-			p.niveis[chave] = mini(nivel, 1 if chave == "chance" else 5)
+			p.niveis[chave] = mini(nivel, _maximo(chave))
 		vitrine.atualizar(p)
 		for q in 60:
 			await process_frame
 		await foto("loja_nivel_%d" % nivel)
 	root.size = Vector2i(1280, 720)
 	for chave: String in Moveis.LUGARES:
-		p.niveis[chave] = 1 if chave == "chance" else 5
+		p.niveis[chave] = _maximo(chave)
 	vitrine.atualizar(p)
 	for q in 5:
 		await process_frame
@@ -1867,8 +1969,12 @@ func _testar_parquinho(passeio: Passeio) -> void:
 	passeio._acao.pressed.emit()
 	await esperar(Parquinho.PULA + 0.2)
 	verificar("há um botão para cada pé", passeio._acao.text.begins_with("Um pé") and passeio._assento.text.begins_with("Dois pés"))
+	verificar("o Caramelo assiste ao lado, sem o nome na frente", cao.carona and not cao._placa.visible and cao.position.distance_to(meio + Parquinho.ASSISTE) < 1.5)
 	var pisou_na_pedra := false
+	var marcou := true
 	for i in 14:
+		await _quadros_do_jogo()
+		marcou = marcou and q._alvos[0].visible and int(q._alvos[0].visible) + int(q._alvos[1].visible) == q._pes_da_casa(q._proxima())
 		var pedra := q._com_pedra
 		if q._pes_da_casa(q._proxima()) == 1:
 			q.agir()
@@ -1879,12 +1985,40 @@ func _testar_parquinho(passeio: Passeio) -> void:
 		if i == 2 or i == 3:
 			await foto("parque_amarelinha_%d" % i)
 	verificar("acertando os pés ele vai e volta sem pisar na pedra", q.ativo() and q._feitas == 14 and not pisou_na_pedra)
+	verificar("a moldura mostra a casa certa, já depois da pedra", marcou)
 	verificar("e o tempo para pensar aperta", q.folga() < Parquinho.FOLGA)
 	if q._pes_da_casa(q._proxima()) == 1:
 		q.outro()
 	else:
 		q.agir()
 	verificar("pé errado acaba e guarda o recorde", q.fase == Parquinho.Fase.SAINDO and p.cidade.recorde_amarelinha == 14)
+	await _ate(func() -> bool: return not q.ativo())
+	verificar("depois dela o Caramelo volta a andar, com o nome", not cao.carona and cao._placa.visible and not q._alvos[0].visible)
+	# A pedra na casa sozinha logo à frente, e o toque dado antes de pousar.
+	j.position = meio + lugares[3]
+	q.brincar(Parquinho.Qual.AMARELINHA)
+	await _ate(func() -> bool: return q.fase == Parquinho.Fase.BRINCANDO)
+	q._com_pedra = 2
+	q.agir()
+	await _ate(func() -> bool: return not q._no_ar)
+	q.outro()
+	await _ate(func() -> bool: return not q._no_ar)
+	await _quadros_do_jogo()
+	verificar("com a pedra na casa sozinha, brilham duas", q._proxima() == 3 and q._alvos[0].visible and q._alvos[1].visible)
+	await foto("parque_amarelinha_pedra")
+	root.size = Vector2i(1280, 720)
+	q._t = -1.0
+	await _quadros_do_jogo()
+	await foto("parque_amarelinha_deitado")
+	root.size = Vector2i(540, 960)
+	await _quadros_do_jogo()
+	q.outro()
+	await _ate(func() -> bool: return q._t > Parquinho.PULINHO - Parquinho.ADIANTADO)
+	q.agir()
+	verificar("toque certo antes de pousar fica guardado", q._no_ar and q._guardado == 1)
+	await _ate(func() -> bool: return q._casa == 4)
+	verificar("e vale para a casa seguinte", q._casa == 4 and q.fase == Parquinho.Fase.BRINCANDO)
+	q.largar()
 	await _ate(func() -> bool: return not q.ativo())
 	verificar("o estilingue volta como estava", j.guardou() == p.cidade.sem_estilingue and not q.ativo() and j._corpo.fuma)
 	q.brincar(Parquinho.Qual.GANGORRA)
@@ -3826,6 +3960,7 @@ func _rodar() -> void:
 	await _abrir_o_jogo()
 	await _testar_controles()
 	await _testar_cartas()
+	await _testar_troca()
 	await _testar_horda()
 	_testar_heroi_e_cidade()
 	_testar_animacoes()

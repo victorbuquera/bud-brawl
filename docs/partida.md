@@ -43,11 +43,11 @@ Shaders: `figura` (tudo que vem de `Malha.material()`, inclusive a horda), `onda
 |---|---|---|
 | Loja aberta | `tela.loja.visible` | Nada da partida |
 | Pausa | `pausado` | Nada; `pausar()` recusa durante passeio, carta, fim, medição e loja |
-| Escolha de carta | `opcoes` não vazio | Nada; `escolher(i)` aplica e fecha |
+| Escolha de carta | `opcoes` não vazio | Nada; `escolher(i)` aplica e fecha, `trocar_cartas()` sorteia outras e gasta uma de `trocas` |
 | Fim | `acabou` | Só `jogador.avancar_queda()` |
 | Passeio | `passeando` | `_passear()`: anda, avança a horda vazia, fagulhas e `passeio.avancar()` |
 | Partida | nenhum dos anteriores | O quadro completo, abaixo |
-| Teste | `modo_teste` (junto com a partida) | Sem eventos, módulos, mordida nem nível; horda de tamanho fixo |
+| Teste | `modo_teste` (junto com a partida); o botão só aparece ao rodar pelo Godot, não no jogo exportado | Sem eventos, módulos, mordida nem nível; horda de tamanho fixo |
 | Medição | `medindo` (junto com o teste) | `medir_tudo()` percorre `Tela.QUANTIDADES`; também por `-- --medir` na linha de comando |
 
 A loja pode abrir com a partida pausada (`_abrir_loja_na_pausa()`): o ouro é depositado na hora, `_ouro_guardado` evita contar duas vezes e `_voltar_da_loja()` aplica as compras. Fora da pausa, sair da loja chama `reiniciar()`.
@@ -178,7 +178,7 @@ Carta que não é bônus, como o Chinelo, entra direto em `_montar_opcoes()`; `T
 
 Só uma parte: `teste_parte.gd -- inimigos` (comando no [AGENTS.md](../AGENTS.md)); `partida` roda todas.
 
-- `_testar_controles()`: controles e tiro. `_testar_cartas()`: subir de nível, cartas, reinício. `_testar_horda()`: inimigos e modo de teste.
+- `_testar_controles()`: controles e tiro. `_testar_cartas()`: subir de nível, cartas, reinício. `_testar_troca()`: trocar as cartas. `_testar_horda()`: inimigos e modo de teste.
 - `_testar_heroi_e_cidade()`, `_testar_animacoes()`: corpo, queda, obstáculos, estilingue, fagulhas. `_testar_novidades()`: cerco, chefe, baú, ímã, entregas, `ponto_livre()`.
 - `_testar_poderes_e_fusoes()`: indica, sativa, baseado. `_testar_eventos_novos()`: esquiva, desafio, climas, Cozinheiro e Escudeiro.
 - `_testar_novos_inimigos()`: Boleto, Boca Seca e água, Preguiça e Paranoia. `_testar_socorro()`: avião e fumaça.

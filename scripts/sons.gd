@@ -114,11 +114,10 @@ func _ready() -> void:
 	# Segura a soma das vozes quando tudo acontece junto.
 	if AudioServer.get_bus_effect_count(0) == 0:
 		AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())
-	var opcoes := ConfigFile.new()
-	opcoes.load(OPCOES)
-	_ligar(opcoes.get_value("som", "ligado", true))
+	var opcoes := Arquivo.ler(OPCOES)
+	_ligar(Arquivo.valor(opcoes, "som", "ligado", true))
 	for nome in CANAIS:
-		definir_volume(nome, opcoes.get_value("volume", nome, DE_FABRICA))
+		definir_volume(nome, Arquivo.valor(opcoes, "volume", nome, DE_FABRICA))
 
 
 ## O canal de mistura com esse nome, criado na primeira vez.
@@ -142,12 +141,11 @@ func alternar() -> void:
 
 
 func guardar_opcoes() -> void:
-	var opcoes := ConfigFile.new()
-	opcoes.load(OPCOES)
+	var opcoes := Arquivo.ler(OPCOES)
 	opcoes.set_value("som", "ligado", ligado)
 	for nome: String in volumes:
 		opcoes.set_value("volume", nome, volumes[nome])
-	opcoes.save(OPCOES)
+	Arquivo.gravar(opcoes, OPCOES)
 
 
 func _ligar(sim: bool) -> void:

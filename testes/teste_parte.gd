@@ -9,6 +9,7 @@ const PARTES := {
 	"partida": {
 		"controles": ["_testar_controles"],
 		"cartas": ["_testar_cartas"],
+		"troca": ["_testar_troca"],
 		"horda": ["_testar_horda"],
 		"heroi": ["_testar_heroi_e_cidade", "_testar_animacoes"],
 		"entregas": ["_testar_novidades"],

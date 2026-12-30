@@ -26,6 +26,7 @@ const ICONES := {
 	"vaso": preload("res://icones/vaso.svg"),
 	"chance": preload("res://icones/larica.svg"),
 	"quantum": preload("res://icones/quantum.svg"),
+	"troca": preload("res://icones/trocar.svg"),
 }
 const FLORES: Array[Texture2D] = [preload("res://icones/flor.svg"), preload("res://icones/indica.svg"), preload("res://icones/sativa.svg"), preload("res://icones/meio_a_meio.svg"), preload("res://icones/colo_de_vo.svg"), preload("res://icones/puxa_papo.svg"), preload("res://icones/roxa.svg"), preload("res://icones/geada.svg"), preload("res://icones/heranca.svg")]
 

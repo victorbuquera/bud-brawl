@@ -23,46 +23,46 @@ const SALAS: Array[Array] = [
 const ARVORES: Array[Array] = [
 	[
 		{ "nome": "Balcão", "nos": [
-			{ "chave": "troco", "nome": "Troco certo", "texto": "+5% de ouro por entrega", "maximo": 5, "custo": 8, "pede": 0, "icone": preload("res://icones/ouro.svg") },
-			{ "chave": "prateleira", "nome": "Prateleira nova", "texto": "Mais uma flor na vitrine", "maximo": 2, "custo": 20, "pede": 2, "icone": preload("res://icones/pacote.svg") },
+			{ "chave": "troco", "nome": "Troco certo", "texto": "+5% de ouro por entrega", "maximo": 5, "custo": 24, "pede": 0, "icone": preload("res://icones/ouro.svg") },
+			{ "chave": "prateleira", "nome": "Prateleira nova", "texto": "Mais uma flor na vitrine", "maximo": 2, "custo": 60, "pede": 2, "icone": preload("res://icones/pacote.svg") },
 		] },
 		{ "nome": "Alçapão", "nos": [
-			{ "chave": "guardado", "nome": "Bem guardado", "texto": "+10% de colheita por partida", "maximo": 5, "custo": 10, "pede": 0, "icone": preload("res://icones/folha.svg") },
-			{ "chave": "fundo", "nome": "Fundo falso", "texto": "Escondido, ainda vende metade", "maximo": 1, "custo": 40, "pede": 2, "icone": preload("res://icones/bau.svg") },
+			{ "chave": "guardado", "nome": "Bem guardado", "texto": "+10% de colheita por partida", "maximo": 5, "custo": 30, "pede": 0, "icone": preload("res://icones/folha.svg") },
+			{ "chave": "fundo", "nome": "Fundo falso", "texto": "Escondido, ainda vende metade", "maximo": 1, "custo": 120, "pede": 2, "icone": preload("res://icones/bau.svg") },
 		] },
 	],
 	[
 		{ "nome": "Sala quente", "nos": [
-			{ "chave": "raiz", "nome": "Raiz forte", "texto": "+8 de vida máxima", "maximo": 8, "custo": 6, "pede": 0, "icone": preload("res://icones/coracao.svg") },
-			{ "chave": "calor", "nome": "Calorzinho", "texto": "Plantas crescem 10% mais rápido", "maximo": 3, "custo": 18, "pede": 2, "icone": preload("res://icones/sol.svg") },
-			{ "chave": "cha", "nome": "Chá da casa", "texto": "Recupera vida aos poucos", "maximo": 3, "custo": 24, "pede": 1, "icone": preload("res://icones/cafe.svg") },
+			{ "chave": "raiz", "nome": "Raiz forte", "texto": "+8 de vida máxima", "maximo": 8, "custo": 18, "pede": 0, "icone": preload("res://icones/coracao.svg") },
+			{ "chave": "calor", "nome": "Calorzinho", "texto": "Plantas crescem 10% mais rápido", "maximo": 3, "custo": 54, "pede": 2, "icone": preload("res://icones/sol.svg") },
+			{ "chave": "cha", "nome": "Chá da casa", "texto": "Recupera vida aos poucos", "maximo": 3, "custo": 72, "pede": 1, "icone": preload("res://icones/cafe.svg") },
 		] },
 		{ "nome": "Prensa", "nos": [
-			{ "chave": "prensa", "nome": "Mão pesada", "texto": "+4% de dano em tudo", "maximo": 8, "custo": 6, "pede": 0, "icone": preload("res://icones/dichavador.svg") },
-			{ "chave": "rosin", "nome": "Rosin", "texto": "A prensa faz rosin, que vale mais", "maximo": 1, "custo": 20, "pede": 2, "icone": preload("res://icones/rosin.svg") },
-			{ "chave": "chapa", "nome": "Chapa quente", "texto": "Armas 4% mais rápidas", "maximo": 3, "custo": 18, "pede": 1, "icone": preload("res://icones/isqueiro.svg") },
-			{ "chave": "ferramenta", "nome": "Ferramenta extra", "texto": "Começa com uma arma a mais", "maximo": 1, "custo": 70, "pede": 1, "icone": preload("res://icones/estilingue.svg") },
+			{ "chave": "prensa", "nome": "Mão pesada", "texto": "+4% de dano em tudo", "maximo": 8, "custo": 18, "pede": 0, "icone": preload("res://icones/dichavador.svg") },
+			{ "chave": "rosin", "nome": "Rosin", "texto": "A prensa faz rosin, que vale mais", "maximo": 1, "custo": 60, "pede": 2, "icone": preload("res://icones/rosin.svg") },
+			{ "chave": "chapa", "nome": "Chapa quente", "texto": "Armas 4% mais rápidas", "maximo": 3, "custo": 54, "pede": 1, "icone": preload("res://icones/isqueiro.svg") },
+			{ "chave": "ferramenta", "nome": "Ferramenta extra", "texto": "Começa com uma arma a mais", "maximo": 1, "custo": 210, "pede": 1, "icone": preload("res://icones/estilingue.svg") },
 		] },
 	],
 	[
 		{ "nome": "Gente nova", "nos": [
-			{ "chave": "cida", "nome": "Dona Cida", "texto": "Joga com o globo do bingo e mais vida", "maximo": 1, "custo": 30, "pede": 0, "icone": preload("res://icones/bingo.svg") },
-			{ "chave": "ralado", "nome": "Ralado", "texto": "Joga o skate, que vai e volta", "maximo": 1, "custo": 60, "pede": 1, "icone": preload("res://icones/bumerangue.svg") },
+			{ "chave": "cida", "nome": "Dona Cida", "texto": "Joga com o globo do bingo e mais vida", "maximo": 1, "custo": 90, "pede": 0, "icone": preload("res://icones/bingo.svg") },
+			{ "chave": "ralado", "nome": "Ralado", "texto": "Joga o skate, que vai e volta", "maximo": 1, "custo": 180, "pede": 1, "icone": preload("res://icones/bumerangue.svg") },
 		] },
 		{ "nome": "Sementes", "nos": [
-			{ "chave": "roxa", "nome": "Semente roxa", "texto": "Só nasce na sala fria", "maximo": 1, "custo": 20, "pede": 0, "icone": preload("res://icones/roxa.svg") },
-			{ "chave": "vaso_frio", "nome": "Vaso gelado", "texto": "Mais um vaso na sala fria", "maximo": 2, "custo": 25, "pede": 1, "icone": preload("res://icones/vaso.svg") },
-			{ "chave": "geada", "nome": "Semente Geada", "texto": "Na entrega: trava a horda", "maximo": 1, "custo": 45, "pede": 1, "icone": preload("res://icones/geada.svg") },
+			{ "chave": "roxa", "nome": "Semente roxa", "texto": "Só nasce na sala fria", "maximo": 1, "custo": 60, "pede": 0, "icone": preload("res://icones/roxa.svg") },
+			{ "chave": "vaso_frio", "nome": "Vaso gelado", "texto": "Mais um vaso na sala fria", "maximo": 2, "custo": 75, "pede": 1, "icone": preload("res://icones/vaso.svg") },
+			{ "chave": "geada", "nome": "Semente Geada", "texto": "Na entrega: trava a horda", "maximo": 1, "custo": 135, "pede": 1, "icone": preload("res://icones/geada.svg") },
 		] },
 	],
 	[
 		{ "nome": "Céu aberto", "nos": [
-			{ "chave": "vento", "nome": "Vento a favor", "texto": "Anda 2% mais rápido", "maximo": 5, "custo": 10, "pede": 0, "icone": preload("res://icones/ventilador.svg") },
-			{ "chave": "vaso_sol", "nome": "Vaso ao sol", "texto": "Mais um vaso no terraço", "maximo": 2, "custo": 25, "pede": 2, "icone": preload("res://icones/vaso.svg") },
+			{ "chave": "vento", "nome": "Vento a favor", "texto": "Anda 2% mais rápido", "maximo": 5, "custo": 30, "pede": 0, "icone": preload("res://icones/ventilador.svg") },
+			{ "chave": "vaso_sol", "nome": "Vaso ao sol", "texto": "Mais um vaso no terraço", "maximo": 2, "custo": 75, "pede": 2, "icone": preload("res://icones/vaso.svg") },
 		] },
 		{ "nome": "Festa", "nos": [
-			{ "chave": "convite", "nome": "Lista VIP", "texto": "A festa paga 15% a mais", "maximo": 4, "custo": 12, "pede": 0, "icone": preload("res://icones/estrela.svg") },
-			{ "chave": "fama", "nome": "Boca a boca", "texto": "+1 de colheita por entrega", "maximo": 3, "custo": 20, "pede": 2, "icone": preload("res://icones/violao.svg") },
+			{ "chave": "convite", "nome": "Lista VIP", "texto": "A festa paga 15% a mais", "maximo": 4, "custo": 36, "pede": 0, "icone": preload("res://icones/estrela.svg") },
+			{ "chave": "fama", "nome": "Boca a boca", "texto": "+1 de colheita por entrega", "maximo": 3, "custo": 60, "pede": 2, "icone": preload("res://icones/violao.svg") },
 		] },
 	],
 ]

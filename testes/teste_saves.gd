@@ -108,7 +108,33 @@ func _rodar() -> void:
 	# A partida interrompida do segundo jogo é paga quando ele volta.
 	DirAccess.rename_absolute(Saves.caminho(1) + ".apagado", Saves.caminho(1))
 	verificar("a partida largada conta quando o jogo é reaberto", Progresso.new(Saves.caminho(1)).ja_saiu())
+	_testar_arquivo()
 	_limpar()
 	DirAccess.remove_absolute(PASTA)
 	print("%d falha(s)" % falhas)
 	quit(mini(falhas, 1))
+
+
+func _escrever(arquivo: String, texto: String) -> void:
+	var f := FileAccess.open(arquivo, FileAccess.WRITE)
+	f.store_string(texto)
+	f.close()
+
+
+## Jogo salvo de estranho e arquivo cortado no meio.
+func _testar_arquivo() -> void:
+	const ARQUIVO := PASTA + "seguro.cfg"
+	var p := Progresso.new(ARQUIVO)
+	p.ouro = 300
+	p.predio.nome_loja = "A \"Boa\" \\ [x]"
+	p.gravar()
+	p.ouro = 350
+	p.gravar()
+	var lido := Progresso.new(ARQUIVO)
+	verificar("o que foi gravado volta igual", lido.ouro == 350 and lido.predio == p.predio and lido.cidade == p.cidade and lido.vasos == p.vasos and lido.marcos == p.marcos)
+	var bom := FileAccess.get_file_as_string(ARQUIVO)
+	_escrever(ARQUIVO, bom.left(bom.length() / 2))
+	verificar("arquivo cortado volta pela cópia", Saves.resumo(0) is Dictionary and Progresso.new(ARQUIVO).ouro == 300)
+	verificar("e o estragado fica guardado", FileAccess.file_exists(ARQUIVO + Arquivo.ESTRAGADO) and Progresso.new(ARQUIVO).ouro == 300)
+	for mau: String in ["Object(RefCounted)", "Object(GDScript,\"script/source\":\"\")", "Resource(\"res://icone.svg\")", "ExtResource(\"1\")", "SubResource(\"1\")", "[1, Object(Node)]", "{ \"a\": Resource(\"res://icone.svg\") }", "Array[Resource(\"res://icone.svg\")]([])", "1 ; Object(Node)"]:
+		verificar("não aceita %s" % mau, Arquivo.interpretar("[loja]\n\nouro=%s\n" % mau) == null)

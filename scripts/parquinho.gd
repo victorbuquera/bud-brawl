@@ -66,6 +66,9 @@ const PULINHO := 0.3
 ## Quanto tempo para escolher o pé: começa folgado e aperta.
 const FOLGA := 1.4
 const FOLGA_MINIMA := 0.5
+## Toque certo dado neste finzinho do pulo já vale para a casa seguinte.
+const ADIANTADO := 0.12
+const ASSISTE := Vector3(-0.95, 0, 3.0)
 
 const CORES: Array[Color] = [Color("ffd23f"), Color("ff5d73"), Color("5fd0ff"), Color("7ed957")]
 const ICONE := preload("res://icones/parquinho.svg")
@@ -83,6 +86,9 @@ var _olha := Vector3.ZERO
 var _assentos: Array[MeshInstance3D] = []
 var _tabua: MeshInstance3D
 var _pedra: MeshInstance3D
+## A moldura da próxima casa; aparece por cima do Bud, que tapa o desenho.
+var _alvos: Array[MeshInstance3D] = []
+var _brilho := StandardMaterial3D.new()
 var _lugar := 0
 ## Balanço: ângulo e velocidade de cada assento, e o impulso que falta gastar.
 var _ang: Array[float] = [0.0, 0.0]
@@ -119,6 +125,7 @@ var _rumo := 1
 var _com_pedra := -1
 var _feitas := 0
 var _no_ar := false
+var _guardado := 0
 
 
 func _init(de: Passeio) -> void:
@@ -150,6 +157,20 @@ func montar() -> void:
 	p.bola(Vector3(0, 0.08, 0), Vector3(0.24, 0.14, 0.2), 7, 4, Bairro.ROXO)
 	_pedra = _peca(p, QUADRA)
 	_pedra.hide()
+	_brilho.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_brilho.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_brilho.no_depth_test = true
+	_brilho.render_priority = 1
+	for i in 2:
+		var a := Malha.new()
+		for lado: float in [-1.0, 1.0]:
+			a.caixa(Vector3(lado * 0.29, 0, 0), Vector3(0.06, 0.02, 0.54), Color.WHITE)
+			a.caixa(Vector3(0, 0, lado * 0.24), Vector3(0.52, 0.02, 0.06), Color.WHITE)
+		var no := _peca(a, QUADRA)
+		no.material_override = _brilho
+		no.layers = 1
+		no.hide()
+		_alvos.append(no)
 	ritmo = Ritmo.new(passeio.jogo.tela._tema, largar)
 	passeio._camada.add_child(ritmo)
 	ritmo.tocou.connect(_tocar_nota)
@@ -218,8 +239,11 @@ func brincar(em_que: int) -> void:
 			_casa = -1
 			_rumo = 1
 			_feitas = 0
+			_no_ar = false
+			_guardado = 0
 			_para = _na_casa(-1)
 			_jogar_a_pedra()
+			_cachorro().assistir()
 	j.sentar(qual == Qual.BALANCO or qual == Qual.GANGORRA)
 	j._corpo.fuma = false
 	passeio.jogo.sons.tocar("esquiva", 1.2, -5.0)
@@ -384,6 +408,8 @@ func _soltar_o_bud(ja := false) -> void:
 	j.guardar(passeio.jogo.progresso.cidade.sem_estilingue)
 	_limpar_pose()
 	_pedra.hide()
+	for a in _alvos:
+		a.hide()
 	_cachorro().carona = false
 
 
@@ -406,6 +432,9 @@ func avancar(dt: float) -> void:
 	if not (ritmo.tocando and passeio.jogo.menu_som.visible):
 		_t += dt
 		ritmo.avancar(dt)
+	if qual == Qual.AMARELINHA:
+		_sentar_o_cachorro(dt)
+		_marcar_a_proxima()
 	match fase:
 		Fase.SUBINDO:
 			_subir(j, dt)
@@ -431,7 +460,7 @@ func avancar(dt: float) -> void:
 func desvio(dt: float) -> Vector3:
 	var alvo := passeio.jogo.jogador.position * Vector3(1, 0, 1)
 	if fase != Fase.SAINDO:
-		alvo = QUADRA + [Vector3(-2.2, 0, -0.9), Vector3(1.8, 0, 0.2), Vector3(1.6, 0, 1.9), Vector3(-2.3, 0, 2.0)][qual]
+		alvo = QUADRA + [Vector3(-2.2, 0, -0.9), Vector3(1.8, 0, 0.2), Vector3(1.6, 0, 1.9), Vector3(-2.3, 0, 1.0)][qual]
 	if fase == Fase.ENCONTRO:
 		alvo = mestre.position.lerp(alvo_do_bud(), 0.5) + Vector3(0, 0, 1.0)
 	elif ritmo.tocando:
@@ -913,10 +942,35 @@ func folga() -> float:
 	return maxf(FOLGA_MINIMA, FOLGA - 0.03 * _feitas)
 
 
-func _pisar(pes: int) -> void:
-	if _no_ar:
-		return
+## Mostra onde ele cai, já depois da pedra: uma moldura é um pé, duas são dois.
+func _marcar_a_proxima() -> void:
 	var i := _proxima()
+	var vale := fase == Fase.BRINCANDO and i >= 0 and i < CASAS
+	_brilho.albedo_color = Color(1, 1, 1, 0.9 + 0.1 * sin(_idade * 9.0))
+	for lado in 2:
+		_alvos[lado].visible = vale and (lado == 0 or _pes_da_casa(i) == 2)
+		if vale:
+			_alvos[lado].position = _na_casa(i) + Vector3((lado * 0.72 - 0.36) if _pes_da_casa(i) == 2 else 0.0, 0.03, 0)
+
+
+## Tira o Caramelo de cima das casas; longe dali, ele só espera onde está.
+func _sentar_o_cachorro(dt: float) -> void:
+	var c := _cachorro()
+	var falta := QUADRA + ASSISTE - c.position
+	c.correndo = falta.length() > 0.05 and falta.length() < 8.0
+	if c.correndo:
+		c.position = c.position.move_toward(QUADRA + ASSISTE, 5.0 * dt)
+		c.rotation.y = lerp_angle(c.rotation.y, atan2(falta.x, falta.z), 1.0 - exp(-12.0 * dt))
+	else:
+		c.rotation.y = lerp_angle(c.rotation.y, -PI * 0.5, 1.0 - exp(-9.0 * dt))
+
+
+func _pisar(pes: int) -> void:
+	var i := _proxima()
+	if _no_ar:
+		if _t > PULINHO - ADIANTADO and i >= 0 and i < CASAS and _pes_da_casa(i) == pes:
+			_guardado = pes
+		return
 	if _pes_da_casa(i) != pes:
 		_acabar_a_amarelinha("Pé errado!")
 		return
@@ -950,6 +1004,10 @@ func _amarelar(j: Jogador) -> void:
 	if _casa == (CASAS - 1 if _rumo > 0 else 0):
 		_rumo = -_rumo
 		_jogar_a_pedra()
+	if _guardado > 0:
+		var pes := _guardado
+		_guardado = 0
+		_pisar(pes)
 
 
 func _acabar_a_amarelinha(por_que: String) -> void:

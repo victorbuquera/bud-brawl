@@ -46,12 +46,12 @@ Também participam: `principal.gd` (`passear()`, `voltar_do_passeio()`, `_passea
 **Cada quadro**, em `Principal._passear(dt)`:
 1. Se `ocupado()`, solta o controle e só anima o Bud. Senão, `_andar()`: controle, manobra ou dash, `jogador.avancar()`, `horda.afastar()` para tirá-lo das paredes. No basquete (`na_cesta()`) ele anda, sem dash, dentro de `Cesta.CHAO`.
 2. `horda.avancar()` e `fagulhas.avancar()`.
-3. `passeio.avancar()`, nesta ordem: bairro, aviso, banco, clima, skate, som do chão, pesca, basquete, fumaça, câmera, figurantes, piquenique, bolas; por fim calcula o que está perto e quais botões aparecem.
+3. `passeio.avancar()`, nesta ordem: bairro, aviso, banco, parquinho, olho vermelho, clima, skate, som do chão, pesca, basquete, fumaça, câmera, figurantes, piquenique, bolas; por fim calcula o que está perto e quais botões aparecem.
 4. A câmera usa `passeio.desvio` e `passeio.zoom`.
 
 Quase nada aqui tem `_process()`: quem não é chamado por `avancar()` fica parado. Exceções: `Rolagem` e os sons de chuva e vento.
 
-**Botões.** `_acao` (tecla E) serve para tudo o que fica perto. A prioridade é pessoa, lanche, lago, quadra, brinquedo, porta, repetida no texto (`avancar()`) e em `agir()`. `_assento` (F) e `_passar` (T) são do banco. No parquinho, `_acao` e `_assento` viram os dois botões do brinquedo, com o texto de `Parquinho.botoes()`; durante a música da gangorra os dois somem e quem lê tecla e dedo é o `Ritmo`. Skate (Q), guardar o estilingue (R) e dash são `BotaoEsquiva`: só desenho; quem lê o toque é o `Controle`, pelas `area_*`, para funcionar com o outro dedo andando.
+**Botões.** `_acao` (tecla E) serve para tudo o que fica perto. A prioridade é pessoa, lanche, lago, quadra, brinquedo, porta, repetida no texto (`avancar()`) e em `agir()`. `_assento` (F) e `_passar` (T) são do banco. No parquinho, `_acao` e `_assento` viram os dois botões do brinquedo, com o texto de `Parquinho.botoes()`; durante a música da gangorra os dois somem e quem lê tecla e dedo é o `Ritmo`. Na amarelinha, a casa da pedra não conta: `_proxima()` diz onde ele cai, `_marcar_a_proxima()` põe a moldura ali, por cima do Bud, e `Cachorro.assistir()` deixa o Caramelo de lado. Skate (Q), guardar o estilingue (R) e dash são `BotaoEsquiva`: só desenho; quem lê o toque é o `Controle`, pelas `area_*`, para funcionar com o outro dedo andando.
 
 **Highphone.** O botão no alto, à esquerda, ou a tecla C chama `abrir_celular()`; aberto, conta em `ocupado()`. Esc e o botão de voltar chamam `Highphone.voltar()`, que sobe um nível por vez. Mensagem é a missão seguinte de um `Amigos.GENTE` que já fez a primeira (`Progresso.mensagem_nova()`), com a mesma fala da conversa; aceitar por ali é o mesmo que aceitar ao vivo, e a entrega continua pessoal. Dois segundos depois de chegar na cidade, `_cuidar_do_celular()` toca o toque escolhido se houver mensagem por ler. A quarta missão de cada vizinho traz `toque` no prêmio (`Amigos.GENTE`), a posição em `TOQUES`: `Progresso._liberar_toque()` abre o item e a tela Personalizar mostra de quem ele vem.
 
@@ -78,14 +78,14 @@ Quase nada aqui tem `_process()`: quem não é chamado por `avancar()` fica para
 
 **Vizinho novo com conversa** (exemplo: Ralado)
 1. `progresso.gd`: chaves novas em `cidade` e as funções da regra: um `pode_...()` e uma ação que devolve `bool` e chama `gravar()`. Se o assunto se renova, limpe em `fechar_partida()` e sorteie em `visitar()`. Valide a leitura em `_ler()`.
-2. `passeio.gd`: no fim de `enum Quem`, de `LUGARES` e da lista de `_ready()`, na mesma ordem. O construtor é `Vizinho.new(nome, ícone, modelo, cores)`. `_barraca()` é opcional e fica atrás do dono.
+2. `passeio.gd`: no fim de `enum Quem`, de `LUGARES` e da lista de `_ready()`, na mesma ordem, e some 1 em `AMIGOS`, que é onde a lista passa para `Amigos.GENTE`. O construtor é `Vizinho.new(nome, ícone, modelo, cores)`. `_barraca()` é opcional e fica atrás do dono.
 3. `tem_novidade()` e `_assunto()`: um ramo do `match` para ele. Sem ramo, ele responde como o Caio, que é o caso final das duas funções.
 4. Nome no mapa e espaço livre na quadra: `bairro.gd`. Seta, minimapa e bloqueio saem sozinhos da lista.
 5. Ícone SVG novo precisa de `mipmaps/generate=true` no `.import`.
 6. Teste em `_testar_passeio()` ou numa função como `_testar_skate_shop()`; o caminho livre até `LUGARES` já é conferido.
 
 **Amigo novo com missões e segredos** (exemplo: Seu Tonho, em `scripts/amigos.gd`)
-1. Um item no fim de `Amigos.GENTE`: chave, nome, ícone, lugar, modelo, cores, `papos`, `missoes` e `segredos`. O resto (vizinho, mapa, corações, painel, gravação) sai da lista. `Passeio.TURMA` é 10: cabem até 6 amigos.
+1. Um item no fim de `Amigos.GENTE`: chave, nome, ícone, lugar, modelo, cores, `papos`, `missoes` e `segredos`. O resto (vizinho, mapa, corações, painel, gravação) sai da lista. Os amigos vão de `Passeio.AMIGOS` (4) até antes de `TURMA` (10): cabem 6.
 2. Enfeite da cabeça em `Amigos.enfeite()`; o que se procura na rua, em `Amigos.achado()`.
 3. Tipo de missão novo: uma chamada de `passeio.anotar("tipo")` onde a coisa acontece. Se for na partida, em `Progresso.fechar_partida()`.
 4. Segredo novo: `quando` precisa ser algo que `Passeio._em_volta()` devolve. Só entram no fim da lista: o índice é gravado.
@@ -94,7 +94,7 @@ Quase nada aqui tem `_process()`: quem não é chamado por `avancar()` fica para
 **Aplicativo novo no Highphone** (exemplo: Coleção)
 1. `highphone.gd`: no fim de `enum App` e de `APPS`, na mesma ordem. O ícone na tela inicial sai sozinho.
 2. Um ramo em `_refazer()` que enche `lista`. O que rola precisa de `MOUSE_FILTER_PASS`.
-3. Toque ou papel de parede novo: no fim de `TOQUES` ou `FUNDOS`, porque o progresso guarda a posição. Com `preso`, só abre quando `"toque_<i>"` ou `"fundo_<i>"` entra em `cidade.celular.livres`. Ainda não há nada no jogo que libere.
+3. Toque ou papel de parede novo: no fim de `TOQUES` ou `FUNDOS`, porque o progresso guarda a posição. Com `preso`, só abre quando `"toque_<i>"` ou `"fundo_<i>"` entra em `cidade.celular.livres`. Toque se libera com `toque` no prêmio de uma missão; para papel de parede ainda não há nada no jogo que libere.
 4. Som de toque: `sons/gerar.py` e `Sons.TABELA`.
 
 **Pessoa nova no piquenique:** `Piquenique.Gente`, `NOMES`, `LUGARES`, `assunto()` e `tem_novidade()`; o `Fumante` e o giro dele em `_chamar_a_turma()`; e o `range(3)` de `Mapinha._draw()`. `larica` e `dicas`, no progresso, têm tamanho fixo de dois.
@@ -157,7 +157,7 @@ Quase nada aqui tem `_process()`: quem não é chamado por `avancar()` fica para
 - **`Progresso._ler()` só aceita chave que já existe em `cidade` e com o mesmo tipo.** Trocar `int` por `float`, ou `bool` por `int`, apaga o valor salvo. Lista que cresce precisa de conferência própria ali.
 - **`acao` precisa devolver `true`.** Função que não devolve nada faz a compra acontecer sem som e sem redesenhar a conversa.
 - **`Vizinho.vestir()` some com o material que não estiver em `cores`.** Os nomes vêm do `.gltf` e mudam de modelo para modelo. `Vizinho` também exige as animações `Idle` e `Victory`.
-- **Avisos.** Na cidade use `passeio.avisar()`; `jogo.avisar()` escreve na tela da partida, que está escondida. Com `ocupado()` o aviso não aparece, mas o tempo dele corre (sentado no banco, aparece).
+- **Avisos.** Na cidade use `passeio.avisar()`; `jogo.avisar()` escreve na tela da partida, que está escondida. Com `ocupado()` o aviso não aparece, mas o tempo dele corre (no banco e no parquinho, aparece).
 - **`ocupado()` só para o Bud.** Polícia, clima e piquenique seguem andando durante a conversa. Não há pausa: `Principal.pausar()` ignora o passeio.
 - **Altura do pulo é medida uma vez**, em outra linha de execução, ao montar o bairro, e só das malhas do bairro e das filhas diretas do `Passeio`. Malha criada depois não conta. Obstáculo com menos de 0,4 de lado conta como baixo.
 - **Dentro de `Pista.AREA` o skate ignora `obstaculos`.** Objeto novo ali precisa entrar em `Pista.altura()` (e em `subida()`, se for rampa) e também em `_bloquear()`, para quem está a pé. O desenho em `bairro.gd` usa as constantes de `Pista` e de `Cesta`: mude a medida lá.
@@ -175,7 +175,10 @@ Só uma parte: `teste_parte.gd -- pesca` (comando no [AGENTS.md](../AGENTS.md));
 - `_testar_ruas()` (obstáculos, caminhos, figurantes);
 - `_testar_cavar()`, `_testar_latido()`, `_testar_bola()`, `_testar_turma()`, `_testar_piquenique()`, `_testar_ronda()`, `_testar_olho()`;
 - `_testar_noite()`, `_testar_vento()`, `_testar_tempo_da_cidade()`, `_testar_banquinho()`, `_testar_guardar()`;
+- `_testar_parquinho()` (brinquedos, música, amarelinha e recordes) e `_testar_brinquedos()` (balanço em várias velocidades de tela, e apertar tudo não prende ninguém);
 - `_testar_pista()`, `_testar_bowl()` (do lábio só o dash passa, e quem pula não fica preso do outro lado), `_testar_skate()`, `_testar_skate_shop()`, `_testar_pulo()` (todo obstáculo tem de ser pulável), `_testar_chao()`;
 - `_testar_basquete()`, `_testar_pesca()`, `_testar_aquario()`, `_testar_mapinha()`, `_testar_highphone()`.
+
+`_testar_passeio()` chama ainda `_testar_amigos()`: missões e segredos dos três vizinhos.
 
 `_testar_sons()` confere se todo som pedido no código existe.

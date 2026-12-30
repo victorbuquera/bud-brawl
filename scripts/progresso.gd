@@ -19,9 +19,9 @@ const FLORES: Array[Dictionary] = [
 	{ "nome": "Meio a Meio", "custo": 70, "tempo": 150.0, "preco": 2.5 },
 	{ "nome": "Colo de Vó", "custo": 60, "tempo": 150.0, "preco": 2.25 },
 	{ "nome": "Puxa-Papo", "custo": 60, "tempo": 150.0, "preco": 2.25 },
-	{ "nome": "Roxinha", "custo": 120, "tempo": 240.0, "preco": 5.0 },
-	{ "nome": "Geada", "custo": 100, "tempo": 210.0, "preco": 4.0 },
-	{ "nome": "Herança", "custo": 150, "tempo": 270.0, "preco": 6.0 },
+	{ "nome": "Roxinha", "custo": 120, "tempo": 240.0, "preco": 3.0 },
+	{ "nome": "Geada", "custo": 100, "tempo": 210.0, "preco": 2.75 },
+	{ "nome": "Herança", "custo": 150, "tempo": 270.0, "preco": 3.5 },
 ]
 ## Daqui para cima são as do prédio, que os vizinhos não pedem.
 const COMUNS := 6
@@ -66,6 +66,7 @@ const MELHORIAS: Array[Dictionary] = [
 	{ "chave": "vaso", "nome": "Mais um vaso", "texto": "Outra planta na estufa", "custo": 120, "maximo": 3 },
 	{ "chave": "chance", "nome": "Segunda chance", "texto": "Levanta uma vez por partida", "custo": 500, "maximo": 1 },
 	{ "chave": "quantum", "nome": "Quantum Board", "texto": "Estufa 15% mais rápida e arma na rua", "custo": 150, "maximo": 5 },
+	{ "chave": "troca", "nome": "Carta na manga", "texto": "+1 troca de cartas por partida", "custo": 150, "maximo": 4 },
 ]
 
 var ouro := 0
@@ -1144,37 +1145,40 @@ func gravar() -> void:
 	c.set_value("predio", "dados", predio)
 	if not _em_andamento.is_empty():
 		c.set_value("partida", "em_andamento", _em_andamento)
-	var erro := c.save(_arquivo)
+	var erro := Arquivo.gravar(c, _arquivo)
 	if erro != OK:
 		push_error("Não deu para gravar o progresso: %s" % error_string(erro))
 
 
 func _ler() -> void:
-	var c := ConfigFile.new()
-	if _arquivo == "" or c.load(_arquivo) != OK:
+	if _arquivo == "":
 		return
-	ouro = maxi(0, int(c.get_value("loja", "ouro", 0)))
-	_em_andamento = c.get_value("partida", "em_andamento", {})
-	var lidos: Dictionary = c.get_value("loja", "niveis", {})
+	Arquivo.recuperar(_arquivo)
+	var c := Arquivo.ler(_arquivo)
+	if c.get_sections().is_empty():
+		return
+	ouro = maxi(0, Arquivo.valor(c, "loja", "ouro", 0))
+	_em_andamento = Arquivo.valor(c, "partida", "em_andamento", {})
+	var lidos: Dictionary = Arquivo.valor(c, "loja", "niveis", {})
 	for m in MELHORIAS:
 		if lidos.has(m.chave):
 			niveis[m.chave] = clampi(int(lidos[m.chave]), 0, m.maximo)
-	var guardado: Array = c.get_value("estufa", "estoque", [])
+	var guardado: Array = Arquivo.valor(c, "estufa", "estoque", [])
 	for flor in mini(guardado.size(), estoque.size()):
 		estoque[flor] = maxi(0, int(guardado[flor]))
-	var finas: Array = c.get_value("estufa", "finas", [])
+	var finas: Array = Arquivo.valor(c, "estufa", "finas", [])
 	for flor in mini(finas.size(), _finas.size()):
 		var sobra := estoque[flor]
 		for i in [1, 0]:
 			_finas[flor][i] = clampi(int(finas[flor][i]), 0, sobra)
 			sobra -= _finas[flor][i]
-	for v: Dictionary in c.get_value("estufa", "vasos", []):
+	for v: Dictionary in Arquivo.valor(c, "estufa", "vasos", []):
 		var flor := int(v.get("flor", -1))
 		vasos.append({ "flor": flor, "falta": float(v.get("falta", 0.0)), "regado": bool(v.get("regado", false)), "estrelas": clampi(int(v.get("estrelas", 1)), 1, ESTRELAS), "sala": clampi(int(v.get("sala", 0)), 0, 2) } if flor in Flor.values() else _vazio(clampi(int(v.get("sala", 0)), 0, 2)))
-	for flor in c.get_value("estufa", "hibridas", []):
+	for flor in Arquivo.valor(c, "estufa", "hibridas", []):
 		if RECEITAS.has(int(flor)) and int(flor) not in hibridas:
 			hibridas.append(int(flor))
-	var lembram: Dictionary = c.get_value("cidade", "vizinhos", {})
+	var lembram: Dictionary = Arquivo.valor(c, "cidade", "vizinhos", {})
 	for chave: String in cidade:
 		if typeof(lembram.get(chave)) == typeof(cidade[chave]):
 			cidade[chave] = lembram[chave]
@@ -1217,7 +1221,7 @@ func _ler() -> void:
 	if cidade.iscas[cidade.isca] <= 0:
 		cidade.isca = 0
 	if c.has_section_key("estufa", "marcos"):
-		marcos = c.get_value("estufa", "marcos")
+		marcos = Arquivo.valor(c, "estufa", "marcos", {})
 	else:
 		# Progresso de antes dos marcos: quem já jogava não perde a estufa.
 		if comecou():
@@ -1233,7 +1237,7 @@ func _ler_predio(c: ConfigFile) -> void:
 		if marcos.has("partida"):
 			predio.andares = 3 if marcos.has("exposicao") or not hibridas.is_empty() else 2
 		return
-	var lido: Dictionary = c.get_value("predio", "dados")
+	var lido: Dictionary = Arquivo.valor(c, "predio", "dados", {})
 	for chave: String in predio:
 		if typeof(lido.get(chave)) == typeof(predio[chave]):
 			if predio[chave] is Array and chave not in ["recados", "codigo"] and lido[chave].size() != predio[chave].size():

@@ -6,9 +6,17 @@ $raiz = $PSScriptRoot
 $dev = 'G:\godot-dev'
 $env:ANDROID_HOME = "$dev\android-sdk"
 $env:JAVA_HOME = "$dev\jdk-17"
-$env:GODOT_ANDROID_KEYSTORE_RELEASE_PATH = "$dev\godot\editor_data\keystores\debug.keystore"
-$env:GODOT_ANDROID_KEYSTORE_RELEASE_USER = 'androiddebugkey'
-$env:GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD = 'android'
+# Com a chave do dono (Criar chave.bat), a senha é pedida mais abaixo. Sem ela, vale a de teste.
+$chave = "$dev\chaves\bud-brawl.keystore"
+$chaveDoDono = Test-Path -LiteralPath $chave
+if ($chaveDoDono) {
+    $env:GODOT_ANDROID_KEYSTORE_RELEASE_PATH = $chave
+    $env:GODOT_ANDROID_KEYSTORE_RELEASE_USER = 'budbrawl'
+} else {
+    $env:GODOT_ANDROID_KEYSTORE_RELEASE_PATH = "$dev\godot\editor_data\keystores\debug.keystore"
+    $env:GODOT_ANDROID_KEYSTORE_RELEASE_USER = 'androiddebugkey'
+    $env:GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD = 'android'
+}
 $scons = "$dev\venv\Scripts\scons.exe"
 $godot = "$dev\godot\Godot_v4.8-stable_win64_console.exe"
 
@@ -31,6 +39,19 @@ if ($Android) {
         Write-Host 'Não dá para gerar o APK. Falta no computador:'
         $faltam | ForEach-Object { Write-Host $_ }
         exit 2
+    }
+    if ($chaveDoDono) {
+        # Confere antes de compilar, para não descobrir a senha errada só no fim.
+        for ($vez = 1; ; $vez++) {
+            $s = Read-Host 'Senha da chave do jogo' -AsSecureString
+            $env:GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD = (New-Object System.Management.Automation.PSCredential 'x', $s).GetNetworkCredential().Password
+            & "$env:JAVA_HOME\bin\keytool.exe" -list -keystore $chave -alias budbrawl -storepass:env GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD *> $null
+            if (-not $LASTEXITCODE) { break }
+            if ($vez -ge 3) { Write-Host 'Senha errada três vezes. Nada foi gerado.'; exit 3 }
+            Write-Host 'Senha errada. Tente de novo.'
+        }
+    } else {
+        Write-Host 'Aviso: este APK sai com a chave de teste. Para usar a sua, abra antes o "Criar chave.bat".'
     }
 }
 

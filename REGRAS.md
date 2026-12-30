@@ -13,11 +13,12 @@ Tudo aqui foi tirado do código em `4e3440e`. Se um número mudar no código, va
 - **Adubo especial**: +8% de dano.
 - **Molas no pé**: a esquiva recarrega 10% mais rápido.
 - O Chinelo e cada bônus podem sair até 5 vezes.
-- **O que não existe:** limite de armas carregadas, trocar as cartas sorteadas, recusar as três ou descartar uma arma. A carta também não diz qual clima ajuda a arma.
+- **Trocar as cartas:** um botão ao lado de "Subiu de nível!" (tecla R) sorteia outras três, sem repetir as que saíram enquanto houver outras. É 1 troca grátis por partida, e a Carta na manga, da loja, soma até 4. O que não se usa não passa para a partida seguinte. Sem outra carta possível, o botão não aparece.
+- **O que não existe:** limite de armas carregadas, recusar as três ou descartar uma arma. A carta também não diz qual clima ajuda a arma.
 
 ## Loja: melhorias permanentes
 
-Compradas com ouro no térreo do dispensário, uma vez, e valem para sempre. O preço de cada nível é o do 1º vezes o número do nível: o Café da manhã custa 60, 120, 180, 240 e 300. Comprada com a loja aberta pela pausa, já vale na mesma partida. Levar todas ao máximo custa 8.570 de ouro.
+Compradas com ouro no térreo do dispensário, uma vez, e valem para sempre. O preço de cada nível é o do 1º vezes o número do nível: o Café da manhã custa 60, 120, 180, 240 e 300. Comprada com a loja aberta pela pausa, já vale na mesma partida. Levar todas ao máximo custa 10.070 de ouro.
 
 | Melhoria | Cada nível dá | Níveis | Preço do 1º | Todos os níveis | No máximo |
 |---|---|---|---|---|---|
@@ -29,6 +30,7 @@ Compradas com ouro no térreo do dispensário, uma vez, e valem para sempre. O p
 | Mais um vaso | Mais uma planta na sala quente da estufa | 3 | 120 | 720 | De 2 para 5 vasos |
 | Segunda chance | Bud levanta uma vez por partida | 1 | 500 | 500 | Uma vez por partida |
 | Quantum Board | Plantas crescem 15% mais rápido | 5 | 150 | 2.250 | 75% mais rápido |
+| Carta na manga | +1 troca de cartas por partida | 4 | 150 | 1.500 | 5 trocas, com a grátis |
 
 - **Segunda chance:** ao cair, Bud volta com metade da vida, empurra a horda em volta e fica 2 s sem levar mordida.
 - **Quantum Board:** o primeiro nível também põe a arma na partida; cada um dos outros quatro dá +15% de dano a ela, até +60%.
@@ -253,7 +255,9 @@ Na chuva, Vaso regado e Adubação valem mesmo sem o Regador, e o choque dobrado
 
 **Andares**, um de cada vez, depois da primeira partida: 1º por 80 de ouro, 2º por 600, terraço por 1500. Quem já jogava abre com dois; quem já cruzava plantas, com três.
 
-**Colheita.** Toda partida, mesmo perdida, guarda 10% da experiência colhida e 2 por entrega. Só serve para as melhorias do prédio, e o preço cresce com o nível.
+**Colheita.** Toda partida, mesmo perdida, guarda 10% da experiência colhida e 2 por entrega. Só serve para as melhorias do prédio, e o preço cresce com o nível. Todas juntas custam 5.841.
+
+**Valor das flores do prédio** (a Flor da casa vale 1,5 e a Indica, 2): Geada 2,75, Roxinha 3 e Herança 3,5. Vale para entrega, vitrine e festa.
 
 | Andar | Melhorias |
 |---|---|
@@ -265,7 +269,7 @@ Na chuva, Vaso regado e Adubação valem mesmo sem o Regador, e o choque dobrado
 - **Quem sai para a rua:** Bud; Dona Cida, com +30 de vida e passo 8% mais lento; Ralado, com -20 de vida e passo 12% mais rápido. Na cidade quem anda é sempre o Bud. A troca é no quartinho do 1º andar: tocar na pessoa ou escolher na lista; a seta dourada mostra quem sai. Todos os liberados ficam juntos ali, conversando. O quarto começa pequeno; cada pessoa liberada abre um lado e traz os móveis dela.
 - **Vitrine:** vende sozinha durante a partida. Barato: 70% do preço, uma flor a cada 25 s. Justo: 100%, a cada 45 s. Caro: 160%, a cada 95 s.
 - **Vistoria:** 35% de chance por partida. Leva um quarto das flores à vista, no máximo 6. Com o estoque no alçapão não leva nada, mas nada se vende nem se entrega. Só a antena consertada avisa antes.
-- **Prensa:** só faz produto para vender na vitrine, com o nome da planta usada. Haxixe: 3 flores, cada um vale 2,4 vezes a flor e demora 1,5 vez mais para vender. Rosin: libera em Melhorias (20 de colheita, com 2 níveis de Mão pesada), 5 flores, vale 5 vezes a flor e demora o dobro. O minigame dá de 1 a 3 estrelas, e cada estrela é uma unidade; errar tudo ainda rende 1. No haxixe, tocar no ritmo da peneira; no rosin, segurar e soltar para ficar na faixa dourada. Sair antes de começar não gasta flor; parar no meio gasta. A vistoria também leva extrações.
+- **Prensa:** só faz produto para vender na vitrine, com o nome da planta usada. Haxixe: 3 flores, cada um vale 2,4 vezes a flor e demora 1,5 vez mais para vender. Rosin: libera em Melhorias (60 de colheita, com 2 níveis de Mão pesada), 5 flores, vale 5 vezes a flor e demora o dobro. O minigame dá de 1 a 3 estrelas, e cada estrela é uma unidade; errar tudo ainda rende 1. No haxixe, tocar no ritmo da peneira; no rosin, segurar e soltar para ficar na faixa dourada. Sair antes de começar não gasta flor; parar no meio gasta. A vistoria também leva extrações.
 - **Sofá:** a turma toda dorme junto; cochilar pula para o próximo pedaço do dia na cidade e dá +10 de vida na próxima partida. Não acumula.
 - **Sala fria:** só nela nascem a Roxinha e a Geada, e só elas. **Terraço:** cresce 1,4 vez mais rápido.
 - **Poderes na entrega:** Roxinha, couro grosso e ímã. Geada, trava a horda a até 9 de distância por 4 s. Herança, vida, couro grosso e pé ligeiro.
@@ -285,7 +289,7 @@ Na chuva, Vaso regado e Adubação valem mesmo sem o Regador, e o choque dobrado
   - **Balanço:** o impulso vale quando ele passa embaixo, na ida e na volta, e só um por passagem. No ponto (até 0,13 s) soma 0,38 de velocidade; perto (até 0,26 s), 0,25; fora de hora, 0,05. O salto vai de 0,7 a 5,6 m, conforme o embalo e a hora de saltar.
   - **Segredo do balanço:** saltar 4,75 m ou mais passa por cima da gangorra e chama o Mestre da Brisa. Na primeira vez ele escolhe o Bud para a Ordem da Brisa, e isso fica guardado; nas outras, dá um ensinamento. Ainda não muda mais nada no jogo.
   - **Gangorra:** o Caramelo vem para a outra ponta, de onde estiver. "Tocar a música" abre o jogo de ritmo: duas pistas, a do Bud (metade esquerda da tela, A ou ←) e a do Caramelo (metade direita, D ou →). São 12 compassos de reggae, a 90 batidas por minuto do começo ao fim. A gangorra sobe e desce uma vez por compasso: o Bud bate no chão no primeiro tempo e o Caramelo no terceiro; as notas do meio só dão impulso. Até 0,075 s de erro é perfeito e vale a nota inteira; até 0,15 s vale 0,6. O recorde é a porcentagem; 60% é "Boa música!" e 85%, "Show da dupla!". O embalo vai de 0 a 1: cada nota perfeita soma 0,072 (14 seguidas chegam ao alto) e cada erro tira 0,3. Com ele a tábua inclina mais e os dois voam mais alto: até 1,9 m o Caramelo e 0,45 m o Bud, acima do assento. A guitarra entra na música com 0,2 de embalo, o órgão com 0,45 e a melodia com 0,7. No erro, a música abafa por cerca de um segundo e a gangorra perde altura. Tocar sem nota por perto só mostra "Fora do ritmo!".
-  - **Amarelinha:** casa sozinha é um pé, casa dupla são dois. A casa da pedra é pulada, e a pedra muda a cada ida e volta. O tempo para escolher começa em 1,4 s e cai 0,03 s por casa, até 0,5 s. Pé errado ou demora acaba.
+  - **Amarelinha:** casa sozinha é um pé, casa dupla são dois. A casa da pedra é pulada, e a pedra muda a cada ida e volta. A próxima casa brilha: uma moldura é um pé, duas são dois. O tempo para escolher começa em 1,4 s e cai 0,03 s por casa, até 0,5 s. Pé errado ou demora acaba.
 - **Olho vermelho:** cada baseado inteiro no banco sobe 35% do vermelho; o vermelho todo some em 150 s de cidade ou depois de uma partida. Na partida não muda nada.
 - **Blitz:** uma vez por partida jogada, para quem estiver perto da viatura. De olho limpo ela para a 4,8 de distância e a taxa é de 10 de ouro. Quanto mais vermelho, de mais longe ela para (até 9) e mais cobra (até 25). De óculos escuros, só para a 3,6 e cobra 5, com qualquer olho.
 - **Óculos escuros:** o Ralado dá os primeiros a quem já caiu numa blitz com 30% de vermelho ou mais; antes disso, eles nem aparecem na lista dele. Os outros dois estilos custam 60 de ouro cada, só mudam a aparência e depois se trocam de graça. Põe e tira no olho do alto da tela, ou na tecla G.

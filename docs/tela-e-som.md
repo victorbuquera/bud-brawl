@@ -31,7 +31,7 @@ O violão do piquenique tem tocador próprio em `piquenique.gd`.
 
 ### Montagem e camadas
 
-`Tela` é um `CanvasLayer`. `_ready()` monta, de trás para a frente: `marcas`, `_margem` (a coluna do jogo), `_escolha` (cartas), `_fim`, `_pausa` e `loja`. O que é adicionado depois fica na frente: por isso a loja cobre a pausa. `Passeio` tem outra camada, criada depois, e `MenuSom` usa `layer = 20`, acima de tudo.
+`Tela` é um `CanvasLayer`. `_ready()` monta, de trás para a frente: `marcas`, `_margem` (a coluna do jogo), `_escolha` (cartas), `_fim`, `_pausa` e `loja`. O que é adicionado depois fica na frente: por isso a loja cobre a pausa. `Passeio` tem outra camada, criada depois, `MenuSom` usa `layer = 20`, e `MenuSaves`, `layer = 21`, acima de tudo.
 
 A coluna de `_margem`, de cima para baixo: experiência, topo (ouro, abates, relógio, botões), `_armas`, `_poderes`, chefe, aviso, espaço livre, `esquiva`, painel de teste.
 
@@ -47,10 +47,11 @@ A `Tela` não decide nada: emite sinais que `Principal._ready()` liga.
 |---|---|
 | `pausa_pedida`, `volta_pedida`, `encerrar_pedido` | `pausar()`, `continuar()`, `encerrar()` |
 | `evolucao_escolhida(i)` | `escolher()` |
+| `troca_pedida` | `trocar_cartas()` |
 | `recomeco_pedido` | `recomecar()` |
 | `loja_pedida`, `loja_na_pausa_pedida` | `tela.loja.abrir()`, `_abrir_loja_na_pausa()` |
 | `som_pedido` (da tela e da loja) | `abrir_menu_som()` |
-| `teste_pedido`, `quantidade_pedida`, `nivel_pedido`, `medicao_pedida` | Modo teste |
+| `teste_pedido`, `quantidade_pedida`, `nivel_pedido`, `medicao_pedida` | Modo teste. O botão "Teste" só aparece rodando pelo Godot ou em versão de teste (`OS.is_debug_build()`) |
 
 `abrir_menu_som()` pausa a partida e lembra que foi ele, em `_pausou_pelo_som`; `MenuSom.fechou` só continua o jogo nesse caso.
 
@@ -70,7 +71,7 @@ Com cartas, pausa, loja ou fim, `Principal._process()` sai antes disso e a tela 
 
 `sons.tocar(nome, tom, ganho)` procura `nome` em `TABELA`: volume em dB, descanso mínimo em milissegundos e variação de tom. Dentro do descanso, o pedido é ignorado. Todos saem de um tocador polifônico só; nomes que começam com `pisada_` vão para outro, com volume próprio. `croc()` sorteia entre três sons e `gema()` sobe uma escala.
 
-Canais: `Sons.canal(nome)` cria o canal na primeira vez. São `Musica`, `Efeitos` e `Passos`, mais `Vento`, que passa por um filtro e desemboca em `Efeitos`. O mudo age no canal principal, então vale para tudo.
+Canais: `Sons.canal(nome)` cria o canal na primeira vez. São `Musica`, `Efeitos` e `Passos`, mais dois com filtro próprio: `Vento`, que desemboca em `Efeitos`, e o da gangorra (`cancao.gd`), que desemboca em `Musica`. O mudo age no canal principal, então vale para tudo.
 
 ### Sons contínuos
 
@@ -156,5 +157,5 @@ Só uma parte: `teste_parte.gd -- sons` (comando no [AGENTS.md](../AGENTS.md)); 
 - `_testar_jardinagem()`: música no aperto e arma em alta. `_testar_poderes_e_fusoes()`: fichas de poder.
 - `_testar_pausa()`: Esc, encerrar em dois toques, sair do jogo e botão voltar.
 - `_testar_ouro_visivel()`: ouro somado em cima do Bud. `_testar_novidades()`: números de dano, barra do chefe e ícone próprio de 16 armas.
-- `_testar_melhorias()`: cartas cheias cabem na tela. `_testar_cartas()`: escolha das cartas. `_testar_horda()`: modo teste.
+- `_testar_melhorias()`: cartas cheias cabem na tela. `_testar_cartas()`: escolha das cartas. `_testar_troca()`: o botão de trocar. `_testar_horda()`: modo teste.
 - As fotos vão para `user://capturas`. Nenhum teste julga se um som é agradável: isso pede ouvir.

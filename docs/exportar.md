@@ -19,6 +19,14 @@ Feche o jogo e abra `Gerar versao de PC.bat`, na pasta do projeto. Ele chama o `
 
 Abra `Gerar APK.bat`, na pasta do projeto. Ele chama `exportar.ps1 -SoApk`, que confere se falta algo no computador, compila o C++ e gera `exportado/android/BudBrawl.apk`, sem mexer na versão de PC. O jogo pode ficar aberto. O APK antigo só é trocado depois que a assinatura do novo é conferida. Leva a pasta como está, igual ao da versão de PC.
 
+## Chave de assinatura
+
+`Criar chave.bat` (`criar_chave.ps1`) cria, uma vez só, a chave que assina o APK: `G:\godot-dev\chaves\bud-brawl.keystore`, nome `budbrawl`. A senha é digitada por quem é dono do jogo e não fica gravada. Se a chave já existe, ele não mexe nela.
+
+Com a chave no lugar, `exportar.ps1` pede a senha antes de compilar o APK; três erros e ele para sem gerar nada. Sem ela, usa a de teste e avisa. A chave e a senha nunca entram no Git: `*.keystore` e `*.jks` estão no `.gitignore`.
+
+O roteiro completo, abaixo, ainda usa a chave de teste.
+
 ## Número da versão
 
 Mora só em `config/version`, no `project.godot`. O menu Opções, a versão de PC e o APK (`version/name` vazio no `export_presets.cfg`) leem dali. Sobe um a cada leva de novidades (0.1, 0.2...), e a 1.0 é o lançamento. A 0.1 é a versão antiga que o Victor mandou para os amigos, sem número na tela; a 0.2 é a primeira que mostra.
@@ -104,7 +112,7 @@ Ele compila o C++ para PC e Android e também exporta, mas a partir da pasta com
 
 ## Cuidados
 
-- **Não perca `G:\godot-dev\godot\editor_data\keystores\debug.keystore`.** É a assinatura do APK. Com outra, o celular recusa instalar por cima, e é preciso desinstalar e perder o progresso.
+- **Não perca a chave de assinatura nem a senha** (veja "Chave de assinatura"). Com outra, o celular recusa instalar por cima, e é preciso desinstalar e perder o progresso. Os APKs até a versão 0.1 usam a de teste, `G:\godot-dev\godot\editor_data\keystores\debug.keystore`, e o identificador antigo: ficam no celular como outro aplicativo.
 - **Não embuta os dados no `.exe` nem troque o ícone dele.** O antivírus já acusou algo na pasta, e assim o programa fica idêntico ao modelo do Godot.
 - O APK atual é para teste, não para a Play Store. Publicar pede assinatura própria e outro formato.
 

@@ -24,6 +24,8 @@ const BONUS: Array[Dictionary] = [
 	{ "chave": "molas", "titulo": "Molas no pé", "texto": "A esquiva recarrega\n10% mais rápido.", "icone": preload("res://icones/esquiva.svg") },
 ]
 const BONUS_MAXIMO := 5
+## Trocas de cartas que toda partida já traz; a melhoria "troca" soma mais.
+const TROCAS_GRATIS := 1
 const CURA_COMIDA := 30.0
 const CURA_AGUA := 8.0
 const INTERVALO_MORDIDA := 0.6
@@ -112,6 +114,9 @@ var medindo := false
 var resultados: Array[Dictionary] = []
 var nivel := 1
 var opcoes: Array[Dictionary] = []
+## Quantas vezes ainda dá para trocar as cartas nesta partida.
+var trocas := 0
+var _cartas_possiveis := 0
 
 var _experiencia_do_nivel := 0
 var _protegido := 0.0
@@ -187,6 +192,7 @@ func _ready() -> void:
 	tela.nivel_pedido.connect(evoluir_armas)
 	tela.medicao_pedida.connect(medir_tudo)
 	tela.evolucao_escolhida.connect(escolher)
+	tela.troca_pedida.connect(trocar_cartas)
 	tela.recomeco_pedido.connect(recomecar)
 	tela.pausa_pedida.connect(pausar)
 	tela.volta_pedida.connect(continuar)
@@ -348,6 +354,7 @@ func reiniciar() -> void:
 	bonus.clear()
 	_ouro_guardado = 0
 	_segundas_chances = progresso.nivel("chance")
+	trocas = TROCAS_GRATIS + progresso.nivel("troca")
 	jogador.vestir(progresso.quem_vai())
 	jogador.mostrar_rosto(0.0, progresso.oculos_no_rosto())
 	mapa.letreiro.text = progresso.predio.nome_loja.to_upper()
@@ -776,7 +783,7 @@ func _abrir_loja_na_pausa() -> void:
 		return
 	progresso.guardar(horda.ouro() - _ouro_guardado)
 	_ouro_guardado = horda.ouro()
-	_antes_da_loja = [vida_maxima(), progresso.nivel("chance")]
+	_antes_da_loja = [vida_maxima(), progresso.nivel("chance"), progresso.nivel("troca")]
 	tela.loja.abrir(progresso, true)
 
 
@@ -785,6 +792,7 @@ func _voltar_da_loja() -> void:
 	_aplicar_melhorias()
 	vida = minf(vida_maxima(), vida + vida_maxima() - _antes_da_loja[0])
 	_segundas_chances += progresso.nivel("chance") - _antes_da_loja[1]
+	trocas += progresso.nivel("troca") - _antes_da_loja[2]
 	if _equipar_da_loja():
 		_atualizar_textos()
 
@@ -903,12 +911,27 @@ func _conferir_nivel() -> void:
 		controle.soltar()
 		_proximo_texto = 0.0
 		_atualizar_textos()
-		tela.oferecer(opcoes)
+		_oferecer_cartas()
 		sons.tocar("nivel")
 	tela.progresso(clampf(float(horda.experiencia() - _experiencia_do_nivel) / experiencia_para_subir(nivel), 0.0, 1.0))
 
 
-func _montar_opcoes() -> Array[Dictionary]:
+## Sem outra carta para pôr no lugar, o botão de trocar nem aparece.
+func _oferecer_cartas() -> void:
+	tela.oferecer(opcoes, trocas if _cartas_possiveis > opcoes.size() else -1)
+
+
+func trocar_cartas() -> void:
+	if opcoes.is_empty() or trocas <= 0 or _cartas_possiveis <= opcoes.size():
+		return
+	trocas -= 1
+	opcoes = _montar_opcoes(opcoes.map(func(o: Dictionary) -> String: return o.titulo))
+	_oferecer_cartas()
+	sons.tocar("esquiva", 1.3)
+
+
+## As cartas de `fora` só voltam se não houver outras que cheguem.
+func _montar_opcoes(fora := []) -> Array[Dictionary]:
 	var lista: Array[Dictionary] = []
 	for a in armas:
 		var texto := a.proxima_evolucao()
@@ -929,7 +952,9 @@ func _montar_opcoes() -> Array[Dictionary]:
 		if atual < BONUS_MAXIMO:
 			lista.append({ "titulo": b.titulo, "texto": b.texto, "icone": b.icone, "nivel": atual - 1, "maximo": BONUS_MAXIMO - 1, "nova": false, "etiqueta": "BÔNUS %d" % (atual + 1), "dica": "", "aplicar": ganhar_bonus.bind(b.chave) })
 	lista.shuffle()
-	return lista.slice(0, 3)
+	_cartas_possiveis = lista.size()
+	var novas := lista.filter(func(o: Dictionary) -> bool: return o.titulo not in fora)
+	return (novas + lista.filter(func(o: Dictionary) -> bool: return o.titulo in fora)).slice(0, 3)
 
 
 func evoluir_armas() -> void:

@@ -1,6 +1,6 @@
 # Loja e estufa
 
-O dispensário é a tela entre as partidas: melhorias permanentes, estufa (plantar, cuidar, colher, cruzar) e aquário. Abre ao iniciar o jogo quando já há progresso, no fim da partida, na volta do passeio e pela pausa. `progresso.gd` guarda tudo o que passa de uma partida para outra, inclusive o que é da cidade. O dispensário é um prédio de quatro andares, cada um com salas e uma árvore de melhorias.
+O dispensário é a tela entre as partidas: melhorias permanentes, estufa (plantar, cuidar, colher, cruzar) e aquário. Abre ao apertar Jogar na tela de título, quando já há progresso, no fim da partida, na volta do passeio e pela pausa. `progresso.gd` guarda tudo o que passa de uma partida para outra, inclusive o que é da cidade. O dispensário é um prédio de quatro andares, cada um com salas e uma árvore de melhorias.
 
 ## Arquivos
 
@@ -9,6 +9,7 @@ O dispensário é a tela entre as partidas: melhorias permanentes, estufa (plant
 | `progresso.gd` | Classe `Progresso`: tabelas de flores e melhorias, estado, regras, leitura e gravação | `Principal._ready()`; os testes criam outros |
 | `predio.gd` | Classe `Predio`: só tabelas e funções estáticas (andares, árvore, turma, segredos) | `Progresso`, `Loja`, `Salas`, `Principal` |
 | `saves.gd` | Classe `Saves`: os três jogos salvos, qual deles vale e a cópia que fica ao apagar | `Principal`, `MenuSaves` |
+| `arquivo.gd` | Classe `Arquivo`: lê e grava os arquivos do jogador, só com dados, e guarda a cópia de segurança | `Progresso`, `Saves`, `Sons` |
 | `menu_saves.gd` | A lista dos jogos salvos: continuar, começar outro ou apagar | `Principal`; abre em Opções e na tela de título |
 | `loja.gd` | Classe `Loja`: andares, salas, árvores, nomes, botões e linhas. Também tem ajudantes de tela usados fora daqui | `Tela._ready()`, como `tela.loja` |
 | `vitrine.gd` | O 3D no alto da loja: a câmera que anda pelas salas, a loja e a sala quente | `Loja`; `placa()` também é usada por `mapa.gd` |
@@ -46,6 +47,7 @@ Os peixes e os bônus deles ficam em `pescaria.gd` (`PEIXES`, `BONUS`, `ORDEM`),
 | `dano`, `passo`, `esquiva` | `Principal._aplicar_melhorias()` |
 | `entrega` | `Entregas.premio()` |
 | `chance` | `Principal.reiniciar()`, `_voltar_da_loja()` e `morder()` |
+| `troca` | `Principal.reiniciar()`, `_voltar_da_loja()` e `trocar_cartas()` |
 | `vaso` | `Progresso._completar_vasos()` |
 | `quantum` | `Principal._equipar_da_loja()`, `QuantumBoard.dano_da_loja()` e o crescimento em `fechar_partida()` |
 
@@ -62,7 +64,7 @@ Os bônus do aquário entram nos mesmos lugares por `progresso.do_aquario(chave)
 
 ### O que é gravado
 
-São três jogos salvos, cada um num `ConfigFile`: `user://progresso.cfg` (o primeiro, de sempre), `progresso_2.cfg` e `progresso_3.cfg`. `scripts/saves.gd` diz qual vale (`user://saves.cfg`); a lista é `scripts/menu_saves.gd`, aberta em Opções. Trocar anota a partida e recarrega a cena inteira (`Principal.trocar_de_save()`). Apagar deixa uma cópia `.apagado`. Teste: `testes/teste_saves.gd`, numa pasta própria. Cada arquivo tem:
+São três jogos salvos, cada um num arquivo no formato do `ConfigFile`: `user://progresso.cfg` (o primeiro, de sempre), `progresso_2.cfg` e `progresso_3.cfg`. `scripts/saves.gd` diz qual vale (`user://saves.cfg`); a lista é `scripts/menu_saves.gd`, aberta em Opções. Trocar anota a partida e recarrega a cena inteira (`Principal.trocar_de_save()`). Apagar deixa uma cópia `.apagado`. Teste: `testes/teste_saves.gd`, numa pasta própria. Cada arquivo tem:
 
 | Seção / chave | Variável | Guardado por |
 |---|---|---|
@@ -73,6 +75,10 @@ São três jogos salvos, cada um num `ConfigFile`: `user://progresso.cfg` (o pri
 | `cidade` / `vizinhos` | `cidade` | Dicionário pelo nome do campo |
 | `predio` / `dados` | `predio` | Dicionário pelo nome do campo |
 | `partida` / `em_andamento` | `_em_andamento` | `{ ganho, segundos, colhido, entregas }`; só existe com uma partida no meio |
+
+**Nunca leia arquivo do jogador com `ConfigFile.load()`, `str_to_var()` ou `load()`.** Eles aceitam objetos, e um jogo salvo baixado de um estranho rodaria código ao abrir. Use `Arquivo.ler()` e `Arquivo.valor()`, que devolve o padrão se o tipo não bater. Só entram número, texto, sim ou não, nulo, lista e dicionário. **Tipo novo no progresso (`Vector2`, `Color`, dicionário com tipo) faz `gravar()` falhar** com erro no console e o arquivo antigo fica: converta antes para um dos aceitos.
+
+**Arquivo estragado.** `Arquivo.gravar()` escreve em `.novo`, confere, copia o atual para `.copia` e só então troca. Se o atual não abre, `Arquivo.recuperar()` guarda ele como `.estragado` e põe a cópia no lugar. Apagar só o arquivo principal começa do zero: a cópia não volta sozinha.
 
 **Quando grava.** Toda função que muda algo chama `gravar()`, que reescreve o arquivo inteiro na hora. Durante a partida, o ouro só entra em `fechar_partida()` ou ao abrir a loja pela pausa.
 
@@ -142,7 +148,7 @@ São gravados pelo nome: a `chave` das melhorias, a `chave` da árvore do prédi
 1. `moveis.gd`: entrada em `LUGARES`: `"<chave>": [posição, giro]`. A `Vitrine` cria o nó sozinha.
 2. Um ramo no `match` de `montar()` chamando `_nome(m, nivel)`, desenhado com `Malha`.
 3. Cada nível precisa **acrescentar** peças: o teste compara a quantidade de vértices com a do nível anterior. O último traz a peça dourada (`OURO`).
-4. Se `maximo` não for 5, ajuste `_testar_loja()`: ele põe todo móvel de `LUGARES` no nível 5, menos `chance`.
+4. `_testar_loja()` põe todo móvel de `LUGARES` no `maximo` da melhoria: nada a ajustar ali.
 5. Objeto que fica na estufa não passa por `Moveis`: veja `quantum` em `Vitrine._montar_estufa()`, `_acender()` e `atualizar()`. Confira as fotos `loja_nivel_1`, `loja_nivel_3` e `loja_deitada`, em `user://capturas`.
 
 ### Flor ou semente nova (modelo: `MEIO_A_MEIO`)
@@ -193,7 +199,7 @@ São gravados pelo nome: a `chave` das melhorias, a `chave` da árvore do prédi
 - **`Vitrine` só refaz o que mudou:** móveis por `_niveis`, vasos pelo texto de `_estado`. Um visual que depende de outro dado precisa entrar nessa comparação.
 - **`_refazer()` destrói os botões.** Para chamá-lo no clique de um deles, siga `_tentar()`; o aquário usa `call_deferred()`.
 - **Botões e quadros dentro da lista usam `MOUSE_FILTER_PASS`.** Sem isso, arrastar o dedo em cima deles não rola.
-- **`Loja._botao()`, `_rotulo()`, `_faixa()`, `_linha()` e `_por_moeda()` são usados fora da loja**, na cidade e no menu de som.
+- **`Loja._botao()`, `_rotulo()`, `_faixa()`, `_linha()` e `_por_moeda()` são usados fora da loja**: cidade, Highphone, minigames, tela de título, Opções e jogos salvos.
 
 ## Testes
 

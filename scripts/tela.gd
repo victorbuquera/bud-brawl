@@ -6,6 +6,7 @@ signal quantidade_pedida(n: int)
 signal nivel_pedido
 signal medicao_pedida
 signal evolucao_escolhida(indice: int)
+signal troca_pedida
 signal recomeco_pedido
 signal som_pedido
 signal loja_pedida
@@ -155,6 +156,8 @@ func _montar_topo(coluna: Control) -> void:
 	_botao_teste.custom_minimum_size = Vector2(84, 40)
 	_botao_teste.add_theme_font_size_override("font_size", 16)
 	_botao_teste.toggle_mode = true
+	# Ferramenta de quem faz o jogo: não aparece nas versões de PC e de celular.
+	_botao_teste.visible = OS.is_debug_build()
 	_botao_teste.toggled.connect(func(l: bool) -> void: teste_pedido.emit(l))
 	_botao(_botao_som, "")
 	_botao_som.icon = preload("res://icones/engrenagem.svg")
@@ -362,19 +365,44 @@ func fechar_fim() -> void:
 	_fim.hide()
 
 
-func oferecer(opcoes: Array[Dictionary]) -> void:
+## `trocas` é quantas vezes ainda dá para trocar as cartas; -1 esconde o botão.
+func oferecer(opcoes: Array[Dictionary], trocas := -1) -> void:
 	_esvaziar(_cartoes)
 	var titulo := Label.new()
 	_texto(titulo, 34)
 	titulo.text = "Subiu de nível!"
 	titulo.add_theme_color_override("font_color", OURO)
-	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_cartoes.add_child(titulo)
+	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if trocas < 0 else HORIZONTAL_ALIGNMENT_LEFT
+	titulo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# O botão vai na linha do título para não tirar altura das cartas.
+	var alto := _solta(HBoxContainer.new())
+	alto.add_child(titulo)
+	if trocas >= 0:
+		alto.add_child(_botao_de_trocar(trocas))
+	_cartoes.add_child(alto)
 	for i in opcoes.size():
 		_cartoes.add_child(_cartao(i, opcoes[i]))
 	# Quem está clicando para atirar não deve escolher um cartão sem querer.
 	_aceita_escolha_em = Time.get_ticks_msec() + ESPERA_ESCOLHA
 	_escolha.show()
+
+
+func _botao_de_trocar(trocas: int) -> Button:
+	var b := Button.new()
+	_botao(b, ("Trocar (%d)" % trocas) + ("" if OS.has_feature("mobile") else "  [R]"))
+	b.icon = preload("res://icones/trocar.svg")
+	b.add_theme_constant_override("icon_max_width", 34)
+	b.custom_minimum_size.x = 156 if OS.has_feature("mobile") else 188
+	b.disabled = trocas == 0
+	# Como nos cartões: um clique que começou antes da espera não vale.
+	b.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
+	b.pressed.connect(_pedir_troca)
+	return b
+
+
+func _pedir_troca() -> void:
+	if _escolha.visible and Time.get_ticks_msec() >= _aceita_escolha_em:
+		troca_pedida.emit()
 
 
 func _cartao(i: int, opcao: Dictionary) -> Button:
@@ -447,6 +475,8 @@ func _unhandled_key_input(evento: InputEvent) -> void:
 		var i: int = evento.physical_keycode - KEY_1
 		if i >= 0 and i < _cartoes.get_child_count() - 1:
 			_escolher(i)
+		elif evento.physical_keycode == KEY_R:
+			_pedir_troca()
 
 
 func _escolher(i: int) -> void:
