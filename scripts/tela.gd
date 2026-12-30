@@ -433,7 +433,7 @@ func _cartao(i: int, opcao: Dictionary) -> Button:
 	coluna.add_theme_constant_override("separation", 2)
 	linha.add_child(coluna)
 	var etiqueta: String = opcao.etiqueta if opcao.has("etiqueta") else "ARMA NOVA" if nova else "NÍVEL %d" % (opcao.nivel + 2)
-	for par: Array in [[etiqueta, 14, cor], [opcao.titulo, 24, Color.WHITE], [opcao.get("numeros", ""), 17, VERDE], ["Bônus máximo: " + opcao.premio if opcao.get("premio", "") != "" else "", 17, OURO], [opcao.texto, 16, Color("d9cdf2")], [opcao.dica, 15, Color("ffa63d")]]:
+	for par: Array in [[etiqueta, 14, cor], [opcao.titulo, 24, Color.WHITE], [opcao.get("numeros", ""), 17, VERDE], ["Jeito novo: " + opcao.jeito if opcao.get("jeito", "") != "" else "", 17, OURO], ["Bônus máximo: " + opcao.premio if opcao.get("premio", "") != "" else "", 17, OURO], [opcao.texto, 16, Color("d9cdf2")], [opcao.dica, 15, Color("ffa63d")]]:
 		if par[0] == "":
 			continue
 		var l := Label.new()

@@ -54,8 +54,14 @@ func equipar() -> void:
 		lingua.mesh = malha
 
 
+func desequipar() -> void:
+	super()
+	jogo.horda.definir_contagio(false)
+
+
 func avancar(dt: float) -> void:
 	super(dt)
+	jogo.horda.definir_contagio(true)
 	var agora := Time.get_ticks_msec() * 0.001
 	for lingua in _linguas:
 		lingua.scale = Vector3(1.0 + sin(agora * 23.0) * 0.05, 1.0, 1.0 + sin(agora * 29.0 + 1.0) * 0.05)

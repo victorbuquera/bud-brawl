@@ -3,20 +3,41 @@ extends Arma
 
 const NIVEIS: Array[Dictionary] = [
 	{ "sementes": 1, "intervalo": 0.28, "dano": 1.0, "texto": "" },
-	{ "sementes": 1, "intervalo": 0.21, "dano": 1.0, "texto": "Atira mais rápido.\nElástico novo." },
+	{ "sementes": 1, "intervalo": 0.24, "dano": 1.0, "texto": "A semente atravessa.\nElástico novo." },
 	{ "sementes": 2, "intervalo": 0.21, "dano": 1.0, "texto": "Duas sementes por tiro.\nPlantio em dupla." },
-	{ "sementes": 2, "intervalo": 0.21, "dano": 2.0, "texto": "Dobro do dano.\nSemente torrada dói mais." },
+	{ "sementes": 2, "intervalo": 0.21, "dano": 1.6, "texto": "Quem cai vira broto.\nPlantou, colheu." },
 	{ "sementes": 3, "intervalo": 0.17, "dano": 2.0, "texto": "Tiro triplo e mais rápido.\nVirou agronegócio." },
 ]
-var _tiros := 0
-
+## Nível em que cada jeito chega, contado do zero, e o que a carta diz.
+const JEITOS := {
+	1: "a semente atravessa o primeiro e acerta quem vem atrás.",
+	3: "onde alguém cai, às vezes nasce um broto que espeta a horda.",
+}
 const ABERTURA := 0.16
 const ENTRE_SEMENTES := 0.24
 const RAPIDEZ := 18.0
 const ALCANCE := 11.0
 const SAIDA := 0.55
+const BROTOS := 8
+const CHANCE_DE_BROTO := 0.2
+const DURACAO_BROTO := 6.0
+## Só espeta depois de crescido.
+const CRESCER := 0.35
+const DANO_BROTO := 2.5
+const RAIO_BROTO := 0.7
+
+var _tiros := 0
+var _brotos := Rastro.new()
 
 var _espera := 0.0
+
+
+func _init() -> void:
+	add_child(_brotos)
+
+
+func equipar() -> void:
+	_brotos.preparar(BROTOS, broto())
 
 
 func nome() -> String:
@@ -45,6 +66,7 @@ func evoluir() -> void:
 
 func avancar(dt: float) -> void:
 	_espera = maxf(0.0, _espera - dt)
+	_cuidar_dos_brotos(dt)
 	var direcao := _direcao_do_tiro()
 	if direcao == Vector2.ZERO:
 		return
@@ -69,7 +91,27 @@ func avancar(dt: float) -> void:
 			origem += direcao.orthogonal() * lugar * ENTRE_SEMENTES
 		else:
 			rumo = direcao.rotated(lugar * ABERTURA)
-		jogo.horda.atirar(origem + rumo * SAIDA, rumo, RAPIDEZ, dados.dano, 1.1, Principal.SEMENTE)
+		jogo.horda.atirar(origem + rumo * SAIDA, rumo, RAPIDEZ, dados.dano, 1.1, Principal.SEMENTE, 1 if tem_jeito(1) else 0)
+
+
+func _cuidar_dos_brotos(dt: float) -> void:
+	_brotos.envelhecer(dt)
+	var vivos := _brotos.vivas()
+	if tem_jeito(3):
+		for onde in jogo.quedas:
+			if vivos.size() < BROTOS and randf() < CHANCE_DE_BROTO:
+				vivos.append(_brotos.deixar(onde, DURACAO_BROTO))
+				jogo.sons.tocar("brotar", 1.5)
+				jogo.fagulhas.estourar(Vector3(onde.x, 0.1, onde.y), 4, Fagulhas.POEIRA, 2.0, 0.12, 0.35)
+	for m in vivos:
+		# Murchando, já gastou os espinhos.
+		if m.idade < CRESCER or m.resta < 0.4:
+			continue
+		if jogo.horda.mais_proximo(m.lugar, RAIO_BROTO) == null:
+			continue
+		jogo.horda.enfumacar(m.lugar, RAIO_BROTO, NIVEIS[nivel].dano * DANO_BROTO, 0.0)
+		m.resta = 0.3
+		jogo.fagulhas.estourar(Vector3(m.lugar.x, 0.4, m.lugar.y), 9, Fagulhas.VERDES, 4.2, 0.14, 0.4, 8.0, 0.4)
 
 
 func _direcao_do_tiro() -> Vector2:
@@ -80,6 +122,17 @@ func _direcao_do_tiro() -> Vector2:
 	if not jogo.controle.atirando:
 		return Vector2.ZERO
 	return origem.direction_to(jogo.ponto_no_chao(jogo.controle.mira))
+
+
+## Folhinhas abertas em volta de três espinhos.
+static func broto() -> ArrayMesh:
+	var m := Malha.new()
+	m.disco(0.32, 0.01, 8, Color("5a3a28"))
+	Planta.saia(m, 0.1, 0.5, 5, -0.2)
+	for i in 3:
+		var a := TAU * i / 3.0
+		m.vara(Vector3(cos(a) * 0.07, 0, sin(a) * 0.07), Vector3(cos(a) * 0.22, 0.75, sin(a) * 0.22), 0.07, 0.005, 5, Color("e9f7b0"))
+	return m.pronta()
 
 
 static func semente() -> ArrayMesh:

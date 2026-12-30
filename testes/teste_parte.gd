@@ -22,6 +22,7 @@ const PARTES := {
 		"melhorias": ["_testar_melhorias"],
 		"dichavador": ["_testar_dichavador"],
 		"tesoura": ["_testar_tesoura"],
+		"jeitos": ["_testar_jeitos"],
 		"plantas": ["_testar_jardinagem"],
 		"novas": ["_testar_novas_armas"],
 		"combos": ["_testar_armas_e_itens"],

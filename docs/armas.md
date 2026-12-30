@@ -8,12 +8,13 @@ Todos em `scripts/`. "Lê" quer dizer: consulta a outra arma ou o jogo para apli
 
 | Arquivo | O que tem de particular | Quem cria ou chama |
 |---|---|---|
-| `arma.gd` | Classe base `Arma`: textos da carta, `melhora()`, `no_maximo()`, `estourar()` e o voo do aparelho (`acompanhar()`, `boiar()`, `inclinar()`) | Todas as armas |
+| `arma.gd` | Classe base `Arma`: textos da carta, `melhora()`, `jeito()`, `tem_jeito()`, `no_maximo()`, `estourar()` e o voo do aparelho (`acompanhar()`, `boiar()`, `inclinar()`) | Todas as armas |
+| `rastro.gd` | Marcas no chão: broto, brasa, farelo. `preparar()`, `deixar()`, `vivas()` e `envelhecer()`; o efeito na horda fica na arma | Estilingue, Isqueiro, Dichavador |
 | `combos.gd` | `lista()` (nomes e pares), `fusoes()`, `dica_de_fusao()`, `que_completam()`. Só texto e tabela: nenhum efeito mora aqui | `principal.gd` |
 | `estilingue.gd` | Única que depende do clique: sem `jogo.tiro_automatico`, atira só com `controle.atirando`. Vira o personagem com `jogador.mirar()`. `semente()` é a malha do tiro `SEMENTE` | `reiniciar()`, sempre a primeira de `armas` |
 | `bingo.gd` | Arma principal da Dona Cida. Reserva `MAXIMO` de bolinhas; lê a Gambiarra (Bola elétrica) | `reiniciar()`, por `Predio.TURMA` |
 | `shape.gd` | Arma principal do Ralado: vai e volta; lê o Isqueiro (Skate em brasa) | `reiniciar()`, por `Predio.TURMA` |
-| `folha.gd` | O corte é feito no C++ (`definir_folha()`). Nível muda por `definir_nivel()`. Única com `desequipar()`. `distancia_ate()` serve ao Vaso | `reiniciar()` põe no chão, em `LUGAR_DA_FOLHA` |
+| `folha.gd` | O corte é feito no C++ (`definir_folha()`). Nível muda por `definir_nivel()`. `desequipar()` desliga o corte. `distancia_ate()` serve ao Vaso | `reiniciar()` põe no chão, em `LUGAR_DA_FOLHA` |
 | `isqueiro.gd` | Chama com `chama.gdshader`; `evoluir()` refaz a malha `_leque()`. `chama_em()` serve ao Cachimbo. `labareda()` é a malha do tiro `FOGO` | `por_achar` |
 | `cachimbo.gd` | Classe `Nuvem` (usada também pelo Pólen), reserva `MAXIMO`, `fumaca.gdshader`. Lê Isqueiro e tiros `FOGO` (Nuvem explosiva) e Ventilador (Fumacê). `nuvens_vivas()` serve a outras armas | `por_achar` |
 | `vaso.gd` | Classe `Plantado`; reserva do tamanho de `NIVEIS[-1].vasos`. Lê `jogo.regando()` (Vaso regado) e Folha (Vaso adubado) | `por_achar` |
@@ -22,7 +23,7 @@ Todos em `scripts/`. "Lê" quer dizer: consulta a outra arma ou o jogo para apli
 | `dichavador.gd` | Classe `Moedor`, que anda sozinho e desvia de obstáculo com `horda.afastar()`; reserva de `NIVEIS[-1].unidades` | `por_achar` |
 | `gambiarra.gd` | Usa `horda.raio()` e redesenha a malha do raio a cada quadro. Lê Cachimbo em `_carregar_nuvens()` (Nuvem carregada) | `por_achar` |
 | `regador.gd` | Classe `Poca`, reserva `POCAS`. Usa `horda.molhar()`. A malha também serve a `cuidado.gd` | `por_achar` |
-| `tesoura.gd` | Duas metades em `_metades`. Lê Trepadeira com `podar()` (Poda explosiva) | `por_achar` |
+| `tesoura.gd` | Duas metades em `_metades`. Guardada, fica nas costas; no golpe, `_animar()` a põe inteira à frente do Bud. Lê Trepadeira com `podar()` (Poda explosiva) | `por_achar` |
 | `vaporizador.gd` | Lê Isqueiro ou `FolhaEmChamas` em `_soprar()` (Lança-chamas) | `por_achar` |
 | `trepadeira.gd` | Classe `Galho`, reserva `MAXIMO`. Usa `horda.enredar()`. Lê Cachimbo em `_apertar()` (Selva de fumaça) | `por_achar` |
 | `sementes.gd` | Classe `Muda`, reserva `MAXIMO`. Lê `jogo.regando()` (Adubação) | `por_achar` |
@@ -57,12 +58,17 @@ Cada arma recebe `avancar(dt)` com o tempo do quadro multiplicado por `jogador.p
 
 Na pausa, na loja e na escolha de carta, `avancar()` não é chamado. Por isso regra de arma não vai em `_process()`.
 
+### Os jeitos novos
+A constante `JEITOS` de uma arma diz o comportamento que ela ganha e em que nível, contando do zero: 1 é o nível 2, 3 é o nível 4. O texto sai na carta e no baú como "Jeito novo". O efeito pergunta `tem_jeito(nível)`; numa fusão a resposta é sempre sim, para ela não perder o que a Folha já fazia. Hoje têm jeitos o Estilingue, a Folha, o Isqueiro, o Dichavador e a Tesoura.
+
+Quem reage a quedas lê `jogo.quedas`, os pontos em que a horda caiu no quadro anterior.
+
 ### O dano
 A arma chama a horda (C++) na hora. Posições são `Vector2(x, z)`; a do personagem é `jogo.jogador.plano()`.
 
 | Chamada de `jogo.horda` | Efeito |
 |---|---|
-| `atirar(origem, direcao, rapidez, dano, duracao, tipo)` | Projétil que para no primeiro alvo. Tipos: `Principal.SEMENTE`, `FOGO` (queima), `LAMINA` |
+| `atirar(origem, direcao, rapidez, dano, duracao, tipo, fura = 0)` | Projétil que para no primeiro alvo ou atravessa `fura` deles, perdendo força. Tipos: `Principal.SEMENTE`, `FOGO` (queima), `LAMINA` |
 | `golpear_cone(centro, direcao, alcance, meia_abertura, dano, fogo, recuo)` | Cone; `PI` é a volta toda. Devolve quantos acertou |
 | `explodir(centro, raio, dano, fogo)` | Círculo, com empurrão fixo |
 | `enfumacar(centro, raio, dano, segundos)` | Círculo sem empurrão, que deixa lento. Com zero segundos, só fere |
@@ -73,6 +79,9 @@ A arma chama a horda (C++) na hora. Posições são `Vector2(x, z)`; a do person
 | `definir_folha(...)` | Lâmina que fica ligada até ser trocada |
 | `mais_proximo(centro, raio)` | `Vector2`, ou `null` se não há ninguém |
 | `afastar(onde, raio)` | O ponto fora dos obstáculos |
+| `atrasar(centro, raio, segundos)` | Só deixa lento, sem ferir |
+| `podar(centro, direcao, alcance, meia_abertura, parte)` | Derruba no cone quem tem até `parte` da vida de um comum, menos chefe e quem está com escudo. Devolve onde estão todos os caídos dali |
+| `definir_contagio(sim)` | Quem queima acende o vizinho. Quem liga desliga em `desequipar()` |
 | `apagar_fogo_em(centro, raio)` | Gasta um tiro `FOGO` dali e devolve se havia |
 
 Todo dano passa por `ferir()` em `horda_nucleo.cpp`, que aplica o fator da loja, do aquário e do adubo (`definir_fator_dano()`), o escudo do Escudeiro e a Boca Seca molhada. A arma **não** multiplica esses bônus. Quem morre só sai da lista no `horda.avancar()` do mesmo quadro.

@@ -5,11 +5,25 @@ extends Arma
 
 const NIVEIS: Array[Dictionary] = [
 	{ "alcance": 2.6, "meia_abertura": 0.6, "intervalo": 1.2, "dano": 2.5, "cortes": 1, "texto": "" },
-	{ "alcance": 3.0, "meia_abertura": 0.66, "intervalo": 1.05, "dano": 3.0, "cortes": 1, "texto": "Maior e mais rápida.\nPassou no amolador." },
+	{ "alcance": 2.9, "meia_abertura": 0.65, "intervalo": 1.1, "dano": 2.8, "cortes": 1, "texto": "Poda quem está por um fio.\nPassou no amolador." },
 	{ "alcance": 3.3, "meia_abertura": 0.72, "intervalo": 1.05, "dano": 3.2, "cortes": 2, "texto": "Dois cortes seguidos.\nTchic, tchic." },
-	{ "alcance": 3.8, "meia_abertura": 0.8, "intervalo": 0.95, "dano": 4.5, "cortes": 2, "texto": "Corta bem mais fundo.\nPoda radical." },
+	{ "alcance": 3.7, "meia_abertura": 0.78, "intervalo": 1.0, "dano": 4.0, "cortes": 2, "texto": "Pega embalo a cada poda.\nPoda radical." },
 	{ "alcance": 4.4, "meia_abertura": 0.9, "intervalo": 0.85, "dano": 5.5, "cortes": 3, "texto": "Três cortes enormes.\nEdward ficou com inveja." },
 ]
+const JEITOS := {
+	1: "poda na hora quem está quase caindo.",
+	3: "cada um que cai adianta o próximo corte.",
+}
+## Parte da vida de um inimigo comum que já conta como "quase caindo".
+const PODA := 0.35
+const ADIANTA := 0.12
+const MENOR_ESPERA := 0.3
+## Onde o cabo começa, à frente do Bud: nada passa por cima dele.
+const FOLGA := 0.45
+const ALTURA := 1.15
+## Comprimento do cabo à ponta, antes de aumentar.
+const COMPRIMENTO := 2.0
+const CABO := 0.85
 const DURACAO := 0.36
 const COR := Color(0.9, 0.97, 1.0, 0.6)
 const LAMINAS := 10
@@ -21,6 +35,7 @@ var _corte := 0.0
 var _cortou := true
 var _frente := Vector2(0, 1)
 var _giro := 0.0
+var _estalo := 0.0
 var _aparelho := Node3D.new()
 var _metades: Array[MeshInstance3D] = []
 
@@ -98,6 +113,13 @@ func _cortar(centro: Vector2, dados: Dictionary) -> void:
 	_cortou = true
 	jogo.sons.tocar("tesoura")
 	var quantos: int = jogo.horda.golpear_cone(centro, _frente, dados.alcance, dados.meia_abertura, dados.dano, false, 4.0)
+	_estalo = 1.0
+	var caidos: PackedVector2Array = jogo.horda.podar(centro, _frente, dados.alcance, dados.meia_abertura, PODA if tem_jeito(1) else 0.0)
+	if tem_jeito(1):
+		for onde in caidos.slice(0, 6):
+			jogo.fagulhas.estourar(Vector3(onde.x, 0.9, onde.y), 4, Fagulhas.VERDES, 3.5, 0.15, 0.4, 6.0, 0.4)
+	if tem_jeito(3):
+		_espera = minf(_espera, maxf(MENOR_ESPERA, _espera - ADIANTA * caidos.size()))
 	var meio := centro + _frente * float(dados.alcance) * 0.6
 	# Um risco branco para cada lado do fio, no instante em que as lâminas fecham.
 	for lado: float in [-1.0, 1.0]:
@@ -119,21 +141,30 @@ func _cortar(centro: Vector2, dados: Dictionary) -> void:
 		jogo.fagulhas.estourar(Vector3(onde.x, 0.8, onde.y), 14, Fagulhas.VERDES, 5.0, 0.16, 0.6, 6.0, 0.5)
 
 
+## Guardada, fica atravessada nas costas. No golpe sai inteira para a frente,
+## com a ponta no fim do alcance, abre, fecha de estalo e dá um tranco para trás.
 func _animar(dt: float, dados: Dictionary) -> void:
-	var t := _corte / DURACAO
 	var agindo := _corte > 0.0
-	var giro := jogo.jogador.rotation.y
+	var t := 1.0 - _corte / DURACAO
+	_estalo = maxf(0.0, _estalo - dt * 7.0)
+	var aberta := 0.05
 	if agindo:
-		var onde := jogo.jogador.position + Vector3(_frente.x, 0, _frente.y) * 0.55
-		acompanhar(_aparelho, onde + Vector3.UP * 1.7, 30.0, dt)
-		giro = atan2(_frente.x, _frente.y)
+		var tamanho := (float(dados.alcance) - FOLGA) / COMPRIMENTO
+		var bote := smoothstep(0.0, 0.3, t) - 0.12 * _estalo
+		var frente := Vector3(_frente.x, 0, _frente.y)
+		var onde := jogo.jogador.position + frente * (FOLGA + CABO * tamanho * bote) + Vector3.UP * ALTURA
+		acompanhar(_aparelho, onde, 38.0, dt)
+		_giro = lerp_angle(_giro, atan2(_frente.x, _frente.y), 1.0 - exp(-38.0 * dt))
+		_aparelho.rotation = Vector3(0.12 * _estalo, _giro, 0.1 * sin(_estalo * 20.0) * _estalo)
+		_aparelho.scale = Vector3.ONE * lerpf(_aparelho.scale.x, tamanho * (1.0 + 0.07 * _estalo), 1.0 - exp(-32.0 * dt))
+		# Abre até as bordas do golpe e fecha no instante do corte.
+		aberta += float(dados.meia_abertura) * smoothstep(0.02, 0.24, t) * (1.0 - smoothstep(0.38, 0.5, t))
 	else:
-		boiar(_aparelho, 2.2, 1.6, dt)
-	_giro = lerp_angle(_giro, giro, 1.0 - exp(-(30.0 if agindo else 5.0) * dt))
-	_aparelho.rotation = Vector3(0.0 if agindo else -0.7, _giro, 0)
-	_aparelho.scale = Vector3.ONE * lerpf(_aparelho.scale.x, float(dados.alcance) * 0.68 if agindo else 0.6, 1.0 - exp(-30.0 * dt))
-	# Abre até as bordas do golpe, fecha de uma vez no corte e segura fechada.
-	var aberta := 0.04 + float(dados.meia_abertura) * smoothstep(1.0, 0.8, t) * smoothstep(0.48, 0.62, t) if agindo else 0.12 + 0.08 * sin(Time.get_ticks_msec() * 0.003)
+		_giro = lerp_angle(_giro, jogo.jogador.rotation.y, 1.0 - exp(-14.0 * dt))
+		var atras := Vector3(sin(_giro), 0, cos(_giro)) * -0.42
+		acompanhar(_aparelho, jogo.jogador.position + atras + Vector3.UP * (1.05 + 0.03 * sin(Time.get_ticks_msec() * 0.004)), 16.0, dt)
+		var deitada := Basis(Vector3.UP, _giro) * Basis(Vector3.BACK, 0.6) * Basis(Vector3.RIGHT, PI * 0.5)
+		_aparelho.basis = Basis(_aparelho.basis.orthonormalized().get_rotation_quaternion().slerp(deitada.get_rotation_quaternion(), 1.0 - exp(-14.0 * dt))).scaled(Vector3.ONE * lerpf(_aparelho.scale.x, 0.55, 1.0 - exp(-14.0 * dt)))
 	for i in 2:
 		_metades[i].rotation.y = aberta * (1.0 if i else -1.0)
 

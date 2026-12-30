@@ -635,6 +635,121 @@ func _tiros_das_sementes(chovendo: bool) -> int:
 	return brotos + jogo.sons.tocados.get("cuspe", 0) - antes
 
 
+func _testar_jeitos() -> void:
+	jogo.set_process(false)
+	var com := func(tipo: Script, n: int, vida: float) -> Arma:
+		jogo.opcoes.clear()
+		jogo.tela.fechar_escolha()
+		jogo.reiniciar()
+		jogo.horda.definir_alvo(0)
+		jogo.horda.limpar()
+		jogo.horda.definir_vida(vida)
+		if not jogo.tem(tipo):
+			jogo.ganhar_arma(tipo)
+		for i in n:
+			jogo.arma(tipo).evoluir()
+		return jogo.arma(tipo)
+	var passo := func(a: Arma) -> void:
+		jogo.quedas = jogo.horda.tirar_mortes()
+		a.avancar(1.0 / 60)
+		var f := jogo._folha()
+		jogo.horda.avancar(1.0 / 60, jogo.jogador.plano(), Vector2(f.position.x, f.position.z) if f else Vector2(99, 99), f.rotation.y if f else 0.0)
+	var tirou := []
+	for bocas in [1, 4, 9]:
+		jogo.reiniciar()
+		jogo._protegido = 0.0
+		var antes := jogo.vida
+		jogo.morder(bocas)
+		tirou.append(antes - jogo.vida)
+	verificar("a mordida vai de 6 a 12 %s" % [tirou], tirou == [6.0, 12.0, 12.0])
+	for tipo: Script in [Estilingue, Folha, Isqueiro, Dichavador, Tesoura]:
+		var a: Arma = com.call(tipo, 0, 1.0)
+		verificar("%s diz na carta os dois jeitos novos" % a.nome(), a.jeito(1) != "" and a.jeito(3) != "" and a.jeito(2) == "" and not a.tem_jeito(1))
+	var acertos := []
+	for fura in [0, 1]:
+		com.call(Estilingue, 0, 1000.0)
+		for x in [3.0, 4.2, 5.4]:
+			jogo.horda.cercar(Vector2(x, 0), 0.0, 1)
+		jogo.horda.atirar(Vector2(1, 0), Vector2.RIGHT, 18.0, 1.0, 1.1, Principal.SEMENTE, fura)
+		_quadro(30)
+		acertos.append(jogo.horda.tirar_golpes().size() / 4)
+	verificar("a semente que fura acerta dois %s" % [acertos], acertos == [1, 2])
+	var e: Estilingue = com.call(Estilingue, 3, 1000.0)
+	var broto := e._brotos.deixar(Vector2(4, 0), 6.0)
+	for i in 30:
+		e._cuidar_dos_brotos(1.0 / 60)
+	jogo.horda.cercar(Vector2(4, 0), 0.0, 1)
+	e._cuidar_dos_brotos(1.0 / 60)
+	verificar("o broto espeta uma vez e murcha", jogo.horda.tirar_golpes().size() == 4 and broto.resta <= 0.3)
+	var lentos := []
+	var abre := []
+	for n in [0, 1, 3]:
+		var f: Folha = com.call(Folha, n, 1000.0)
+		jogo.horda.cercar(Vector2.ZERO, 1.8, 14)
+		var mais := 0
+		var de := 99.0
+		var ate := 0.0
+		for i in 260:
+			passo.call(f)
+			mais = maxi(mais, jogo.horda.lentos())
+			de = minf(de, f.lugar(0).length())
+			ate = maxf(ate, f.lugar(0).length())
+		lentos.append(mais > 0)
+		abre.append(ate - de > 1.0)
+	verificar("a resina prende e a roda abre e fecha %s %s" % [lentos, abre], lentos == [false, true, true] and abre == [false, false, true])
+	var brasas := []
+	for n in [0, 1]:
+		var q: Isqueiro = com.call(Isqueiro, n, 1000.0)
+		jogo.horda.cercar(Vector2(0, 2), 0.4, 6)
+		var mais := 0
+		for i in 80:
+			passo.call(q)
+			mais = maxi(mais, q._brasas.vivas().size())
+		brasas.append(mais > 0)
+	verificar("a chama deixa brasa no chão a partir do nível 2", brasas == [false, true])
+	var pico := []
+	for passa in [false, true]:
+		com.call(Estilingue, 0, 1000.0)
+		jogo.horda.definir_contagio(passa)
+		for k in 8:
+			jogo.horda.cercar(Vector2(-8 + k * 0.7, 8), 0.0, 1)
+		jogo.horda.golpear_cone(Vector2(-8, 8), Vector2.RIGHT, 0.1, PI, 0.1, true, 0.0)
+		var mais := jogo.horda.queimando()
+		for i in 600:
+			jogo.horda.avancar(1.0 / 60, Vector2(60, 8), Vector2(99, 99), 0.0)
+			mais = maxi(mais, jogo.horda.queimando())
+		pico.append(mais)
+		verificar("o fogo sempre acaba", jogo.horda.queimando() == 0)
+	jogo.horda.definir_contagio(false)
+	verificar("o fogo passa para o vizinho %s" % [pico], pico[0] == 1 and pico[1] >= 2)
+	var d: Dichavador = com.call(Dichavador, 3, 1.5)
+	var farelo := false
+	var nuvem := false
+	for i in 900:
+		if jogo.horda.total() < 25:
+			jogo.horda.cercar(Vector2.ZERO, 5.0, 20)
+		passo.call(d)
+		farelo = farelo or d._farelo.vivas().size() > 0 and jogo.horda.lentos() > 0
+		nuvem = nuvem or d._nuvens[0].resta > 0.0
+	verificar("o moedor deixa farelo e solta o pólen", farelo and nuvem)
+	var podou := []
+	for n in [0, 1, 3]:
+		var t: Tesoura = com.call(Tesoura, n, 10.0)
+		jogo.horda.cercar(Vector2(0, 1.6), 0.5, 5)
+		t._frente = Vector2(0, 1)
+		t._espera = 1.0
+		var golpe: Dictionary = Tesoura.NIVEIS[n].duplicate()
+		golpe.dano = 7.0
+		t._cortar(Vector2.ZERO, golpe)
+		var caidos: int = jogo.horda.abates()
+		_quadro()
+		podou.append([jogo.horda.abates() - caidos, t._espera < 0.9])
+	verificar("a tesoura poda e pega embalo %s" % [podou], podou == [[0, false], [5, false], [5, true]])
+	jogo.opcoes.clear()
+	jogo.set_process(true)
+	jogo.reiniciar()
+
+
 func _testar_tesoura() -> void:
 	jogo.reiniciar()
 	jogo.set_process(false)
@@ -4148,6 +4263,7 @@ func _rodar() -> void:
 	await _testar_fechar_no_meio()
 	await _testar_melhorias()
 	await _testar_tesoura()
+	_testar_jeitos()
 	await _testar_socorro()
 	await _testar_sons()
 	await _testar_novidades()

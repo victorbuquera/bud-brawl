@@ -54,6 +54,12 @@ constexpr float DURACAO_NASCER = 0.35f;
 constexpr float DURACAO_TOMBO = 0.45f;
 constexpr float DURACAO_TOMBO_CHEFE = 1.0f;
 constexpr float RECUO_TIRO = 4.0f;
+// A semente que atravessa perde força.
+constexpr float DANO_DEPOIS_DE_FURAR = 0.6f;
+// O fogo só passa enquanto está forte, e chega mais fraco no vizinho: assim ele sempre acaba.
+constexpr float FOGO_PARA_PASSAR = 0.9f;
+constexpr float FOGO_QUE_PASSA = 0.75f;
+constexpr float ALCANCE_CONTAGIO = 1.0f;
 // Uma gema colada ao obstáculo ficaria escondida atrás dele na tela.
 constexpr float RAIO_GEMA = 0.9f;
 constexpr float RAIO_ATRACAO = 2.4f;
@@ -69,7 +75,7 @@ void HordaNucleo::configurar(int nova_capacidade, float nova_meia_arena) {
 	inicio.assign((size_t)lado * lado + 1, 0);
 	obstaculos.clear();
 	obstaculos_da_celula.assign((size_t)lado * lado, {});
-	for (auto *v : { &x, &z, &dir_x, &dir_z, &recuo_x, &recuo_z, &vida, &brilho, &espera, &fase, &velocidade, &fogo, &brasa, &nascendo, &lento, &molhado, &escudo, &papel, &relogio, &preso, &tonto })
+	for (auto *v : { &x, &z, &dir_x, &dir_z, &recuo_x, &recuo_z, &vida, &brilho, &espera, &fase, &velocidade, &fogo, &brasa, &nascendo, &lento, &molhado, &escudo, &papel, &relogio, &preso, &tonto, &numero })
 		v->reserve(capacidade);
 	tipo.reserve(capacidade);
 	limpar();
@@ -89,7 +95,7 @@ void HordaNucleo::definir_alvo(int novo) {
 }
 
 void HordaNucleo::limpar() {
-	for (auto *v : { &x, &z, &dir_x, &dir_z, &recuo_x, &recuo_z, &vida, &brilho, &espera, &fase, &velocidade, &fogo, &brasa, &nascendo, &lento, &molhado, &escudo, &papel, &relogio, &preso, &tonto })
+	for (auto *v : { &x, &z, &dir_x, &dir_z, &recuo_x, &recuo_z, &vida, &brilho, &espera, &fase, &velocidade, &fogo, &brasa, &nascendo, &lento, &molhado, &escudo, &papel, &relogio, &preso, &tonto, &numero })
 		v->clear();
 	tipo.clear();
 	projeteis.clear();
@@ -109,6 +115,7 @@ void HordaNucleo::limpar() {
 	std::fill(por_tipo, por_tipo + TIPOS, 0);
 	alvo = 0;
 	total_abates = 0;
+	proximo_numero = 0;
 }
 
 float HordaNucleo::sortear() {
@@ -162,6 +169,7 @@ void HordaNucleo::adicionar(float px, float pz, int tipo_pedido) {
 	relogio.push_back(0);
 	preso.push_back(0);
 	tonto.push_back(0);
+	numero.push_back(proximo_numero++);
 	brilho.push_back(0);
 	espera.push_back(0);
 	fase.push_back(sortear());
@@ -285,7 +293,7 @@ void HordaNucleo::recuar(int i, float rx, float rz) {
 
 void HordaNucleo::remover(int i) {
 	por_tipo[tipo[i]]--;
-	for (auto *v : { &x, &z, &dir_x, &dir_z, &recuo_x, &recuo_z, &vida, &brilho, &espera, &fase, &velocidade, &fogo, &brasa, &nascendo, &lento, &molhado, &escudo, &papel, &relogio, &preso, &tonto }) {
+	for (auto *v : { &x, &z, &dir_x, &dir_z, &recuo_x, &recuo_z, &vida, &brilho, &espera, &fase, &velocidade, &fogo, &brasa, &nascendo, &lento, &molhado, &escudo, &papel, &relogio, &preso, &tonto, &numero }) {
 		(*v)[i] = v->back();
 		v->pop_back();
 	}
@@ -577,6 +585,8 @@ int HordaNucleo::avancar(float dt, float jogador_x, float jogador_z) {
 			if (brasa[i] >= INTERVALO_BRASA) {
 				brasa[i] -= INTERVALO_BRASA;
 				ferir(i, DANO_FOGO * INTERVALO_BRASA, true);
+				if (contagio && fogo[i] > FOGO_PARA_PASSAR)
+					contagiar(i);
 			}
 		}
 		espera[i] = std::max(0.0f, espera[i] - dt);
@@ -584,6 +594,7 @@ int HordaNucleo::avancar(float dt, float jogador_x, float jogador_z) {
 			ferir(i, folha.dano, folha.fogo);
 			if (folha.fogo)
 				fogo[i] = DURACAO_FOGO;
+			lento[i] = std::max(lento[i], folha.grude);
 			espera[i] = INTERVALO_DANO;
 			recuar(i, -dir_x[i] * 7.0f, -dir_z[i] * 7.0f);
 		}
@@ -656,11 +667,11 @@ void HordaNucleo::avancar_tombados(float dt) {
 	}
 }
 
-void HordaNucleo::atirar(float px, float pz, float dx, float dz, float rapidez, float dano, float duracao, int tipo_tiro) {
+void HordaNucleo::atirar(float px, float pz, float dx, float dz, float rapidez, float dano, float duracao, int tipo_tiro, int fura) {
 	const float d = std::sqrt(dx * dx + dz * dz);
 	if (d < 1e-5f || tiros() >= MAX_TIROS)
 		return;
-	projeteis.push_back({ px, pz, dx / d, dz / d, rapidez, dano, duracao, tipo_tiro });
+	projeteis.push_back({ px, pz, dx / d, dz / d, rapidez, dano, duracao, tipo_tiro, fura });
 }
 
 void HordaNucleo::avancar_tiros(float dt) {
@@ -679,7 +690,7 @@ void HordaNucleo::avancar_tiros(float dt) {
 				const int ate = (size_t)c + 2 < inicio.size() ? inicio[c + 2] : (int)ordem.size();
 				for (int o = inicio[c + 1]; o < ate; o++) {
 					const int i = ordem[o];
-					if (vida[i] <= 0)
+					if (vida[i] <= 0 || numero[i] == p.ignora)
 						continue;
 					const float limite = (papel[i] > 0 ? RAIO_INIMIGO * PORTE_ESPECIAL : RAIO_INIMIGO) + RAIO_TIRO;
 					const float rx = ordenado_x[o] - p.x, rz = ordenado_z[o] - p.z;
@@ -693,11 +704,13 @@ void HordaNucleo::avancar_tiros(float dt) {
 			}
 		}
 		// O chefe é maior que as células olhadas acima.
-		if (indice_chefe >= 0 && vida[indice_chefe] > 0) {
+		if (indice_chefe >= 0 && vida[indice_chefe] > 0 && numero[indice_chefe] != p.ignora) {
 			const float rx = x[indice_chefe] - p.x, rz = z[indice_chefe] - p.z;
 			const float t = std::clamp(rx * p.dx + rz * p.dz, 0.0f, passo);
-			if (std::hypot(rx - p.dx * t, rz - p.dz * t) <= raio_de(indice_chefe) + RAIO_TIRO && t < menor)
+			if (std::hypot(rx - p.dx * t, rz - p.dz * t) <= raio_de(indice_chefe) + RAIO_TIRO && t < menor) {
+				menor = t;
 				alvo_atingido = indice_chefe;
+			}
 		}
 		p.x = fx;
 		p.z = fz;
@@ -708,6 +721,15 @@ void HordaNucleo::avancar_tiros(float dt) {
 			if (p.tipo == FOGO)
 				fogo[alvo_atingido] = DURACAO_FOGO;
 			recuar(alvo_atingido, p.dx * RECUO_TIRO, p.dz * RECUO_TIRO);
+			if (p.fura > 0 && p.resta > 0) {
+				// Continua de onde acertou, para não pular quem está logo atrás.
+				p.fura--;
+				p.ignora = numero[alvo_atingido];
+				p.dano *= DANO_DEPOIS_DE_FURAR;
+				p.x += p.dx * (menor - passo);
+				p.z += p.dz * (menor - passo);
+				continue;
+			}
 		}
 		if (alvo_atingido >= 0 || p.resta <= 0 || std::fabs(fx) > meia_arena || std::fabs(fz) > meia_arena) {
 			p = projeteis.back();
@@ -743,6 +765,19 @@ int HordaNucleo::enfumacar(float px, float pz, float raio, float dano, float seg
 		if (dx * dx + dz * dz > limite * limite || vida[i] <= 0)
 			continue;
 		ferir(i, dano, false);
+		lento[i] = std::max(lento[i], segundos);
+		atingidos++;
+	}
+	return atingidos;
+}
+
+int HordaNucleo::atrasar(float px, float pz, float raio, float segundos) {
+	int atingidos = 0;
+	for (int i = 0; i < total(); i++) {
+		const float limite = raio + raio_de(i);
+		const float dx = x[i] - px, dz = z[i] - pz;
+		if (dx * dx + dz * dz > limite * limite || vida[i] <= 0)
+			continue;
 		lento[i] = std::max(lento[i], segundos);
 		atingidos++;
 	}
@@ -809,6 +844,48 @@ int HordaNucleo::golpear_cone(float px, float pz, float dx, float dz, float alca
 		atingidos++;
 	}
 	return atingidos;
+}
+
+std::vector<float> HordaNucleo::podar(float px, float pz, float dx, float dz, float alcance, float meia_abertura, float parte) {
+	std::vector<float> caidos;
+	const float pouca = vida_inicial * parte;
+	for (int i = 0; i < total(); i++) {
+		const float rx = x[i] - px, rz = z[i] - pz;
+		const float raio = raio_de(i);
+		const float d = std::sqrt(rx * rx + rz * rz) + 1e-4f;
+		if (d > alcance + raio || i == indice_chefe)
+			continue;
+		const float angulo = std::acos(std::clamp((rx * dx + rz * dz) / d, -1.0f, 1.0f));
+		if (angulo > meia_abertura + std::asin(std::min(1.0f, raio / d)))
+			continue;
+		if (vida[i] > 0) {
+			if (vida[i] > pouca || escudo[i] > 0)
+				continue;
+			vida[i] = 0;
+			brilho[i] = 1;
+		}
+		caidos.push_back(x[i]);
+		caidos.push_back(z[i]);
+	}
+	return caidos;
+}
+
+// Acende o vizinho apagado mais próximo, um por vez.
+void HordaNucleo::contagiar(int i) {
+	int melhor = -1;
+	float menor = ALCANCE_CONTAGIO * ALCANCE_CONTAGIO;
+	for (int j = 0; j < total(); j++) {
+		const float dx = x[j] - x[i], dz = z[j] - z[i];
+		const float d2 = dx * dx + dz * dz;
+		if (j != i && fogo[j] <= 0 && vida[j] > 0 && d2 < menor) {
+			menor = d2;
+			melhor = j;
+		}
+	}
+	if (melhor < 0)
+		return;
+	fogo[melhor] = fogo[i] * FOGO_QUE_PASSA;
+	brasa[melhor] = 0;
 }
 
 int HordaNucleo::molhar(float px, float pz, float dx, float dz, float alcance, float meia_abertura, float dano, float recuo) {

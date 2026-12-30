@@ -5,11 +5,21 @@ extends Arma
 
 const NIVEIS: Array[Dictionary] = [
 	{ "alcance": 2.5, "meia_abertura": 0.4, "intervalo": 1.5, "dano": 0.6, "texto": "" },
-	{ "alcance": 3.0, "meia_abertura": 0.46, "intervalo": 1.4, "dano": 0.6, "texto": "Chama maior.\nAchou o do amigo no bolso." },
+	{ "alcance": 2.8, "meia_abertura": 0.44, "intervalo": 1.4, "dano": 0.6, "texto": "Deixa o chão em brasa.\nAchou o do amigo no bolso." },
 	{ "alcance": 3.6, "meia_abertura": 0.52, "intervalo": 1.25, "dano": 0.8, "texto": "Chama maior e mais frequente.\nAcendeu de primeira!" },
-	{ "alcance": 4.2, "meia_abertura": 0.58, "intervalo": 1.15, "dano": 1.1, "texto": "Chama maior e mais quente.\nNacho bem passado." },
+	{ "alcance": 4.0, "meia_abertura": 0.57, "intervalo": 1.15, "dano": 1.0, "texto": "O fogo passa para o vizinho.\nNacho bem passado." },
 	{ "alcance": 5.0, "meia_abertura": 0.66, "intervalo": 1.0, "dano": 1.5, "texto": "Chama no tamanho máximo.\nEsse ninguém devolve." },
 ]
+const JEITOS := {
+	1: "a chama deixa o chão em brasa, que queima quem pisa.",
+	3: "salgadinho é gorduroso: o fogo passa para o vizinho.",
+}
+const BRASAS := 10
+const DURACAO_BRASA := 2.4
+const ENTRE_QUEIMADAS := 0.45
+const RAIO_BRASA := 0.75
+## Parte do dano da chama que cada queimada da brasa dá.
+const DANO_BRASA := 0.5
 const DURACAO := 0.55
 const ENTRE_GOLPES := 0.17
 ## Só acende com a horda por perto, um pouco antes de ela entrar na chama.
@@ -33,6 +43,7 @@ var _roda := MeshInstance3D.new()
 var _chaminha := MeshInstance3D.new()
 var _chama := MeshInstance3D.new()
 var _fogo := ShaderMaterial.new()
+var _brasas := Rastro.new()
 
 
 ## As peças entram já aqui porque os cartões criam a arma só para ler o texto.
@@ -41,6 +52,8 @@ func _init() -> void:
 	_aparelho.add_child(_chaminha)
 	add_child(_aparelho)
 	add_child(_chama)
+	_brasas.tremor = 0.22
+	add_child(_brasas)
 
 
 func nome() -> String:
@@ -68,7 +81,12 @@ func evoluir() -> void:
 	_chama.mesh = _leque(NIVEIS[nivel])
 
 
+func desequipar() -> void:
+	jogo.horda.definir_contagio(false)
+
+
 func equipar() -> void:
+	_brasas.preparar(BRASAS, brasa())
 	var material := Malha.material()
 	var corpo := MeshInstance3D.new()
 	var m := Malha.new()
@@ -98,6 +116,8 @@ func equipar() -> void:
 
 func avancar(dt: float) -> void:
 	var dados := NIVEIS[nivel]
+	jogo.horda.definir_contagio(tem_jeito(3))
+	_cuidar_das_brasas(dados, dt)
 	_giro = lerp_angle(_giro, jogo.jogador.rotation.y, 1.0 - exp(-VIRADA * dt)) if _resta > 0.0 else jogo.jogador.rotation.y
 	_frente = Vector2(sin(_giro), cos(_giro))
 	if _resta > 0.0:
@@ -111,6 +131,9 @@ func avancar(dt: float) -> void:
 			_golpe += ENTRE_GOLPES
 			_coice = 1.0
 			jogo.horda.golpear_cone(jogo.jogador.plano(), _frente, dados.alcance, dados.meia_abertura, dados.dano, true, 3.0)
+			if tem_jeito(1):
+				var rumo := _frente.rotated(randf_range(-0.6, 0.6) * float(dados.meia_abertura))
+				_brasas.deixar(jogo.jogador.plano() + rumo * float(dados.alcance) * randf_range(0.45, 0.95), DURACAO_BRASA, randf_range(0.85, 1.1))
 	else:
 		_espera = maxf(0.0, _espera - dt)
 		if _espera <= 0.0 and jogo.horda.mais_proximo(jogo.jogador.plano(), dados.alcance + FOLGA) != null:
@@ -119,6 +142,19 @@ func avancar(dt: float) -> void:
 			jogo.sons.tocar("fogo")
 			_golpe = ENTRE_GOLPES * 0.5
 	_animar(dt)
+
+
+func _cuidar_das_brasas(dados: Dictionary, dt: float) -> void:
+	if jogo.clima.tipo == Clima.Tipo.CHUVA:
+		_brasas.apagar()
+		return
+	_brasas.envelhecer(dt)
+	for m in _brasas.vivas():
+		if m.toque > 0.0:
+			continue
+		m.toque = ENTRE_QUEIMADAS
+		jogo.horda.golpear_cone(m.lugar, Vector2.DOWN, RAIO_BRASA * m.tamanho, PI, dados.dano * DANO_BRASA, true, 0.0)
+		jogo.fagulhas.soltar(Vector3(m.lugar.x, 0.3, m.lugar.y), Vector3(randf_range(-0.4, 0.4), 1.2, randf_range(-0.4, 0.4)), Fagulhas.FOGO.pick_random(), 0.1, 0.6, -1.5)
 
 
 ## Se o ponto está dentro da chama acesa agora.
@@ -225,6 +261,20 @@ static func labareda() -> ArrayMesh:
 	m.transformacao = Transform3D.IDENTITY
 	for lado: float in [-1.0, 1.0]:
 		m.triangulo(Vector3(lado * 0.08, 0.03, 0.05), Vector3(lado * 0.2, 0.03, -0.02), Vector3(lado * 0.25, 0.05, -0.36), Vector3.UP, Color("ff6a1c"))
+	return m.pronta()
+
+
+## Chão tostado com cinco linguinhas de fogo.
+static func brasa() -> ArrayMesh:
+	var m := Malha.new()
+	m.disco(0.62, 0.0, 11, Color("3a2418"))
+	m.disco(0.45, 0.012, 9, Color("c4431a"))
+	for i in 5:
+		var a := TAU * i / 5.0 + 0.3
+		var longe := 0.0 if i == 0 else 0.34
+		var alto := 0.62 if i == 0 else 0.4
+		m.transformacao = Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3(cos(a) * longe, 0.12, sin(a) * longe))
+		_gota(m, 0.14, -0.1, alto, Color("ffd23f"), Color("ff7a1f"))
 	return m.pronta()
 
 

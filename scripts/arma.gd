@@ -74,6 +74,17 @@ func bonus_maximo() -> String:
 	return ""
 
 
+## O jeito novo que a arma ganha ao chegar em `qual`, contando do zero. Vem da
+## constante JEITOS dela; vazio quando esse nível só melhora números.
+func jeito(qual: int) -> String:
+	return get_script().get_script_constant_map().get("JEITOS", {}).get(qual, "")
+
+
+## A fusão guarda os jeitos da arma que ela era.
+func tem_jeito(qual: int) -> bool:
+	return nivel >= qual or maximo() == 0
+
+
 ## As fusões, sem níveis, ficam de fora: já são o prêmio.
 func no_maximo() -> bool:
 	return maximo() > 0 and nivel >= maximo()

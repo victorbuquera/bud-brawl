@@ -3,15 +3,26 @@ extends Arma
 
 const NIVEIS: Array[Dictionary] = [
 	{ "folhas": 1, "pontas": 3, "tamanho": 0.85, "orbita": 1.7, "dano": 1.0, "texto": "" },
-	{ "folhas": 1, "pontas": 3, "tamanho": 1.15, "orbita": 1.9, "dano": 1.0, "texto": "Folha maior.
+	{ "folhas": 1, "pontas": 3, "tamanho": 1.05, "orbita": 1.85, "dano": 1.0, "texto": "Folha com resina.
 A larica contra-atacou." },
 	{ "folhas": 2, "pontas": 5, "tamanho": 1.35, "orbita": 2.2, "dano": 1.0, "texto": "Duas folhas, de 5 pontas.
 O salgadinho vai sentir." },
-	{ "folhas": 2, "pontas": 5, "tamanho": 1.6, "orbita": 2.5, "dano": 2.0, "texto": "Maiores e com o dobro do dano.
+	{ "folhas": 2, "pontas": 5, "tamanho": 1.5, "orbita": 2.4, "dano": 1.6, "texto": "A roda abre e fecha.
 O pacote abre sozinho." },
 	{ "folhas": 3, "pontas": 7, "tamanho": 1.9, "orbita": 2.9, "dano": 2.0, "texto": "Três folhas, de 7 pontas.
 Corre, nacho!" },
 ]
+const JEITOS := {
+	1: "resina: quem é cortado fica grudento e lento.",
+	3: "as folhas abrem e fecham a roda.",
+}
+## Segundos que a resina segura.
+const GRUDE := 1.3
+## Quanto a roda abre e fecha, e em que ritmo.
+const FOLEGO := 0.32
+const RITMO_DO_FOLEGO := 1.5
+## Deitada para fora na curva, como quem faz uma volta rápida.
+const TOMBO := 0.22
 const ANGULOS := {
 	3: [0.0, 0.95, -0.95],
 	5: [0.0, 0.72, -0.72, 1.45, -1.45],
@@ -29,6 +40,7 @@ const VELOCIDADE_ORBITA := 2.6
 const VELOCIDADE_GIRO := 6.0
 
 var _orbita := 0.0
+var _folego := 0.0
 var _lasca := 0.0
 var _lamina := 0.0
 var _material := Malha.material()
@@ -102,9 +114,12 @@ func _queima() -> bool:
 	return false
 
 
-## Metade clara, metade escura e talo.
+## Metade clara, metade escura e talo; com resina, também a cor do fio.
 func _cores() -> Array[Color]:
-	return [Color("4fc24a"), Color("2f9440"), Color("2f7a35")]
+	var cores: Array[Color] = [Color("4fc24a"), Color("2f9440"), Color("2f7a35")]
+	if tem_jeito(1):
+		cores.append(Color("ffb52e"))
+	return cores
 
 
 static func pontas(dados: Dictionary) -> PackedVector2Array:
@@ -134,19 +149,21 @@ func definir_nivel(n: int) -> void:
 	var golpes := pontas(dados)
 	# O talo também corta; termina antes porque a ponta do golpe é arredondada.
 	golpes.append(base(dados) + Vector2(0, meia_largura(dados) - dados.tamanho * TALO))
-	jogo.horda.definir_folha(golpes, base(dados), meia_largura(dados), dados.dano, _queima(), dados.folhas)
+	jogo.horda.definir_folha(golpes, base(dados), meia_largura(dados), dados.dano, _queima(), dados.folhas, GRUDE if tem_jeito(1) else 0.0)
 
 
 func avancar(dt: float) -> void:
 	var jogador := jogo.jogador.position
 	_orbita = wrapf(_orbita + _rapidez_orbita() * dt, 0.0, TAU)
 	rotation.y = wrapf(rotation.y + _rapidez_giro() * dt, 0.0, TAU)
-	var raio: float = _dados().orbita
+	_folego = wrapf(_folego + RITMO_DO_FOLEGO * dt, 0.0, TAU)
+	var raio: float = _dados().orbita * (1.0 + FOLEGO * sin(_folego) if tem_jeito(3) else 1.0)
 	position = Vector3(jogador.x + sin(_orbita) * raio, ALTURA, jogador.z + cos(_orbita) * raio)
 	for i in quantas():
 		var onde := lugar(i)
-		_figuras[i].position = Vector3(onde.x, ALTURA, onde.y)
-		_figuras[i].rotation.y = rotation.y
+		var fora := jogo.jogador.plano().direction_to(onde)
+		_figuras[i].position = Vector3(onde.x, ALTURA + 0.07 * sin(_orbita * 3.0 + i * 2.1), onde.y)
+		_figuras[i].basis = Basis(Vector3(fora.y, 0, -fora.x), -TOMBO) * Basis(Vector3.UP, rotation.y)
 	_lasca -= dt
 	if _lasca <= 0.0:
 		_lasca = ENTRE_LASCAS
@@ -181,6 +198,8 @@ func _soltar_lasca() -> void:
 	var onde := lugar(randi() % quantas()) + ponta * 0.9
 	var embora := ponta.orthogonal().normalized() * 1.2
 	jogo.fagulhas.soltar(Vector3(onde.x, ALTURA, onde.y), Vector3(embora.x, 0.8, embora.y), (Fagulhas.FOGO if _queima() else Fagulhas.VERDES).pick_random(), 0.13, 0.5, 3.0, 0.45)
+	if tem_jeito(1) and not _queima() and randf() < 0.5:
+		jogo.fagulhas.soltar(Vector3(onde.x, ALTURA, onde.y), Vector3(0, 0.3, 0), Fagulhas.RESINA.pick_random(), 0.12, 0.45, 7.0)
 
 
 ## Cada ponta é uma lâmina: serra dos dois lados, fio claro na borda e o bico
@@ -199,7 +218,7 @@ static func _desenhar(dados: Dictionary, cores: Array[Color]) -> ArrayMesh:
 		var bico := _espinha(fim, lado, 1.0)
 		for s: float in [-1.0, 1.0]:
 			var cor := cores[0] if s > 0.0 else cores[1]
-			var fio := cores[0].lightened(0.75 if s > 0.0 else 0.4)
+			var fio := cores[0].lightened(0.75 if s > 0.0 else 0.4) if cores.size() < 4 else cores[3].lightened(0.35 if s > 0.0 else 0.0)
 			for d in DENTES:
 				var u0 := lerpf(0.04, 0.8, float(d) / DENTES)
 				var u1 := lerpf(0.04, 0.8, float(d + 1) / DENTES)

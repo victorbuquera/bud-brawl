@@ -18,6 +18,7 @@ const INDICA: Array[Color] = [Color("8e5bd6"), Color("c39bff"), Color("5d3aa8")]
 const SATIVA: Array[Color] = [Color("b6f04a"), Color("ffe14a"), Color("7ed957")]
 const PAPEL: Array[Color] = [Color("fdf6e6"), Color("e6d8bb"), Color("ffe58a")]
 const OURO: Array[Color] = [Color("ffd23f"), Color("fff0a0")]
+const RESINA: Array[Color] = [Color("ffb52e"), Color("e08a1a"), Color("ffd98a")]
 const LED: Array[Color] = [Color("ff6be0"), Color("ffc4f4"), Color("fff3c4")]
 const BRILHO: Array[Color] = [Color("a8efff"), Color("5fd0ff")]
 

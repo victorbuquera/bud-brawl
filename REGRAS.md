@@ -93,7 +93,8 @@ São 19: o Estilingue do Bud, o Globo do Bingo da Dona Cida e o Skate Bumerangue
 - Faz: Arma inicial. Atira sozinho no inimigo mais próximo, até 11 de distância (ou na mira, com o tiro automático desligado).
 - Não faz: Sem alvo ao alcance, não atira.
 - Do nível 1 ao 5: dano 1 → 2; um tiro a cada 0,28 → 0,17 s.
-- Cada carta: 2) Ritmo +33%; 3) Sementes 1 → 2; 4) Dano +100%; 5) Sementes 2 → 3, Ritmo +24%.
+- Cada carta: 2) Ritmo +17%; 3) Sementes 1 → 2, Ritmo +14%; 4) Dano +60%; 5) Sementes 2 → 3, Ritmo +24%, Dano +25%.
+- Jeito do nível 2: a semente atravessa o primeiro e acerta quem vem atrás, com 60% do dano. Do nível 4: onde alguém cai, 20% de chance de nascer um broto (até 8, por 6 s) que espeta uma vez, com 2,5x o dano da semente.
 - Bônus máximo: a cada 5 disparos, 10 sementes em roda.
 
 **Globo do Bingo** (Dona Cida)
@@ -112,14 +113,16 @@ São 19: o Estilingue do Bud, o Globo do Bingo da Dona Cida e o Skate Bumerangue
 - Faz: Fica no chão no começo da partida. Gira em volta de Bud e corta quem encosta. O mesmo inimigo só leva um corte dela a cada 0,25 s.
 - Não faz: Não persegue ninguém: só corta onde passa. Não aparece nas cartas enquanto não for pega no chão.
 - Do nível 1 ao 5: dano 1 → 2; distância de Bud 1,7 → 2,9.
-- Cada carta: 2) Tamanho +35%, Órbita +12%; 3) Folhas 1 → 2, Pontas 3 → 5, Tamanho +17%, Órbita +16%; 4) Tamanho +19%, Órbita +14%, Dano +100%; 5) Folhas 2 → 3, Pontas 5 → 7, Tamanho +19%, Órbita +16%.
+- Cada carta: 2) Tamanho +24%, Órbita +9%; 3) Folhas 1 → 2, Pontas 3 → 5, Tamanho +29%, Órbita +19%; 4) Tamanho +11%, Órbita +9%, Dano +60%; 5) Folhas 2 → 3, Pontas 5 → 7, Tamanho +27%, Órbita +21%, Dano +25%.
+- Jeito do nível 2: resina, quem é cortado fica lento por 1,3 s. Do nível 4: a roda abre e fecha, 32% para mais e para menos. As duas fusões guardam os dois jeitos.
 - Bônus máximo: cada folha solta uma lâmina a cada 0,35 s.
 
 **Isqueiro**
 - Faz: Chama em cone, para onde Bud olha, por 0,55 s. Quem é atingido continua queimando por 2,5 s (0,7 de dano por segundo).
 - Não faz: Não mira sozinho nem acerta atrás. Na chuva, o golpe da chama vale, mas ninguém continua queimando.
 - Do nível 1 ao 5: dano por golpe 0,6 → 1,5; alcance 2,5 → 5; espera 1,5 → 1 s.
-- Cada carta: 2) Alcance +20%, Largura +15%, Ritmo +7%; 3) Alcance +20%, Largura +13%, Ritmo +12%, Dano +33%; 4) Alcance +17%, Largura +12%, Ritmo +9%, Dano +38%; 5) Alcance +19%, Largura +14%, Ritmo +15%, Dano +36%.
+- Cada carta: 2) Alcance +12%, Largura +10%, Ritmo +7%; 3) Alcance +29%, Largura +18%, Ritmo +12%, Dano +33%; 4) Alcance +11%, Largura +10%, Ritmo +9%, Dano +25%; 5) Alcance +25%, Largura +16%, Ritmo +15%, Dano +50%.
+- Jeito do nível 2: a chama deixa brasas no chão por 2,4 s, que queimam quem pisa com metade do dano a cada 0,45 s; na chuva, apagam. Do nível 4: quem queima acende o vizinho a até 1 de distância; o fogo chega 25% mais curto a cada passagem e sempre acaba. A Folha em chamas também passa o fogo.
 - Bônus máximo: cada chama termina numa explosão de raio 2,2 com o dobro do dano.
 
 **Cachimbo**
@@ -154,7 +157,8 @@ São 19: o Estilingue do Bud, o Globo do Bingo da Dona Cida e o Skate Bumerangue
 - Faz: Moedor que corre sozinho atrás dos inimigos, morde a cada 0,16 s e volta para recarregar.
 - Não faz: Não se afasta mais de 7,5 de Bud. Durante a recarga não causa dano.
 - Do nível 1 ao 5: dano por mordida 0,7 → 1,8; solto por 4 → 7 s; recarga 3 → 1,6 s.
-- Cada carta: 2) Tamanho +25%, Velocidade +25%, Dano +14%, Duração +25%, Ritmo +15%; 3) Moedores 1 → 2; 4) Tamanho +15%, Velocidade +13%, Dano +100%, Duração +20%, Ritmo +18%; 5) Moedores 2 → 3, Tamanho +22%, Velocidade +12%, Dano +13%, Duração +17%, Ritmo +38%.
+- Cada carta: 2) Tamanho +13%, Velocidade +17%, Dano +14%, Duração +15%, Ritmo +11%; 3) Moedores 1 → 2, Tamanho +11%, Velocidade +7%, Duração +9%, Ritmo +4%; 4) Tamanho +15%, Velocidade +13%, Dano +63%, Duração +12%, Ritmo +13%; 5) Moedores 2 → 3, Tamanho +22%, Velocidade +12%, Dano +38%, Duração +25%, Ritmo +44%.
+- Jeito do nível 2: deixa farelo no chão por 3,5 s, e quem passa fica lento. Do nível 4: a cada 20 que caem perto dele, a gaveta solta uma nuvem de pólen de raio 2,4 por 2,8 s, com o dano de uma mordida a cada 0,4 s. O metal vai ficando dourado conforme ela enche.
 - Bônus máximo: ao triturar, 35% de chance de cuspir 3 lâminas.
 
 **Gambiarra**
@@ -175,7 +179,8 @@ São 19: o Estilingue do Bud, o Globo do Bingo da Dona Cida e o Skate Bumerangue
 - Faz: Corte forte em cone na direção do mais próximo: ela mira sozinha.
 - Não faz: Não acerta em toda a volta em nenhum nível.
 - Do nível 1 ao 5: dano 2,5 → 5,5; alcance 2,6 → 4,4; espera 1,2 → 0,85 s.
-- Cada carta: 2) Alcance +15%, Largura +10%, Ritmo +14%, Dano +20%; 3) Alcance +10%, Largura +9%, Dano +7%, Cortes 1 → 2; 4) Alcance +15%, Largura +11%, Ritmo +11%, Dano +41%; 5) Alcance +16%, Largura +13%, Ritmo +12%, Dano +22%, Cortes 2 → 3.
+- Cada carta: 2) Alcance +12%, Largura +8%, Ritmo +9%, Dano +12%; 3) Alcance +14%, Largura +11%, Ritmo +5%, Dano +14%, Cortes 1 → 2; 4) Alcance +12%, Largura +8%, Ritmo +5%, Dano +25%; 5) Alcance +19%, Largura +15%, Ritmo +18%, Dano +38%, Cortes 2 → 3.
+- Jeito do nível 2: derruba na hora quem ficou com até 35% da vida de um inimigo comum; não vale para chefe nem para quem está com escudo. Do nível 4: cada um que cai adianta o próximo corte em 0,12 s, até o mínimo de 0,3 s.
 - Bônus máximo: cada corte lança 3 lâminas com 60% do dano.
 
 **Vaporizador**
@@ -255,9 +260,10 @@ Na chuva, Vaso regado e Adubação valem mesmo sem o Regador, e o choque dobrado
 - **Comida:** +30 de vida. **Água:** +8 de vida e tira a sede. **Ímã:** puxa tudo o que está no chão.
 - **Indica**, 12 s: só entram 40% do dano das mordidas. **Sativa**, 10 s: pés e armas 30% mais rápidos. **Baseado**, 6 s: invencível.
 - **Avião de baseados:** bombas que matam inimigo comum; o chefe só sente. **Bomba de fumaça:** trava a horda por perto durante 5 s. O primeiro especial vem aos 60 s, depois um a cada 70 s.
-- **Cozinheiro:** frita mais inimigos. **Escudeiro:** protege quem está em volta, que passa a levar só 20% do dano. **Boleto:** se vencer, leva 20% do ouro da partida (até 40); derrubado, devolve e dá mais 15. **Boca Seca:** perto dela, Bud fica com sede e anda a 68%; enquanto ela vive, Sementes, Vaso, Trepadeira, Regador e Pólen trabalham a 60%. Molhada, ela leva o dobro. **Preguiça:** sofá lento que aguenta 2,2 vezes mais que os outros e quase não recua; a até 4,4 dela, Bud anda a 60%. **Paranoia:** fica a uns 7 de distância (menos pelos lados com a tela em pé, para nunca atirar escondida), recua se Bud chega perto e atira um olhar a cada 2,6 s, com um anel avisando antes; cada um tira 7 de vida e treme a tela, mas dá para sair da frente ou passar na esquiva.
+- **Cozinheiro:** frita mais inimigos. **Escudeiro:** protege quem está em volta, que passa a levar só 20% do dano. **Boleto:** se vencer, leva 20% do ouro da partida (até 40); derrubado, devolve e dá mais 15. **Boca Seca:** perto dela, Bud fica com sede e anda a 68%; enquanto ela vive, Sementes, Vaso, Trepadeira, Regador e Pólen trabalham a 60%. Molhada, ela leva o dobro. **Preguiça:** sofá lento que aguenta 2,2 vezes mais que os outros e quase não recua; a até 4,4 dela, Bud anda a 60%. **Paranoia:** fica a uns 7 de distância (menos pelos lados com a tela em pé, para nunca atirar escondida), recua se Bud chega perto e atira um olhar a cada 2,6 s, com um anel avisando antes; cada um tira 10 de vida e treme a tela, mas dá para sair da frente ou passar na esquiva.
 - **Ordem deles:** o primeiro aos 40 s, depois um a cada 26 s, até 3 vivos: Cozinheiro, Paranoia, Boca Seca, Preguiça, Boleto, Escudeiro, e recomeça.
 - **Nome e seta:** cada especial tem o nome escrito embaixo dele; fora da tela, uma seta vermelha com a carinha dele aparece na borda.
+- **Mordida:** uma boca tira 6 de vida, duas tiram 8, três 10, quatro ou mais 12, no máximo uma vez a cada 0,6 s. O chefe vale por quatro.
 - **O aperto:** a partir dos 3 min a horda endurece com o tempo. Com m minutos passados dali, a vida dela multiplica por 1 + 0,2m + 0,2m², a mordida e o olhar da Paranoia por 1 + 0,2m, e quem nasce anda 7% mais rápido por minuto, até 50%. A vida maior vale também para especiais e chefes.
 - **Cercos:** aos 30 s e depois a cada 45 s. **Chefes:** aos 60 s e depois a cada 90 s (Dom Nachão, Batatona, Palitossauro); deixam um baú.
 - **Desafio do baú:** aos 75 s e depois a cada 80 s. Ficar na zona 12 s, mais 4 s por baú já ganho, até 28 s. Sair por até 3 s não perde. Dá 30 de ouro e o baú.

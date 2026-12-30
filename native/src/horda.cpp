@@ -34,9 +34,10 @@ void Horda::configurar(const TypedArray<MultiMesh> &novas, const TypedArray<Mult
 	}
 }
 
-void Horda::definir_folha(const PackedVector2Array &pontas, Vector2 base, float meia_largura, float dano, bool fogo, int copias) {
+void Horda::definir_folha(const PackedVector2Array &pontas, Vector2 base, float meia_largura, float dano, bool fogo, int copias, float grude) {
 	bud::Folha &f = nucleo.folha;
 	f.fogo = fogo;
+	f.grude = grude;
 	f.copias = std::clamp(copias, 1, bud::MAX_FOLHAS);
 	f.pontas = std::min((int)pontas.size(), bud::MAX_PONTAS);
 	f.meia_largura = meia_largura;
@@ -179,9 +180,9 @@ void Horda::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("configurar", "malhas", "malhas_tiros", "malhas_gemas", "capacidade", "meia_arena"), &Horda::configurar);
 	ClassDB::bind_method(D_METHOD("definir_anel", "minimo", "maximo"), &Horda::definir_anel);
 	ClassDB::bind_method(D_METHOD("definir_alvo", "alvo"), &Horda::definir_alvo);
-	ClassDB::bind_method(D_METHOD("definir_folha", "pontas", "base", "meia_largura", "dano", "fogo", "copias"), &Horda::definir_folha);
+	ClassDB::bind_method(D_METHOD("definir_folha", "pontas", "base", "meia_largura", "dano", "fogo", "copias", "grude"), &Horda::definir_folha, DEFVAL(0.0f));
 	ClassDB::bind_method(D_METHOD("avancar", "dt", "jogador", "folha", "angulo"), &Horda::avancar);
-	ClassDB::bind_method(D_METHOD("atirar", "origem", "direcao", "rapidez", "dano", "duracao", "tipo"), &Horda::atirar);
+	ClassDB::bind_method(D_METHOD("atirar", "origem", "direcao", "rapidez", "dano", "duracao", "tipo", "fura"), &Horda::atirar, DEFVAL(0));
 	ClassDB::bind_method(D_METHOD("tiros"), &Horda::tiros);
 	ClassDB::bind_method(D_METHOD("mais_proximo", "centro", "raio"), &Horda::mais_proximo);
 	ClassDB::bind_method(D_METHOD("explodir", "centro", "raio", "dano", "fogo"), &Horda::explodir);
@@ -205,6 +206,9 @@ void Horda::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("tirar_olhares"), &Horda::tirar_olhares);
 	ClassDB::bind_method(D_METHOD("relogios_especiais"), &Horda::relogios_especiais);
 	ClassDB::bind_method(D_METHOD("gastar_ouro", "quanto"), &Horda::gastar_ouro);
+	ClassDB::bind_method(D_METHOD("atrasar", "centro", "raio", "segundos"), &Horda::atrasar);
+	ClassDB::bind_method(D_METHOD("podar", "centro", "direcao", "alcance", "meia_abertura", "parte"), &Horda::podar);
+	ClassDB::bind_method(D_METHOD("definir_contagio", "sim"), &Horda::definir_contagio);
 	ClassDB::bind_method(D_METHOD("lentos"), &Horda::lentos);
 	ClassDB::bind_method(D_METHOD("empurrar", "centro", "direcao", "alcance", "meia_abertura", "forca"), &Horda::empurrar);
 	ClassDB::bind_method(D_METHOD("golpear_cone", "centro", "direcao", "alcance", "meia_abertura", "dano", "fogo", "recuo"), &Horda::golpear_cone);

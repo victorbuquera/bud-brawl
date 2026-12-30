@@ -35,6 +35,9 @@ const FORCA_DA_PANCADA := 0.5
 const CURA_COMIDA := 30.0
 const CURA_AGUA := 8.0
 const INTERVALO_MORDIDA := 0.6
+## Uma boca tira 6 de vida; quatro ou mais, 12.
+const MORDIDA := 4.0
+const MORDIDA_POR_BOCA := 2.0
 const MAXIMO_ITENS_CHAO := 12
 const CAMERA_BASE := Vector3(0, 17.3, 10)
 const SEGUNDOS_AQUECENDO := 3.0
@@ -68,6 +71,8 @@ var jogador := Jogador.new()
 var armas: Array[Arma] = []
 var itens: Array[ItemArma] = []
 var itens_chao: Array[ItemChao] = []
+## Onde a horda caiu no quadro passado; as armas que reagem a quedas leem daqui.
+var quedas := PackedVector2Array()
 var por_achar: Array[Script] = []
 var vida := VIDA_MAXIMA
 var acabou := false
@@ -395,6 +400,7 @@ func reiniciar() -> void:
 	jogador.levantar()
 	controle.soltar()
 	horda.limpar()
+	quedas.clear()
 	horda.definir_vida(vida_do_inimigo(1))
 	horda.definir_pressa(1.0)
 	_apertou = false
@@ -591,6 +597,8 @@ func _abrir_bau() -> void:
 		return
 	var sorteada: Arma = evoluiveis.pick_random()
 	var ganhos := sorteada.bonus_maximo() if sorteada.nivel + 1 == sorteada.maximo() else sorteada.melhora().replace("  ·  ", "\n")
+	if sorteada.jeito(sorteada.nivel + 1) != "":
+		ganhos = "Jeito novo: " + sorteada.jeito(sorteada.nivel + 1)
 	efeitos.onda(jogador.plano(), 3.5, Color(1.0, 0.82, 0.25, 0.8))
 	avisar("O baú evoluiu: %s!\n%s" % [sorteada.nome(), ganhos], 4.5, sorteada.icone(), Tela.OURO)
 	festejar(26)
@@ -714,7 +722,8 @@ func _cuidar_dos_itens() -> void:
 			itens_chao.erase(item)
 			item.queue_free()
 			usar_item(item.tipo)
-	for onde in horda.tirar_mortes():
+	quedas = horda.tirar_mortes()
+	for onde in quedas:
 		sons.croc()
 		fagulhas.estourar(Vector3(onde.x, 0.6, onde.y), 6, Fagulhas.MIGALHAS, 3.6, 0.13, 0.5)
 		if modo_teste or itens_chao.size() >= MAXIMO_ITENS_CHAO:
@@ -745,7 +754,7 @@ func _cuidar_da_pancada(dt: float) -> void:
 
 
 func morder(quantos: int) -> void:
-	machucar((3.0 + minf(quantos, 4.0)) * (1.0 + APERTO_MORDIDA * aperto()), "A larica venceu!")
+	machucar((MORDIDA + MORDIDA_POR_BOCA * minf(quantos, 4.0)) * (1.0 + APERTO_MORDIDA * aperto()), "A larica venceu!")
 
 
 ## Devolve se o golpe entrou.
@@ -976,7 +985,7 @@ func _montar_opcoes(fora := [], com_evolucao := false) -> Array[Dictionary]:
 	for a in armas:
 		var texto := a.proxima_evolucao()
 		if texto != "":
-			lista.append({ "titulo": a.nome(), "texto": texto.get_slice("\n", 1), "numeros": a.melhora(), "premio": a.bonus_maximo() if a.nivel + 1 == a.maximo() else "", "icone": a.icone(), "nivel": a.nivel, "maximo": a.maximo(), "nova": false, "dica": Combos.dica_de_fusao(a.get_script()), "climas": clima.que_ajudam(a.get_script()), "aplicar": evoluir_arma.bind(a) })
+			lista.append({ "titulo": a.nome(), "texto": texto.get_slice("\n", 1), "numeros": a.melhora(), "premio": a.bonus_maximo() if a.nivel + 1 == a.maximo() else "", "jeito": a.jeito(a.nivel + 1), "icone": a.icone(), "nivel": a.nivel, "maximo": a.maximo(), "nova": false, "dica": Combos.dica_de_fusao(a.get_script()), "climas": clima.que_ajudam(a.get_script()), "aplicar": evoluir_arma.bind(a) })
 	for tipo in por_achar:
 		var nova: Arma = tipo.new()
 		var dicas := PackedStringArray()
