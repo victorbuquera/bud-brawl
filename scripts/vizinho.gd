@@ -11,6 +11,9 @@ var icone: Texture2D
 var _tocador: AnimationPlayer
 var _placa := Label3D.new()
 var _frente := 0.0
+## Sentado, não vira para olhar o Bud.
+var parado := false
+var _cena: Node3D
 
 
 ## `cores` troca a cor de cada material do modelo; o que não estiver nela some.
@@ -25,6 +28,7 @@ func _init(como_se_chama: String, imagem: Texture2D, modelo: PackedScene, cores:
 	add_child(no)
 	var cena := vestir(modelo, cores)
 	add_child(cena)
+	_cena = cena
 	_tocador = cena.find_children("*", "AnimationPlayer", true, false)[0]
 	_tocador.get_animation("Idle").loop_mode = Animation.LOOP_LINEAR
 	_placa.font_size = 72
@@ -67,6 +71,11 @@ func na_cabeca(malha: Mesh) -> void:
 	osso.add_child(no)
 
 
+## Sai o corpo e ficam a sombra e o nome: outro desenho ocupa o lugar dele.
+func esconder_corpo(sim: bool) -> void:
+	_cena.visible = not sim
+
+
 func acordar() -> void:
 	_frente = rotation.y
 	_tocador.play("Idle")
@@ -95,6 +104,8 @@ func avancar(dt: float, jogador: Vector3, novidade: bool) -> void:
 	_placa.modulate = Tela.OURO if novidade else Color.WHITE
 	var ate := jogador - position
 	var alvo := atan2(ate.x, ate.z) if ate.length() < ALCANCE * 2.0 else _frente
+	if parado:
+		alvo = _frente
 	rotation.y = lerp_angle(rotation.y, alvo, 1.0 - exp(-8.0 * dt))
 
 

@@ -335,6 +335,8 @@ Na chuva, Vaso regado e Adubação valem mesmo sem o Regador, e o choque dobrado
 - **Telhado:** cobre o balcão e as mesas e fica quase transparente quando Bud chega perto. Debaixo dele não chove.
 - **Mesas:** três, com cadeiras. Sentado, Bud ouve a conversa de quem está no bar. Café: 5 de ouro, só pelo gosto. Pastel: 8 de ouro, o mesmo lanche da barraca.
 - **À noite** estão no bar o Seu Tonho, o Professor Osvaldo, o Zé Bota, o Tião e o Arlindo.
+- **Equipe:** Beto, o barman, limpa o balcão e arruma as garrafas. Rose, a garçonete, anda pelo salão, atende, limpa mesas e leva o café ou o pastel até o Bud.
+- **Seu Arlindo:** no começo da manhã está na banca comprando o jornal; no resto do tempo lê sentado na poltrona.
 - **Temporal:** a cada virada do tempo na cidade, 1 chance em 10 de vir chuva ou vento muito fortes, por 60 segundos. Quem está na rua corre para o bar.
 - **No vento:** guarda-sóis e copo voam e seis peças de xadrez caem. Catar todas rende 20 de ouro.
 - **Na chuva:** a luz pisca e há três goteiras. Passar em cada uma põe o balde; as três rendem 20 de ouro.
