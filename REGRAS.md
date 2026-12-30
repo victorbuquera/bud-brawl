@@ -15,18 +15,19 @@ Tudo aqui foi tirado do código em `4e3440e`. Se um número mudar no código, va
 - **Molas no pé**: a esquiva recarrega 10% mais rápido.
 - O Chinelo e cada bônus podem sair até 5 vezes.
 - **Trocar as cartas:** um botão ao lado de "Subiu de nível!" (tecla R) sorteia outras três, sem repetir as que saíram enquanto houver outras. É 1 troca grátis por partida, e a Carta na manga, da loja, soma até 4. O que não se usa não passa para a partida seguinte. Sem outra carta possível, o botão não aparece.
-- **O que não existe:** limite de armas carregadas, recusar as três ou descartar uma arma.
+- **Limite de armas:** Bud carrega até 6, contando a inicial, a Folha e a Quantum Board. Com 6, não saem mais cartas de arma nova e a Folha fica no chão. Uma fusão junta duas armas numa e libera um lugar. A Quantum Board comprada na loja no meio da partida entra mesmo assim.
+- **O que não existe:** recusar as três cartas ou descartar uma arma.
 
 ## Loja: melhorias permanentes
 
-Compradas com ouro no térreo do dispensário, uma vez, e valem para sempre. O preço de cada nível é o do 1º vezes o número do nível: o Café da manhã custa 60, 120, 180, 240 e 300. Comprada com a loja aberta pela pausa, já vale na mesma partida. Levar todas ao máximo custa 10.070 de ouro.
+Compradas com ouro no térreo do dispensário, uma vez, e valem para sempre. O preço de cada nível é o do 1º vezes o número do nível: o Café da manhã custa 60, 120, 180, 240 e 300. Comprada com a loja aberta pela pausa, já vale na mesma partida. Levar todas ao máximo custa 12.170 de ouro.
 
 | Melhoria | Cada nível dá | Níveis | Preço do 1º | Todos os níveis | No máximo |
 |---|---|---|---|---|---|
 | Café da manhã | +10 de vida máxima | 5 | 60 | 900 | +50 de vida |
 | Muque | +5% de dano em todas as armas | 5 | 80 | 1.200 | +25% de dano |
 | Tênis novo | Anda 3% mais rápido | 5 | 60 | 900 | 15% mais rápido |
-| Cadarço firme | Esquiva recarrega 8% antes | 5 | 60 | 900 | 40% antes: de 3 s para 1,8 s |
+| Cadarço firme | Libera a esquiva; cada nível recarrega antes e arranca mais longe | 5 | 200 | 3.000 | Recarga de 1,8 s e arrancada inteira |
 | Freguesia fiel | +15% de ouro por entrega | 5 | 80 | 1.200 | +75% de ouro |
 | Mais um vaso | Mais uma planta na sala quente da estufa | 3 | 120 | 720 | De 2 para 5 vasos |
 | Segunda chance | Bud levanta uma vez por partida | 1 | 500 | 500 | Uma vez por partida |
@@ -257,19 +258,20 @@ Na chuva, Vaso regado e Adubação valem mesmo sem o Regador, e o choque dobrado
 
 ## Itens, inimigos e eventos
 
-- **Comida:** +30 de vida. **Água:** +8 de vida e tira a sede. **Ímã:** puxa tudo o que está no chão.
+- **Comida:** +20 de vida. **Água:** +8 de vida e tira a sede. **Ímã:** puxa tudo o que está no chão.
 - **Indica**, 12 s: só entram 40% do dano das mordidas. **Sativa**, 10 s: pés e armas 30% mais rápidos. **Baseado**, 6 s: invencível.
 - **Avião de baseados:** bombas que matam inimigo comum; o chefe só sente. **Bomba de fumaça:** trava a horda por perto durante 5 s. O primeiro especial vem aos 60 s, depois um a cada 70 s.
 - **Cozinheiro:** frita mais inimigos. **Escudeiro:** protege quem está em volta, que passa a levar só 20% do dano. **Boleto:** se vencer, leva 20% do ouro da partida (até 40); derrubado, devolve e dá mais 15. **Boca Seca:** perto dela, Bud fica com sede e anda a 68%; enquanto ela vive, Sementes, Vaso, Trepadeira, Regador e Pólen trabalham a 60%. Molhada, ela leva o dobro. **Preguiça:** sofá lento que aguenta 2,2 vezes mais que os outros e quase não recua; a até 4,4 dela, Bud anda a 60%. **Paranoia:** fica a uns 7 de distância (menos pelos lados com a tela em pé, para nunca atirar escondida), recua se Bud chega perto e atira um olhar a cada 2,6 s, com um anel avisando antes; cada um tira 10 de vida e treme a tela, mas dá para sair da frente ou passar na esquiva.
 - **Ordem deles:** o primeiro aos 40 s, depois um a cada 26 s, até 3 vivos: Cozinheiro, Paranoia, Boca Seca, Preguiça, Boleto, Escudeiro, e recomeça.
 - **Nome e seta:** cada especial tem o nome escrito embaixo dele; fora da tela, uma seta vermelha com a carinha dele aparece na borda.
-- **Mordida:** uma boca tira 6 de vida, duas tiram 8, três 10, quatro ou mais 12, no máximo uma vez a cada 0,6 s. O chefe vale por quatro.
-- **O aperto:** a partir dos 3 min a horda endurece com o tempo. Com m minutos passados dali, a vida dela multiplica por 1 + 0,2m + 0,2m², a mordida e o olhar da Paranoia por 1 + 0,2m, e quem nasce anda 7% mais rápido por minuto, até 50%. A vida maior vale também para especiais e chefes.
+- **Passo da horda:** os salgadinhos comuns andam de 2,1 a 3,3 (Bud anda 4,6). Chefes e especiais têm o passo deles.
+- **Mordida:** uma boca tira 10 de vida, duas tiram 13, três 16, quatro ou mais 19, no máximo uma vez a cada 0,6 s. O chefe vale por quatro.
+- **O aperto:** a partir de 1 min 30 s a horda endurece com o tempo. Com m minutos passados dali, a vida dela multiplica por 1 + 0,2m + 0,15m², a mordida e o olhar da Paranoia por 1 + 0,2m, e quem nasce anda 7% mais rápido por minuto, até 30%. A vida maior vale também para especiais e chefes.
 - **Cercos:** aos 30 s e depois a cada 45 s. **Chefes:** aos 60 s e depois a cada 90 s (Dom Nachão, Batatona, Palitossauro); deixam um baú.
 - **Desafio do baú:** aos 75 s e depois a cada 80 s. Ficar na zona 12 s, mais 4 s por baú já ganho, até 28 s. Sair por até 3 s não perde. Dá 30 de ouro e o baú.
 - **Baú:** sobe uma arma sorteada em um nível. Com tudo no máximo, dá 50 de ouro.
 - **Entregas:** a primeira aos 10 s, prazo de 40 s. Mais estrelas na flor dão mais ouro (1x, 1,5x, 2x) e poder mais longo (1x, 1,35x, 1,7x).
-- **Esquiva:** 0,18 s sem levar mordida; recarrega em 3 s.
+- **Esquiva:** só existe com o Cadarço firme. 0,18 s sem levar mordida. Do nível 1 ao 5: recarrega em 5, 4,2, 3,4, 2,6 e 1,8 s, e arranca 60%, 70%, 80%, 90% e 100% da distância. Sem a melhoria, a carta Molas no pé não aparece. Na cidade o dash é sempre inteiro e recarrega em 3 s ou menos.
 
 ## Prédio do dispensário
 

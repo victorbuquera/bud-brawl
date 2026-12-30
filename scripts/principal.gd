@@ -11,12 +11,16 @@ const LAMINA := 2
 const VIDA_MAXIMA := 100.0
 ## Daqui em diante a horda endurece com o tempo, mesmo que o jogador pare de subir
 ## de nível: por minuto passado, quanto ganha de vida, de mordida e de passo.
-const APERTO_COMECA := 180.0
+const APERTO_COMECA := 90.0
 const APERTO_VIDA := 0.2
-const APERTO_VIDA_DOBRA := 0.2
+const APERTO_VIDA_DOBRA := 0.15
 const APERTO_MORDIDA := 0.2
 const APERTO_PASSO := 0.07
-const APERTO_PASSO_MAXIMO := 1.5
+const APERTO_PASSO_MAXIMO := 1.3
+## Multiplica o passo da horda comum desde o começo; o aperto vem por cima.
+const PASSO_DA_HORDA := 1.25
+## Quantas armas o Bud carrega de uma vez. Uma fusão libera um lugar.
+const MAXIMO_DE_ARMAS := 6
 const BONUS: Array[Dictionary] = [
 	{ "chave": "couro", "titulo": "Casca grossa", "texto": "+15 de vida máxima,\ne já vem cheia.", "icone": preload("res://icones/coracao.svg") },
 	{ "chave": "cafe", "titulo": "Café coado", "texto": "Todas as armas ficam\n6% mais rápidas.", "icone": preload("res://icones/cafe.svg") },
@@ -32,12 +36,16 @@ const ENTRE_PANCADAS := 100
 const RAIO_DA_PANCADA := 4.5
 ## Parte da vida de um inimigo comum daquela hora.
 const FORCA_DA_PANCADA := 0.5
-const CURA_COMIDA := 30.0
+const CURA_COMIDA := 20.0
+## A esquiva vem da loja (Cadarço firme): por nível, a recarga na partida e a
+## parte do tamanho da arrancada. No nível 0 não há esquiva.
+const RECARGA_POR_NIVEL: Array[float] = [5.0, 5.0, 4.2, 3.4, 2.6, 1.8]
+const ARRANCADA_POR_NIVEL: Array[float] = [0.6, 0.6, 0.7, 0.8, 0.9, 1.0]
 const CURA_AGUA := 8.0
 const INTERVALO_MORDIDA := 0.6
-## Uma boca tira 6 de vida; quatro ou mais, 12.
-const MORDIDA := 4.0
-const MORDIDA_POR_BOCA := 2.0
+## Uma boca tira 10 de vida; quatro ou mais, 19.
+const MORDIDA := 7.0
+const MORDIDA_POR_BOCA := 3.0
 const MAXIMO_ITENS_CHAO := 12
 const CAMERA_BASE := Vector3(0, 17.3, 10)
 const SEGUNDOS_AQUECENDO := 3.0
@@ -402,7 +410,7 @@ func reiniciar() -> void:
 	horda.limpar()
 	quedas.clear()
 	horda.definir_vida(vida_do_inimigo(1))
-	horda.definir_pressa(1.0)
+	horda.definir_pressa(PASSO_DA_HORDA)
 	_apertou = false
 	clima.limpar()
 	socorro.limpar()
@@ -455,9 +463,13 @@ func _aplicar_melhorias() -> void:
 	jogador.tenis = progresso.nivel("passo")
 	# Os especiais são da rua: na cidade o dash também é pulo e manobra.
 	jogador.tenis_embala = not passeando and progresso.no_maximo("passo")
-	jogador.cabem = 2 if not passeando and progresso.no_maximo("esquiva") else 1
+	var cadarco: int = mini(progresso.nivel("esquiva"), RECARGA_POR_NIVEL.size() - 1)
+	# Na cidade a esquiva também é pulo e manobra: ela fica inteira mesmo sem a melhoria.
+	jogador.cabem = 1 if passeando else 2 if progresso.no_maximo("esquiva") else mini(cadarco, 1)
+	jogador.arrancada = 1.0 if passeando else ARRANCADA_POR_NIVEL[cadarco]
+	var recarga := minf(Jogador.RECARGA_ESQUIVA, RECARGA_POR_NIVEL[cadarco]) if passeando else RECARGA_POR_NIVEL[cadarco]
 	jogador.nado = progresso.do_aquario("passo") + 0.02 * progresso.arvore("vento") + (0.0 if passeando else progresso.quem_vai().passo - 1.0)
-	jogador.recarga_total = Jogador.RECARGA_ESQUIVA * (1.0 - 0.08 * progresso.nivel("esquiva")) * (1.0 - progresso.do_aquario("esquiva")) * (1.0 - 0.1 * bonus.get("molas", 0))
+	jogador.recarga_total = recarga * (1.0 - progresso.do_aquario("esquiva")) * (1.0 - 0.1 * bonus.get("molas", 0))
 	horda.definir_fator_dano(1.0 + 0.05 * progresso.nivel("dano") + progresso.do_aquario("dano") + 0.08 * bonus.get("adubo", 0) \
 		+ 0.04 * progresso.arvore("prensa"))
 
@@ -485,6 +497,10 @@ func colocar_item(nova: Arma, lugar: Vector3) -> void:
 	item.position = lugar
 	itens.append(item)
 	add_child(item)
+
+
+func cabe_arma() -> bool:
+	return armas.size() < MAXIMO_DE_ARMAS
 
 
 func pegar_item(item: ItemArma) -> void:
@@ -731,7 +747,7 @@ func _cuidar_dos_itens() -> void:
 		var sorte := randf()
 		if sorte < 0.006:
 			soltar_item(ItemChao.Tipo.IMA, onde)
-		elif sorte < 0.024:
+		elif sorte < 0.012:
 			soltar_item(ItemChao.Tipo.COMIDA, onde)
 
 
@@ -921,7 +937,7 @@ func vida_da_horda() -> float:
 
 func _apertar() -> void:
 	horda.definir_vida(vida_da_horda())
-	horda.definir_pressa(minf(APERTO_PASSO_MAXIMO, 1.0 + APERTO_PASSO * aperto()))
+	horda.definir_pressa(PASSO_DA_HORDA * minf(APERTO_PASSO_MAXIMO, 1.0 + APERTO_PASSO * aperto()))
 	if not _apertou and aperto() > 0.0:
 		_apertou = true
 		sons.tocar("cerco")
@@ -986,7 +1002,7 @@ func _montar_opcoes(fora := [], com_evolucao := false) -> Array[Dictionary]:
 		var texto := a.proxima_evolucao()
 		if texto != "":
 			lista.append({ "titulo": a.nome(), "texto": texto.get_slice("\n", 1), "numeros": a.melhora(), "premio": a.bonus_maximo() if a.nivel + 1 == a.maximo() else "", "jeito": a.jeito(a.nivel + 1), "icone": a.icone(), "nivel": a.nivel, "maximo": a.maximo(), "nova": false, "dica": Combos.dica_de_fusao(a.get_script()), "climas": clima.que_ajudam(a.get_script()), "aplicar": evoluir_arma.bind(a) })
-	for tipo in por_achar:
+	for tipo in (por_achar if cabe_arma() else []):
 		var nova: Arma = tipo.new()
 		var dicas := PackedStringArray()
 		for combo in Combos.que_completam(tipo, armas):
@@ -998,7 +1014,8 @@ func _montar_opcoes(fora := [], com_evolucao := false) -> Array[Dictionary]:
 		lista.append({ "titulo": "Chinelo", "icone": preload("res://icones/chinelo.svg"), "nivel": jogador.chinelo - 1, "maximo": Jogador.CHINELO_MAXIMO - 1, "nova": false, "dica": "", "texto": "Anda 8% mais rápido.\nDe meia, claro.", "aplicar": func() -> void: jogador.chinelo += 1 })
 	for b in BONUS:
 		var atual: int = bonus.get(b.chave, 0)
-		if atual < BONUS_MAXIMO:
+		# Sem esquiva, a carta que a recarrega não faz nada.
+		if atual < BONUS_MAXIMO and (b.chave != "molas" or jogador.cabem > 0):
 			lista.append({ "titulo": b.titulo, "texto": b.texto, "icone": b.icone, "nivel": atual - 1, "maximo": BONUS_MAXIMO - 1, "nova": false, "etiqueta": "BÔNUS %d" % (atual + 1), "dica": "", "aplicar": ganhar_bonus.bind(b.chave) })
 	lista.shuffle()
 	_cartas_possiveis = lista.size()
@@ -1093,7 +1110,10 @@ func _pegar_tudo() -> void:
 
 
 func _ensinar() -> void:
-	avisar("Deslize o dedo para andar.\nToque com outro dedo para esquivar." if OS.has_feature("mobile") else "WASD anda, clique atira, espaço esquiva.", 5.0)
+	var texto := "Deslize o dedo para andar." if OS.has_feature("mobile") else "WASD anda, clique atira."
+	if progresso.nivel("esquiva") > 0:
+		texto = "Deslize o dedo para andar.\nToque com outro dedo para esquivar." if OS.has_feature("mobile") else "WASD anda, clique atira, espaço esquiva."
+	avisar(texto, 5.0)
 
 
 func definir_quantidade(n: int) -> void:
@@ -1171,14 +1191,18 @@ func _process(dt: float) -> void:
 	_andar(dt)
 	if jogador.pisou() and not jogador.pulando:
 		sons.tocar("pisada_" + Mapa.passo_em(jogador.position), 1.0, PASSO_NA_PARTIDA)
+	tela.esquiva.visible = jogador.cabem > 0
 	tela.esquiva.cabem = jogador.cabem
 	tela.esquiva.prontas = jogador.prontas()
 	tela.esquiva.parte = jogador.parte_da_recarga()
-	controle.area_esquiva = tela.esquiva.get_global_rect()
+	controle.area_esquiva = tela.esquiva.get_global_rect() if tela.esquiva.visible else Rect2()
 	for item in itens.duplicate():
 		if jogador.position.distance_to(item.position) < ItemArma.RAIO:
-			pegar_item(item)
-			_anunciar(item.arma)
+			if cabe_arma():
+				pegar_item(item)
+				_anunciar(item.arma)
+			elif _aviso_ate <= 0.0:
+				avisar("Já são %d armas.\nNão cabe mais nenhuma." % MAXIMO_DE_ARMAS, 2.0, item.arma.icone())
 	_cuidar_dos_itens()
 	if not modo_teste:
 		_cuidar_dos_eventos()

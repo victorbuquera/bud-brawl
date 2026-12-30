@@ -1,6 +1,6 @@
 # Armas
 
-As armas atacam a horda durante a partida, quase todas sozinhas. Cada uma é um script que estende `Arma`; `principal.gd` guarda as equipadas em `armas` e avança todas a cada quadro. Não há limite de armas equipadas. No passeio pela cidade não há arma nenhuma. O que cada uma faz no jogo, com os números, está no `REGRAS.md`.
+As armas atacam a horda durante a partida, quase todas sozinhas. Cada uma é um script que estende `Arma`; `principal.gd` guarda as equipadas em `armas` e avança todas a cada quadro. Cabem `MAXIMO_DE_ARMAS` (6): com a mochila cheia, `cabe_arma()` tira as cartas de arma nova e a Folha fica no chão. No passeio pela cidade não há arma nenhuma. O que cada uma faz no jogo, com os números, está no `REGRAS.md`.
 
 ## Arquivos
 

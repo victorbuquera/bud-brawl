@@ -63,7 +63,7 @@ const MELHORIAS: Array[Dictionary] = [
 	{ "chave": "vida", "nome": "Café da manhã", "texto": "+10 de vida máxima", "especial": "Subir de nível cura 10 de vida", "custo": 60, "maximo": 5 },
 	{ "chave": "dano", "nome": "Muque", "texto": "+5% de dano em tudo", "especial": "A cada 100 abates, uma pancada no chão", "custo": 80, "maximo": 5 },
 	{ "chave": "passo", "nome": "Tênis novo", "texto": "Anda 3% mais rápido", "especial": "3 s sem parar: 10% mais rápido", "custo": 60, "maximo": 5 },
-	{ "chave": "esquiva", "nome": "Cadarço firme", "texto": "Esquiva recarrega 8% antes", "especial": "Duas esquivas seguidas", "custo": 60, "maximo": 5 },
+	{ "chave": "esquiva", "nome": "Cadarço firme", "texto": "Libera a esquiva e a melhora", "especial": "Duas esquivas seguidas", "custo": 200, "maximo": 5 },
 	{ "chave": "entrega", "nome": "Freguesia fiel", "texto": "+15% de ouro por entrega", "especial": "A cada 4 entregas, uma em dobro", "custo": 80, "maximo": 5 },
 	{ "chave": "vaso", "nome": "Mais um vaso", "texto": "Outra planta na estufa", "especial": "A cada 4 colheitas, uma em dobro", "custo": 120, "maximo": 3 },
 	{ "chave": "chance", "nome": "Segunda chance", "texto": "Levanta uma vez por partida", "custo": 500, "maximo": 1 },

@@ -33,6 +33,8 @@ var _sem_parar := 0.0
 ## O que os peixes do aquário somam na velocidade.
 var nado := 0.0
 var recarga_total := RECARGA_ESQUIVA
+## Parte do tamanho da arrancada: menor enquanto a melhoria é fraca.
+var arrancada := 1.0
 ## Segundos que faltam da esquiva em curso e para poder dar outra.
 var esquivando := 0.0
 ## Esta esquiva passa por cima do que está no caminho.
@@ -44,7 +46,7 @@ var _duracao := DURACAO_ESQUIVA
 var _rapidez := RAPIDEZ_ESQUIVA
 ## Segundos até ter todas as esquivas de volta; cada uma custa `recarga_total`.
 var recarga := 0.0
-## Quantas esquivas cabem guardadas.
+## Quantas esquivas cabem guardadas; zero, sem esquiva.
 var cabem := 1
 var skate := Skate.new()
 ## Velocidade em cima do skate, que não some de uma hora para outra.
@@ -151,11 +153,13 @@ func parte_da_recarga() -> float:
 
 ## Arrancada para onde está andando; parado, para onde olha.
 func esquivar() -> bool:
+	if cabem == 0:
+		return false
 	if recarga > 0.0 and (esquivando > 0.0 or prontas() == 0):
 		return false
 	recarga += recarga_total * (skate.recarga() if skate.visible else 1.0)
 	_duracao = DURACAO_ESQUIVA
-	_rapidez = RAPIDEZ_ESQUIVA
+	_rapidez = RAPIDEZ_ESQUIVA * arrancada
 	esquivando = _duracao
 	_rumo_esquiva = direcao.normalized() if direcao.length_squared() > 0.01 else Vector2(sin(rotation.y), cos(rotation.y))
 	if skate.visible:
