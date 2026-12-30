@@ -15,6 +15,25 @@ Tudo aqui foi tirado do código em `4e3440e`. Se um número mudar no código, va
 - O Chinelo e cada bônus podem sair até 5 vezes.
 - **O que não existe:** limite de armas carregadas, trocar as cartas sorteadas, recusar as três ou descartar uma arma. A carta também não diz qual clima ajuda a arma.
 
+## Loja: melhorias permanentes
+
+Compradas com ouro no térreo do dispensário, uma vez, e valem para sempre. O preço de cada nível é o do 1º vezes o número do nível: o Café da manhã custa 60, 120, 180, 240 e 300. Comprada com a loja aberta pela pausa, já vale na mesma partida. Levar todas ao máximo custa 8.570 de ouro.
+
+| Melhoria | Cada nível dá | Níveis | Preço do 1º | Todos os níveis | No máximo |
+|---|---|---|---|---|---|
+| Café da manhã | +10 de vida máxima | 5 | 60 | 900 | +50 de vida |
+| Muque | +5% de dano em todas as armas | 5 | 80 | 1.200 | +25% de dano |
+| Tênis novo | Anda 3% mais rápido | 5 | 60 | 900 | 15% mais rápido |
+| Cadarço firme | Esquiva recarrega 8% antes | 5 | 60 | 900 | 40% antes: de 3 s para 1,8 s |
+| Freguesia fiel | +15% de ouro por entrega | 5 | 80 | 1.200 | +75% de ouro |
+| Mais um vaso | Mais uma planta na sala quente da estufa | 3 | 120 | 720 | De 2 para 5 vasos |
+| Segunda chance | Bud levanta uma vez por partida | 1 | 500 | 500 | Uma vez por partida |
+| Quantum Board | Plantas crescem 15% mais rápido | 5 | 150 | 2.250 | 75% mais rápido |
+
+- **Segunda chance:** ao cair, Bud volta com metade da vida, empurra a horda em volta e fica 2 s sem levar mordida.
+- **Quantum Board:** o primeiro nível também põe a arma na partida; cada um dos outros quatro dá +15% de dano a ela, até +60%.
+- **O que soma:** vida, dano, passo, ouro por entrega e crescimento das plantas somam com o aquário e com as melhorias do prédio. Na esquiva, os descontos se multiplicam.
+
 ## Aquário: bônus que valem na partida
 
 Cada espécie de peixe colocada no aquário da loja vale para sempre, uma vez só. Somam com as melhorias da loja.
