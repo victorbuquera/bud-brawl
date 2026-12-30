@@ -27,6 +27,7 @@ Tudo em `scripts/`.
 | `ritmo.gd` | Pista de notas: o jogo de ritmo da gangorra e a hora do impulso no balanço | `Parquinho.montar()`; as notas são `MUSICA` e `ACORDES`; o som é `Ritmo.cancao`, de `cancao.gd` |
 | `mestre.gd` | Mestre da Brisa: figura, símbolo da Ordem (`simbolo()`), falas e cena. Guarda em `cidade.ordem` | `Parquinho.montar()`; a hora dele é de `Parquinho._encontrar_o_mestre()` |
 | `oculos.gd` | Óculos escuros: estilos, desenho no rosto e o olho no alto da tela | `Passeio._montar_tela()` (`_olho`); `desenhar()` em `Boneco.por_oculos()` |
+| `highphone.gd` | O Highphone, celular do Bud: aparelho, tela inicial, Missões, Coleção, Mensagens e Personalizar. Guarda em `cidade.celular` | `Passeio._montar_celular()` (`celular`) |
 | `pescaria.gd` | Minigame da pesca e as tabelas de peixes, varas e iscas | `_montar_tela()` |
 | `cesta.gd` | Minigame do basquete | `_montar_tela()` |
 | `skate.gd` | Peças, preços e desenho do skate | `Jogador.skate` |
@@ -51,6 +52,8 @@ Também participam: `principal.gd` (`passear()`, `voltar_do_passeio()`, `_passea
 Quase nada aqui tem `_process()`: quem não é chamado por `avancar()` fica parado. Exceções: `Rolagem` e os sons de chuva e vento.
 
 **Botões.** `_acao` (tecla E) serve para tudo o que fica perto. A prioridade é pessoa, lanche, lago, quadra, brinquedo, porta, repetida no texto (`avancar()`) e em `agir()`. `_assento` (F) e `_passar` (T) são do banco. No parquinho, `_acao` e `_assento` viram os dois botões do brinquedo, com o texto de `Parquinho.botoes()`; durante a música da gangorra os dois somem e quem lê tecla e dedo é o `Ritmo`. Skate (Q), guardar o estilingue (R) e dash são `BotaoEsquiva`: só desenho; quem lê o toque é o `Controle`, pelas `area_*`, para funcionar com o outro dedo andando.
+
+**Highphone.** O botão no alto, à esquerda, ou a tecla C chama `abrir_celular()`; aberto, conta em `ocupado()`. Esc e o botão de voltar chamam `Highphone.voltar()`, que sobe um nível por vez. Mensagem é a missão seguinte de um `Amigos.GENTE` que já fez a primeira (`Progresso.mensagem_nova()`), com a mesma fala da conversa; aceitar por ali é o mesmo que aceitar ao vivo, e a entrega continua pessoal. Dois segundos depois de chegar na cidade, `_cuidar_do_celular()` toca o toque escolhido se houver mensagem por ler. A quarta missão de cada vizinho traz `toque` no prêmio (`Amigos.GENTE`), a posição em `TOQUES`: `Progresso._liberar_toque()` abre o item e a tela Personalizar mostra de quem ele vem.
 
 **Conversas.** `falar(quem)` guarda `falando` e chama `_mostrar()`, que desenha o dicionário de `_assunto(quem)`. O botão do negócio chama `_fechar_negocio()`: executa `acao`, toca `som`, comemora e redesenha. De `TURMA` para cima, `quem` é alguém do piquenique e o assunto vem de `Piquenique.assunto()`. Chaves do dicionário:
 - `fala`: obrigatória.
@@ -87,6 +90,12 @@ Quase nada aqui tem `_process()`: quem não é chamado por `avancar()` fica para
 3. Tipo de missão novo: uma chamada de `passeio.anotar("tipo")` onde a coisa acontece. Se for na partida, em `Progresso.fechar_partida()`.
 4. Segredo novo: `quando` precisa ser algo que `Passeio._em_volta()` devolve. Só entram no fim da lista: o índice é gravado.
 5. `_testar_amigos()` percorre todas as missões e segredos da lista.
+
+**Aplicativo novo no Highphone** (exemplo: Coleção)
+1. `highphone.gd`: no fim de `enum App` e de `APPS`, na mesma ordem. O ícone na tela inicial sai sozinho.
+2. Um ramo em `_refazer()` que enche `lista`. O que rola precisa de `MOUSE_FILTER_PASS`.
+3. Toque ou papel de parede novo: no fim de `TOQUES` ou `FUNDOS`, porque o progresso guarda a posição. Com `preso`, só abre quando `"toque_<i>"` ou `"fundo_<i>"` entra em `cidade.celular.livres`. Ainda não há nada no jogo que libere.
+4. Som de toque: `sons/gerar.py` e `Sons.TABELA`.
 
 **Pessoa nova no piquenique:** `Piquenique.Gente`, `NOMES`, `LUGARES`, `assunto()` e `tem_novidade()`; o `Fumante` e o giro dele em `_chamar_a_turma()`; e o `range(3)` de `Mapinha._draw()`. `larica` e `dicas`, no progresso, têm tamanho fixo de dois.
 
@@ -167,6 +176,6 @@ Só uma parte: `teste_parte.gd -- pesca` (comando no [AGENTS.md](../AGENTS.md));
 - `_testar_cavar()`, `_testar_latido()`, `_testar_bola()`, `_testar_turma()`, `_testar_piquenique()`, `_testar_ronda()`, `_testar_olho()`;
 - `_testar_noite()`, `_testar_vento()`, `_testar_tempo_da_cidade()`, `_testar_banquinho()`, `_testar_guardar()`;
 - `_testar_pista()`, `_testar_bowl()` (do lábio só o dash passa, e quem pula não fica preso do outro lado), `_testar_skate()`, `_testar_skate_shop()`, `_testar_pulo()` (todo obstáculo tem de ser pulável), `_testar_chao()`;
-- `_testar_basquete()`, `_testar_pesca()`, `_testar_aquario()`, `_testar_mapinha()`.
+- `_testar_basquete()`, `_testar_pesca()`, `_testar_aquario()`, `_testar_mapinha()`, `_testar_highphone()`.
 
 `_testar_sons()` confere se todo som pedido no código existe.

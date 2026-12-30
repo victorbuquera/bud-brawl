@@ -297,6 +297,7 @@ Na chuva, Vaso regado e Adubação valem mesmo sem o Regador, e o choque dobrado
 - **Seu Tonho:** achar o duplo seis no Parquinho (40 de ouro); levar um pastel (50); dar um recado à Dona Cida (1 semente rara); aguentar 4 minutos numa partida (120 de ouro e 10 de colheita).
 - **Lila:** 3 gols no Campinho (50 de ouro); achar 3 páginas no Café, na Feira e no Pastel (70); uma pergunta ao Caio Gourmet (1 semente rara); 8 manobras de skate (120 de ouro e 10 de colheita).
 - **Jurema:** pescar 2 peixes, que ficam com o Bud (50 de ouro); entregar 3 Flores da casa (130); um recado ao Nando (1 semente rara); 3 entregas nas partidas (120 de ouro e 10 de colheita).
+- **Toques do Highphone:** a quarta missão libera também um toque de mensagem: Latido (Seu Tonho), Flauta (Lila) e Reggae (Jurema).
 - **Segredos:** são sete, e o jogo não avisa que existem. Cada um sai uma vez, com um presente, ao falar com a pessoa na hora certa:
   - Seu Tonho: à noite, com 2 missões feitas (60 de ouro); com o estilingue guardado, com 3 (1 semente rara).
   - Lila: à noite, com 1 (60 de ouro); na chuva, com 2 (12 de colheita); com as missões dos três completas (1 semente rara e 100 de ouro).

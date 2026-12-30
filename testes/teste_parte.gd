@@ -57,6 +57,7 @@ const PARTES := {
 		"pulo": ["_testar_pulo"],
 		"mapa": ["_testar_mapinha"],
 		"pesca": ["_testar_pesca"],
+		"highphone": ["_testar_highphone"],
 	},
 }
 

@@ -94,6 +94,11 @@ var _setas := Setas.new()
 var _ouro := Label.new()
 var _olho := Oculos.new()
 var _avisou_do_olho := false
+var celular: Highphone
+var _botao_celular: Button
+var _novas := Label.new()
+## Quanto falta para o Highphone tocar, depois de chegar na cidade.
+var _toca_em := -1.0
 var _acao: Button
 var _painel := PanelContainer.new()
 var _conversa := VBoxContainer.new()
@@ -227,6 +232,7 @@ func _montar_tela() -> void:
 	parquinho = Parquinho.new(self)
 	add_child(parquinho)
 	_montar_colecao()
+	_montar_celular()
 	Tela._solta(_aviso)
 	_aviso.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_aviso.add_theme_stylebox_override("panel", Tela.caixa(Color(Color("4a3a16"), 0.95), Tela.OURO, 3, 18, 10))
@@ -314,6 +320,47 @@ func _montar_colecao() -> void:
 	coluna.add_child(rolo)
 
 
+func _montar_celular() -> void:
+	_botao_celular = Loja._botao("" if OS.has_feature("mobile") else "[C]", abrir_celular)
+	_botao_celular.theme = jogo.tela._tema
+	_botao_celular.icon = preload("res://icones/celular.svg")
+	_botao_celular.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_botao_celular.add_theme_constant_override("icon_max_width", 48)
+	_botao_celular.custom_minimum_size = Vector2(68, 64)
+	_camada.add_child(_botao_celular)
+	Tela._texto(_novas, 18)
+	_novas.add_theme_stylebox_override("normal", Tela.caixa(Tela.PERIGO, Tela.ESCURO, 3, 16))
+	_novas.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_novas.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_novas.position = Vector2(48, -8)
+	_novas.size = Vector2(32, 32)
+	_botao_celular.add_child(_novas)
+	celular = Highphone.new(self)
+	_camada.add_child(celular)
+
+
+func abrir_celular() -> void:
+	if ocupado() or jogo.jogador.pulando:
+		return
+	_toca_em = -1.0
+	jogo.controle.soltar()
+	celular.abrir()
+
+
+func _cuidar_do_celular(dt: float) -> void:
+	_botao_celular.visible = not ocupado()
+	_botao_celular.position = Vector2(12, _margem.get_theme_constant("margin_top") + 60)
+	var novas := jogo.progresso.mensagens_novas()
+	_novas.visible = novas > 0
+	_novas.text = str(novas)
+	_novas.position.x = _botao_celular.size.x - 20.0
+	if _toca_em > 0.0 and not ocupado():
+		_toca_em -= dt
+		if _toca_em <= 0.0 and novas > 0:
+			celular.soar()
+			avisar("Mensagem nova no Highphone!", preload("res://icones/mensagem.svg"))
+
+
 func lendo_colecao() -> bool:
 	return _colecao.visible
 
@@ -331,7 +378,7 @@ func abrir_colecao(abrir: bool) -> void:
 
 
 func abrir_mapa(abrir: bool) -> void:
-	if abrir and (falando >= 0 or pescaria.visible or cesta.visible or banquinho.ativo() or parquinho.ativo()):
+	if abrir and (celular.visible or falando >= 0 or pescaria.visible or cesta.visible or banquinho.ativo() or parquinho.ativo()):
 		return
 	_mapa.visible = abrir
 	jogo.controle.soltar()
@@ -340,12 +387,14 @@ func abrir_mapa(abrir: bool) -> void:
 
 ## Conversando, pescando, sentado ou lendo o mapa, o Bud fica parado.
 func ocupado() -> bool:
-	return falando >= 0 or _mapa.visible or pescaria.visible or cesta.visible or banquinho.ativo() or parquinho.ativo() or jogo.menu_som.visible
+	return falando >= 0 or _mapa.visible or pescaria.visible or cesta.visible or banquinho.ativo() or parquinho.ativo() or celular.visible or jogo.menu_som.visible
 
 
 ## O botão de voltar do celular fecha o que estiver aberto.
 func largar() -> void:
-	if _colecao.visible:
+	if celular.visible:
+		celular.voltar()
+	elif _colecao.visible:
 		abrir_colecao(false)
 	elif pescaria.visible:
 		pescaria.terminar()
@@ -692,6 +741,8 @@ func comecar() -> void:
 	for m: MarginContainer in [_margem, _mapa]:
 		m.add_theme_constant_override("margin_top", jogo.tela._margem.get_theme_constant("margin_top"))
 	_mapa.hide()
+	celular.hide()
+	_toca_em = 2.0
 	_mini.show()
 	_ouro.text = str(jogo.progresso.ouro)
 	calar()
@@ -710,6 +761,7 @@ func terminar() -> void:
 	jogo.jogador.montar_no_skate(false)
 	jogo.jogador.pista = null
 	_colecao.hide()
+	celular.hide()
 	jogo.jogador.na_pista = false
 	jogo.jogador.chao = 0.0
 	jogo.controle.area_skate = Rect2()
@@ -808,8 +860,9 @@ func avancar(dt: float) -> void:
 		for par: Array in [[_acao, textos[0], "  [E]"], [_assento, textos[1], "  [F]"]]:
 			par[0].visible = par[1] != ""
 			par[0].text = par[1] + ("" if OS.has_feature("mobile") else par[2])
+	_cuidar_do_celular(dt)
 	_mini.visible = not ocupado()
-	_setas.visible = not _mapa.visible and not pescaria.visible and not cesta.visible and not banquinho.ativo() and not parquinho.ativo()
+	_setas.visible = not _mapa.visible and not celular.visible and not pescaria.visible and not cesta.visible and not banquinho.ativo() and not parquinho.ativo()
 	_setas.queue_redraw()
 	(_grande if _mapa.visible else _mini).queue_redraw()
 	_esquiva.visible = not ocupado()
@@ -950,6 +1003,11 @@ func _unhandled_key_input(evento: InputEvent) -> void:
 			guardar_estilingue()
 		elif evento.physical_keycode == KEY_G:
 			trocar_oculos()
+		elif evento.physical_keycode == KEY_C:
+			if celular.visible:
+				celular.fechar()
+			else:
+				abrir_celular()
 		elif evento.physical_keycode == KEY_ESCAPE and ocupado():
 			largar()
 

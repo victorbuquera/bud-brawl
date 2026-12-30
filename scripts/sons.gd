@@ -72,6 +72,11 @@ const TABELA := {
 	"pisada_tapete": [-15.0, 120, 0.08],
 	"sirene": [-17.0, 900, 0.0],
 	"latido": [-8.0, 250, 0.08],
+	"cel_brisa": [-10.0, 0, 0.0],
+	"cel_vibra": [-13.0, 0, 0.0],
+	"cel_gotinha": [-10.0, 0, 0.0],
+	"cel_reggae": [-10.0, 0, 0.0],
+	"cel_flauta": [-10.0, 0, 0.0],
 }
 const DESCANSO_DO_CROC := 45
 ## Escala pentatônica: qualquer sequência de cristais soa afinada.
