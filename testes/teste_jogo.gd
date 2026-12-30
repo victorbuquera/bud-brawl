@@ -333,13 +333,13 @@ func _testar_animacoes() -> void:
 
 func _icones_diferentes() -> bool:
 	var vistos := {}
-	for tipo: Script in [Estilingue, Folha, Isqueiro, Cachimbo, Vaso, Ventilador, Bastao, Dichavador, FolhaEmChamas, Trituradora, Gambiarra, Regador, Tesoura, Vaporizador, Trepadeira, Sementes, Bingo, Shape]:
+	for tipo: Script in [Estilingue, Folha, Isqueiro, Cachimbo, Vaso, Ventilador, Bastao, Dichavador, FolhaEmChamas, Trituradora, Gambiarra, Regador, Tesoura, Vaporizador, Trepadeira, Sementes, Bingo, Shape, Fininho]:
 		var a: Arma = tipo.new()
 		if a.icone() == null:
 			return false
 		vistos[a.icone().resource_path] = true
 		a.free()
-	return vistos.size() == 18
+	return vistos.size() == 19
 
 
 ## Avança a partida um número certo de quadros e tira a foto.
@@ -562,7 +562,7 @@ func _testar_eventos_novos() -> void:
 				break
 		verificar("o clima %d começa e termina" % tipo, jogo.clima.tipo == Clima.Tipo.NADA)
 	var nunca := []
-	for a: Script in [Estilingue, Folha, Isqueiro, Cachimbo, Ventilador, Vaso, Bastao, Dichavador, Gambiarra, Regador, Tesoura, Vaporizador, Trepadeira, Sementes, FolhaEmChamas, Trituradora, QuantumBoard, Bandeja, Polen, Bingo, Shape]:
+	for a: Script in [Estilingue, Folha, Isqueiro, Cachimbo, Ventilador, Vaso, Bastao, Dichavador, Gambiarra, Regador, Tesoura, Vaporizador, Trepadeira, Sementes, FolhaEmChamas, Trituradora, QuantumBoard, Bandeja, Polen, Bingo, Shape, Fininho]:
 		if not jogo.clima._ajuda.values().any(func(d: Dictionary) -> bool: return a in d):
 			nunca.append(a.get_global_name())
 	verificar("toda arma tem um clima que ajuda %s" % [nunca], nunca.is_empty())
@@ -1062,7 +1062,7 @@ func _testar_especiais() -> void:
 
 
 func _testar_melhorias() -> void:
-	var todas: Array[Script] = [Estilingue, Folha, Isqueiro, Cachimbo, Ventilador, Vaso, Bastao, Dichavador, Gambiarra, Regador, Tesoura, Vaporizador, Trepadeira, Sementes, QuantumBoard, Bandeja, Polen, Bingo, Shape]
+	var todas: Array[Script] = [Estilingue, Folha, Isqueiro, Cachimbo, Ventilador, Vaso, Bastao, Dichavador, Gambiarra, Regador, Tesoura, Vaporizador, Trepadeira, Sementes, QuantumBoard, Bandeja, Polen, Bingo, Shape, Fininho]
 	var piores := []
 	for tipo in todas:
 		var a: Arma = tipo.new()
@@ -1524,6 +1524,92 @@ func _passar(a: Arma, quadros: int) -> void:
 		a.avancar(1.0 / 60)
 		jogo.fagulhas.avancar(1.0 / 60)
 		_quadro()
+
+
+func _testar_seda() -> void:
+	var p := jogo.progresso
+	p.predio.andares = 3
+	verificar("o Seda começa trancado", not p.escalar(3))
+	p.predio.arvore = { "cida": 1, "ralado": 1, "seda": 1 }
+	verificar("liberado, o Seda sai para a rua", p.escalar(3))
+	jogo.tiro_automatico = true
+	jogo.reiniciar()
+	jogo.set_process(false)
+	var f := jogo.arma(Fininho) as Fininho
+	verificar("o Seda começa com o Fininho e mais vida", f != null and not jogo.tem(Estilingue) and jogo.vida_maxima() == Principal.VIDA_MAXIMA + 10)
+	jogo.horda.limpar()
+	jogo.horda.definir_vida(1.0)
+	jogo.horda.cercar(Vector2.ZERO, 1.5, 12)
+	var antes: int = jogo.horda.total()
+	_passar(f, 90)
+	verificar("os três cortes derrubam quem está perto", jogo.horda.total() < antes)
+	jogo._cuidar_dos_golpes()
+	verificar("no nível 1 não há botão de especial", not jogo.tela.golpes[0].visible and not jogo.tela.golpes[1].visible and not jogo.controle.com_golpes)
+
+	f.evoluir()
+	jogo.horda.limpar()
+	jogo.horda.definir_vida(1000.0)
+	jogo.jogador.position = Vector3.ZERO
+	jogo.horda.cercar(Vector2(2, 0), 0.3, 3)
+	f._passo = 2
+	f._espera = 0.0
+	f.avancar(1.0 / 60)
+	for i in 30:
+		jogo.jogador.avancar(1.0 / 60)
+		f.avancar(1.0 / 60)
+		if f._modo == Fininho.Modo.LIVRE:
+			break
+	verificar("o terceiro golpe avança no nível 2", jogo.jogador.plano().length() > 2.5)
+	verificar("o avanço não gasta a esquiva", jogo.jogador.recarga == 0.0)
+
+	f.evoluir()
+	f.evoluir()
+	jogo._cuidar_dos_golpes()
+	verificar("os dois botões aparecem", jogo.tela.golpes[0].visible and jogo.tela.golpes[1].visible and jogo.controle.com_golpes)
+	jogo.horda.tirar_golpes()
+	jogo.horda.limpar()
+	jogo.horda.cercar(jogo.jogador.plano(), 2.0, 10)
+	jogo.controle.golpes[0] = true
+	jogo._cuidar_dos_golpes()
+	_quadro()
+	verificar("o Redemoinho corta em volta e entra em recarga", jogo.horda.tirar_golpes().size() > 0 and f.recargas[0] > 0.0)
+	jogo.horda.limpar()
+	jogo.jogador.position = Vector3.ZERO
+	jogo.jogador.esquivando = 0.0
+	f._modo = Fininho.Modo.LIVRE
+	jogo.horda.cercar(Vector2(5, 0), 0.3, 3)
+	jogo.controle.golpes[1] = true
+	jogo._cuidar_dos_golpes()
+	for i in 60:
+		jogo.jogador.avancar(1.0 / 60)
+		f.avancar(1.0 / 60)
+		if f._modo != Fininho.Modo.QUEDA:
+			break
+	verificar("a Queda da Brasa salta até a horda", jogo.jogador.plano().x > 3.0 and f._brasa > 0.0)
+
+	jogo.jogador.position = Vector3.ZERO
+	jogo.jogador.esquivando = 0.0
+	jogo.horda.limpar()
+	jogo.horda.cercar(Vector2.ZERO, 3.0, 8)
+	f.evoluir()
+	f._modo = Fininho.Modo.LIVRE
+	f._proximo_zigue = 0
+	f.avancar(1.0 / 60)
+	var cortes := 0
+	while f._modo == Fininho.Modo.ZIGUE and cortes < 200:
+		jogo.jogador.avancar(1.0 / 60)
+		f.avancar(1.0 / 60)
+		cortes += 1
+	verificar("no máximo, os Mil Cortes vão e terminam", cortes > 5 and f._modo == Fininho.Modo.LIVRE)
+	jogo.ganhar_arma(Isqueiro)
+	jogo.ganhar_arma(Ventilador)
+	verificar("o Fininho tem os dois combos", f._em_brasa() and Combos.lista().filter(func(c: Dictionary) -> bool: return Fininho in c.armas).size() == 2)
+	jogo.passear()
+	verificar("na cidade os botões somem", not jogo.tela.golpes[0].visible and not jogo.controle.com_golpes)
+	p.predio.quem = 0
+	jogo.tiro_automatico = false
+	jogo.reiniciar()
+	jogo.set_process(true)
 
 
 func _testar_novas_armas() -> void:

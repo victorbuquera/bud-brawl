@@ -195,6 +195,13 @@ def latido():
 
 
 SONS = {
+    # Lâmina cortando o ar: um sopro agudo que sobe e um fio de metal no fim.
+    "corte_1": lambda: juntar((0, ruido(0.11, lambda p: 1600 + 3400 * p, 1.0, 0.012, 4, foco=0.25)), (0.035, tom(0.16, 3150, "seno", 0.16, 0.001, 7)), (0.035, tom(0.12, 4730, "seno", 0.09, 0.001, 8))),
+    "corte_2": lambda: juntar((0, ruido(0.1, lambda p: 4800 - 3000 * p, 1.0, 0.01, 4, foco=0.25)), (0.03, tom(0.15, 3530, "seno", 0.16, 0.001, 7)), (0.03, tom(0.11, 5020, "seno", 0.08, 0.001, 8))),
+    "corte_forte": lambda: juntar((0, ruido(0.18, lambda p: 900 + 4100 * p, 1.0, 0.03, 4, foco=0.2)), (0.09, tom(0.09, desce(190, 70), "seno", 0.9, 0.001, 5)), (0.08, tom(0.34, 2350, "seno", 0.2, 0.001, 6)), (0.08, tom(0.3, 3710, "seno", 0.12, 0.001, 7))),
+    "giro_de_lamina": lambda: juntar(*[(0.14 * i, ruido(0.16, lambda p: 1500 + 3300 * math.sin(math.pi * p), 1.0 - 0.15 * i, 0.04, 3, foco=0.2)) for i in range(3)] + [(0.1, tom(0.4, 3300, "seno", 0.12, 0.01, 5))]),
+    # Partiu no meio: um estalo seco e o farelo.
+    "fatiar": lambda: juntar((0, ruido(0.025, 5000, 1.0, 0.0005, 4, foco=0.3)), (0.012, tom(0.05, desce(900, 260), "tri", 0.5, 0.001, 6)), (0.02, ruido(0.08, lambda p: 2600 - 1800 * p, 0.6, 0.002, 6))),
     # O elástico estala e a madeira responde.
     "estilingue": lambda: juntar((0, tom(0.11, desce(640, 190, 0.6), "tri", 0.9, 0.001, 6)), (0, ruido(0.03, 3000, 0.7, 0.0005, 5)), (0.01, tom(0.07, 1250, "seno", 0.25, queda=9))),
     "acerto": lambda: juntar((0, tom(0.07, desce(300, 110), "seno", 1.0, 0.001, 5)), (0, ruido(0.05, 1500, 0.8, 0.0005, 6))),

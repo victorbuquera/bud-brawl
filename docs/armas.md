@@ -15,6 +15,8 @@ Todos em `scripts/`. "Lê" quer dizer: consulta a outra arma ou o jogo para apli
 | `bingo.gd` | Arma principal da Dona Cida. Reserva `MAXIMO` de bolinhas; lê a Gambiarra (Bola elétrica) | `reiniciar()`, por `Predio.TURMA` |
 | `shape.gd` | Arma principal do Ralado: vai e volta; lê o Isqueiro (Skate em brasa) | `reiniciar()`, por `Predio.TURMA` |
 | `fininho.gd` | Arma principal do Seda: combo, avanço (`Jogador.arrancar()`), dois especiais com botão na tela (`pedir()`, ligados em `principal._cuidar_dos_golpes()`) e Mil Cortes; lê Isqueiro e Ventilador. `malha()` também vai nas costas do boneco (`Boneco._vestir_de_seda()`) | `reiniciar()`, por `Predio.TURMA` |
+| `golpes_de_espada.gd` | As poses do Seda em cada golpe (cabo, lâmina, tronco, pernas). Golpe novo: um `Tipo` e uma pose aqui, chamado por `Fininho._gesto()`; `Boneco._esgrimir()` aplica | `boneco.gd` |
+| `cortes.gd` | Rastro da lâmina, riscos em quem é atingido e as metades de quem cai | `fininho.gd` |
 | `folha.gd` | O corte é feito no C++ (`definir_folha()`). Nível muda por `definir_nivel()`. `desequipar()` desliga o corte. `distancia_ate()` serve ao Vaso | `reiniciar()` põe no chão, em `LUGAR_DA_FOLHA` |
 | `isqueiro.gd` | Chama com `chama.gdshader`; `evoluir()` refaz a malha `_leque()`. `chama_em()` serve ao Cachimbo. `labareda()` é a malha do tiro `FOGO` | `por_achar` |
 | `cachimbo.gd` | Classe `Nuvem` (usada também pelo Pólen), reserva `MAXIMO`, `fumaca.gdshader`. Lê Isqueiro e tiros `FOGO` (Nuvem explosiva) e Ventilador (Fumacê). `nuvens_vivas()` serve a outras armas | `por_achar` |

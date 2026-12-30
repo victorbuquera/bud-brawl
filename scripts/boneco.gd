@@ -105,6 +105,13 @@ var _chapeu: BoneAttachment3D
 var _enfeites: Array[BoneAttachment3D] = []
 var _cauda: MeshInstance3D
 var _nas_costas: MeshInstance3D
+## O fininho na mão e o golpe em curso, de GolpesDeEspada.
+var _na_espada: MeshInstance3D
+var _sacado := false
+var _golpe := 0
+var _golpe_t := 0.0
+var _golpe_dura := 0.2
+var _postura := {}
 var _cauda_no_ar := 0.0
 var _vento := 0.0
 static var _prontas := {}
@@ -202,7 +209,6 @@ func montar(material: Material) -> void:
 	_arvore.active = true
 	# Só a pose do braço esticado interessa; o recuo da animação é de arma de fogo.
 	_arvore["parameters/firme/scale"] = 0.0
-	_arvore["parameters/afiado/scale"] = 2.5
 	levantar()
 
 
@@ -222,6 +228,7 @@ func avancar(dt: float, ritmo: float, mirando: bool) -> void:
 	_sentar(dt)
 	_brincar(dt)
 	_balancar(dt, ritmo)
+	_esgrimir(dt)
 	if _cauda != null:
 		# Parado, o cachecol cai; correndo, voa atrás.
 		_cauda_no_ar = lerpf(_cauda_no_ar, _correndo, 1.0 - exp(-6.0 * dt))
@@ -375,6 +382,14 @@ func vestir(pessoa: Dictionary) -> void:
 	_enfeites.clear()
 	_cauda = null
 	_nas_costas = null
+	if _na_espada != null:
+		_na_espada.queue_free()
+		_na_espada = null
+	_sacado = false
+	_golpe = 0
+	_postura = {}
+	if _cena != null:
+		_cena.position.y = 0.0
 	if pessoa.has("modelo"):
 		if not _prontas.has(pessoa.chave):
 			var cena: Node = pessoa.modelo.instantiate()
@@ -447,15 +462,77 @@ func _vestir_de_seda() -> void:
 	m.caixa(Vector3(0, 0, -1.2), Vector3(0.18, 0.06, 0.25), verde.darkened(0.15))
 	_cauda = _prender("Neck", m.pronta(), Transform3D(Basis.IDENTITY, Vector3(0.14, 1.95, -0.28)))
 	_nas_costas = _prender("Torso", Fininho.malha(), Transform3D(Basis(Vector3.BACK, 0.75).scaled(Vector3.ONE * 1.25), Vector3(0.45, 0.95, -0.5)))
+	_na_espada = MeshInstance3D.new()
+	_na_espada.mesh = Fininho.malha()
+	_na_espada.material_override = _corpo.material_override
+	_na_espada.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_na_espada.hide()
+	_esqueleto.add_child(_na_espada)
 
 
-func golpear() -> void:
-	_arvore["parameters/golpe/request"] = AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE
+func golpear(tipo: int, dura: float) -> void:
+	_golpe = tipo
+	_golpe_t = 0.0
+	_golpe_dura = dura
 
 
 func sacar_fininho(sim: bool) -> void:
-	if _nas_costas != null:
-		_nas_costas.visible = not sim
+	if _nas_costas == null:
+		return
+	if sim and not _sacado:
+		_postura = {}
+	_sacado = sim
+	_nas_costas.visible = not sim
+	_na_espada.visible = sim
+
+
+func fio() -> Array[Vector3]:
+	if _na_espada == null:
+		return [global_position, global_position]
+	var t := _na_espada.global_transform
+	return [t * Vector3(0, 0.45, 0), t * Vector3(0.17, 1.95, 0)]
+
+
+## Por cima da corrida: tronco, braços, pernas e a lâmina na mão.
+func _esgrimir(dt: float) -> void:
+	if not _sacado:
+		_cena.position.y = 0.0
+		return
+	if _golpe != GolpesDeEspada.Tipo.GUARDA:
+		_golpe_t += dt / _golpe_dura
+		if _golpe_t >= 1.0:
+			_golpe = GolpesDeEspada.Tipo.GUARDA
+	var alvo := GolpesDeEspada.pose(_golpe, minf(_golpe_t, 1.0))
+	if _postura.is_empty():
+		_postura = alvo.duplicate()
+	# Passa de um golpe ao outro sem estalo; o giro não volta para trás.
+	var k := 1.0 - exp(-(45.0 if _golpe != GolpesDeEspada.Tipo.GUARDA else 14.0) * dt)
+	for chave: String in ["cabo", "lamina", "torce", "inclina", "agacha"]:
+		_postura[chave] = lerp(_postura[chave], alvo[chave], k)
+	_postura.gira = alvo.gira
+	_cena.rotation += Vector3(_postura.inclina, _postura.gira, 0)
+	var parado := 1.0 - _correndo
+	_cena.position.y = -0.1 * _postura.agacha * parado
+	for nome: String in ["Abdomen", "Torso"]:
+		var osso: int = _ossos[nome]
+		_girar(osso, Basis(Vector3.UP, _postura.torce * 0.5) * _esqueleto.get_bone_global_pose(osso).basis.orthonormalized())
+	if parado > 0.05:
+		# Base de esgrima: pé esquerdo na frente, direito atrás, joelhos dobrados.
+		var bacia: int = _ossos["Body_2"]
+		_esqueleto.set_bone_pose_position(bacia, _esqueleto.get_bone_pose_position(bacia) + _para_o_osso(bacia, Vector3(0, -0.3 * _postura.agacha, 0)) * parado)
+		_levar_pe("L", Vector3(0.36, 0.1 * _postura.agacha, 0.4 * _postura.agacha), parado)
+		_levar_pe("R", Vector3(-0.36, 0.1 * _postura.agacha, -0.42 * _postura.agacha), parado)
+	_levar_mao(_postura.cabo, 1.0, "R")
+	if alvo.duas_maos:
+		_levar_mao(_postura.cabo + Vector3(0.14, -0.06, 0), 1.0, "L")
+	else:
+		# A outra mão abre para o lado contrário e dá o equilíbrio.
+		_levar_mao(Vector3(0.85, 1.35 + 0.3 * _postura.agacha, -0.3), 0.85, "L")
+	var mao := _esqueleto.get_bone_global_pose(_ossos["Fist.R"]).origin
+	var y: Vector3 = _postura.lamina.normalized()
+	var z := Vector3.UP.slide(y)
+	z = Vector3.BACK.slide(y).normalized() if z.length() < 0.2 else z.normalized()
+	_na_espada.transform = Transform3D(Basis(y.cross(z), y, z).scaled_local(Vector3.ONE * 1.15), mao + y * 0.06)
 
 
 func guardando() -> bool:
@@ -1037,22 +1114,7 @@ static func _misturas(esqueleto: NodePath) -> AnimationNodeBlendTree:
 	a.connect_node("correr", 1, "ritmo")
 	a.connect_node("mirar", 0, "correr")
 	a.connect_node("mirar", 1, "firme")
-	# O golpe de espada do pacote, só nos braços, para as pernas seguirem andando.
-	var golpe := AnimationNodeOneShot.new()
-	golpe.filter_enabled = true
-	golpe.fadein_time = 0.03
-	golpe.fadeout_time = 0.08
-	for osso in BRACOS:
-		golpe.set_filter_path(NodePath("%s:%s" % [esqueleto, osso]), true)
-	var espada := AnimationNodeAnimation.new()
-	espada.animation = "SwordSlash"
-	a.add_node("espada", espada)
-	a.add_node("afiado", AnimationNodeTimeScale.new())
-	a.add_node("golpe", golpe)
-	a.connect_node("afiado", 0, "espada")
-	a.connect_node("golpe", 0, "mirar")
-	a.connect_node("golpe", 1, "afiado")
-	a.connect_node("vivo", 0, "golpe")
+	a.connect_node("vivo", 0, "mirar")
 	a.connect_node("vivo", 1, "queda")
 	a.connect_node("output", 0, "vivo")
 	return a

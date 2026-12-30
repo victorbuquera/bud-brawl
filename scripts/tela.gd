@@ -46,6 +46,8 @@ var _armas_vistas := ""
 var _poderes := HBoxContainer.new()
 var _poderes_vistos := ""
 var esquiva := BotaoEsquiva.new()
+## Contador de cortes seguidos do Seda.
+var _contador := Label.new()
 ## Redemoinho e Queda da Brasa, só com o Seda.
 var golpes: Array[BotaoEsquiva] = [BotaoEsquiva.new(), BotaoEsquiva.new()]
 var _linha_chefe := HBoxContainer.new()
@@ -102,7 +104,14 @@ func _ready() -> void:
 	var meio := _solta(Control.new())
 	meio.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	coluna.add_child(meio)
+	_texto(_contador, 34)
+	_contador.add_theme_color_override("font_color", OURO)
+	_contador.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_contador.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_contador.hide()
+	coluna.add_child(_contador)
 	var botoes := _solta(HBoxContainer.new())
+	botoes.custom_minimum_size.y = BotaoEsquiva.LADO
 	botoes.alignment = BoxContainer.ALIGNMENT_END
 	botoes.add_theme_constant_override("separation", 12)
 	coluna.add_child(botoes)
@@ -120,6 +129,17 @@ func _ready() -> void:
 	add_child(loja)
 	get_viewport().size_changed.connect(_ajustar_margens)
 	_ajustar_margens()
+
+
+## Menos de três cortes não aparecem; cada novo faz o número pulsar.
+func cortes_seguidos(quantos: int) -> void:
+	_contador.visible = quantos >= 3
+	if not _contador.visible:
+		return
+	_contador.text = "%d CORTES" % quantos
+	_contador.pivot_offset = _contador.size
+	_contador.scale = Vector2.ONE * 1.35
+	_contador.create_tween().tween_property(_contador, "scale", Vector2.ONE, 0.15)
 
 
 func _montar_tema() -> void:
