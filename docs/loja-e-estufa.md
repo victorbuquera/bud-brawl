@@ -14,6 +14,9 @@ O dispensário é a tela entre as partidas: melhorias permanentes, estufa (plant
 | `janela.gd` | A hora do dia no quartinho: céu da janela (`ceu.gdshader`), luz que entra e abajur (`quarto.gdshader`) | `Vitrine` |
 | `moveis.gd` | A malha de cada melhoria em cada nível | `Vitrine.atualizar()` |
 | `cuidado.gd` | Minigame: regar, podar, pragas; dá de 1 a 3 estrelas | `Loja._cuidar()` |
+| `extracao.gd` | Haxixe e rosin: tabela, códigos, desenho dos produtos e a prensa animada | `Vitrine` cria (`prensa`); tabela usada por `Loja`, `Progresso` e `Salas` |
+| `prensagem.gd` | Minigame da prensa: peneirar no ritmo ou segurar na faixa; dá de 1 a 3 estrelas | `Loja` (`_prensagem`) |
+| `turma.gd` | Bud, Dona Cida e Ralado juntos no quartinho, conversando | `Vitrine` cria (`turma`) |
 | `planta.gd` | Desenho de folhas, flores e pés de cada espécie | `Vitrine`, `Cuidado`, ruas e várias armas |
 | `aquario.gd` | Desenho 2D animado dos peixes que moram na loja | `Loja` |
 | `peixario.gd` | Lista da coleção e `desenhar()`, o peixe em 2D | `Loja` e `Passeio` |
