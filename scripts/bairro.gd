@@ -41,7 +41,10 @@ var _c := Vector3.ZERO
 ## Um pé de cada espécie; cada canteiro é de uma só.
 var _pes: Array[ArrayMesh] = []
 var _qual := 0
+## O chão embaixo da lâmpada de cada poste.
 var _postes: Array[Vector3] = []
+## Do pé do poste até embaixo da lâmpada: o braço dele aponta para a rua.
+const BRACO := Vector3(-0.95, 0, 0)
 var _luzes := MeshInstance3D.new()
 var _luz := StandardMaterial3D.new()
 var _mudas: Array[ArrayMesh] = []
@@ -137,7 +140,7 @@ func _montar_luzes() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for p in _postes:
-		for par: Array in [[p + Vector3(0.9, 0.09, 0.9), 3.2, Color(1.0, 0.56, 0.12, 0.7)], [p + Vector3(0.9, 0.1, 0.9), 1.3, Color(1.0, 0.68, 0.22, 0.6)]]:
+		for par: Array in [[p + Vector3(0, 0.09, 0), 3.2, Color(1.0, 0.56, 0.12, 0.7)], [p + Vector3(0, 0.1, 0), 1.3, Color(1.0, 0.68, 0.22, 0.6)]]:
 			for k in 20:
 				for v: Array in [[Vector3.ZERO, par[2]], [Vector3(cos(TAU * k / 20.0), 0, sin(TAU * k / 20.0)), Color(par[2], 0.0)], [Vector3(cos(TAU * (k + 1) / 20.0), 0, sin(TAU * (k + 1) / 20.0)), Color(par[2], 0.0)]]:
 					st.set_color(v[1])
@@ -203,7 +206,7 @@ func _faixa(p: Vector3, largo: float, fundo: float, cor := BRANCO) -> void:
 
 func _poste(p: Vector3, giro: float) -> void:
 	objeto("streetlight", _c + p, giro)
-	_postes.append(_c + p)
+	_postes.append(_c + p + BRACO.rotated(Vector3.UP, giro))
 
 
 func _banco(p: Vector3, giro := 0.0) -> void:

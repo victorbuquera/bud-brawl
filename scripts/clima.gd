@@ -192,7 +192,7 @@ func _escurecer(quanto: float) -> void:
 
 
 func _iluminar() -> void:
-	Luz.pintar(dourado, escuro, _forca, _clarao.color.a / CLARAO)
+	Luz.pintar(dourado, escuro, _forca, _clarao.color.a / CLARAO, hora if jogo != null and jogo.passeando else -1.0)
 
 
 func parte() -> Parte:

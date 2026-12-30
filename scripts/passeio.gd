@@ -1489,7 +1489,8 @@ func _fechar_negocio(a: Dictionary) -> void:
 	_mostrar()
 
 
-## Na beira da tela, para que lado fica cada vizinho e a loja.
+## Na beira da tela, para que lado fica o vizinho mais perto que tem alguma coisa
+## para o Bud. Um só: o resto está no mapa.
 class Setas:
 	extends Control
 
@@ -1506,11 +1507,15 @@ class Setas:
 		if passeio.falando >= 0:
 			return
 		_postas.clear()
+		var quem := -1
+		var perto := INF
 		for i in passeio.vizinhos.size():
-			# Dos amigos, só quem já espera a missão, para não encher a beira.
-			if passeio.vizinhos[i].visible and (i < AMIGOS or passeio.jogo.progresso.missao_pronta(i - AMIGOS)):
-				_apontar(passeio.vizinhos[i].position, passeio.vizinhos[i].icone)
-		_apontar(PORTA, preload("res://icones/flor.svg"))
+			var longe := passeio.vizinhos[i].position.distance_to(passeio.jogo.jogador.position)
+			if passeio.vizinhos[i].visible and longe < perto and passeio.tem_novidade(i):
+				quem = i
+				perto = longe
+		if quem >= 0:
+			_apontar(passeio.vizinhos[quem].position, passeio.vizinhos[quem].icone)
 
 	func _apontar(alvo: Vector3, icone: Texture2D) -> void:
 		var camera := passeio.jogo.camera

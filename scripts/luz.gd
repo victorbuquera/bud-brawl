@@ -10,28 +10,54 @@ const CHUVA := [Vector3(0.9, 0.95, 1.0), Vector3(0.6, 0.66, 0.75), Vector3(-0.3,
 const SOLZAO := [Vector3(1.22, 1.1, 0.88), Vector3(0.56, 0.58, 0.76), Vector3(-0.5, 0.8, 0.32), 0.46]
 ## O escuro da sombra puxa para o azul.
 const TOM_DA_SOMBRA := Vector3(0.12, 0.16, 0.4)
-## Onde fica a lâmpada, a partir do pé do poste, e até onde ela conta.
-const LAMPADA := Vector3(0.9, 3.0, 0.9)
+## A altura de onde a lâmpada clareia quem passa, e até onde ela conta.
+const LAMPADA := Vector3(0, 3.0, 0)
 const LONGE := 22.0
 const POSTES := ["luz_poste_a", "luz_poste_b", "luz_poste_c", "luz_poste_d"]
+
+## Na cidade o sol anda com a hora: nasce à esquerda, passa por cima e se põe à
+## direita; de noite a lua faz o mesmo. Metros de sombra por metro de altura no
+## começo e no fim do dia e da noite, e o quanto ela pende sempre para o fundo.
+const PENDE_O_SOL := 1.3
+const PENDE_A_LUA := 0.8
+const PARA_O_FUNDO := 0.38
+## Segundos em que a sombra some e volta quando o sol troca com a lua.
+const TROCA := 4.0
 
 static var _sombra: ShaderMaterial
 static var _agora := []
 static var _relevo: ImageTexture
 
 
-static func pintar(dourado: float, escuro: float, chuva: float, solzao: float) -> void:
+## `hora` é a da cidade; negativa, a luz não anda, como na partida.
+static func pintar(dourado: float, escuro: float, chuva: float, solzao: float, hora := -1.0) -> void:
 	var luz := _entre(MANHA, SOLZAO, solzao)
 	luz = _entre(luz, TARDE, dourado)
 	luz = _entre(luz, CHUVA, chuva * 0.85)
 	luz = _entre(luz, NOITE, escuro)
+	luz.append(luz[2])
+	if hora >= 0.0:
+		_andar_com_a_hora(luz, hora)
 	if luz == _agora:
 		return
 	_agora = luz
 	RenderingServer.global_shader_parameter_set("luz_sol", luz[0])
 	RenderingServer.global_shader_parameter_set("luz_sombra", luz[1])
 	RenderingServer.global_shader_parameter_set("luz_rumo", luz[2].normalized())
+	RenderingServer.global_shader_parameter_set("luz_rumo_da_sombra", luz[4].normalized())
 	RenderingServer.global_shader_parameter_set("luz_chao", Vector3.ONE.lerp(TOM_DA_SOMBRA, luz[3]))
+
+
+static func _andar_com_a_hora(luz: Array, hora: float) -> void:
+	var de_noite := hora >= Clima.DIA
+	var dura := Clima.NOITE if de_noite else Clima.DIA
+	var parte := clampf((hora - Clima.DIA if de_noite else hora) / dura, 0.0, 1.0)
+	var lado := lerpf(-1.0, 1.0, parte) * (PENDE_A_LUA if de_noite else PENDE_O_SOL)
+	# Na troca a sombra some, para não pular de um lado para o outro.
+	var firme := smoothstep(0.0, TROCA, minf(parte, 1.0 - parte) * dura)
+	luz[2] = Vector3(lado * firme, 1.0, PARA_O_FUNDO)
+	luz[3] *= firme
+	luz[4] = Vector3(lado, 1.0, PARA_O_FUNDO)
 
 
 ## Acende os quatro postes mais perto do Bud.

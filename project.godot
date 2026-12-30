@@ -46,6 +46,10 @@ luz_rumo={
 "type": "vec3",
 "value": Vector3(-0.502, 0.803, 0.321)
 }
+luz_rumo_da_sombra={
+"type": "vec3",
+"value": Vector3(-0.502, 0.803, 0.321)
+}
 luz_chao={
 "type": "vec3",
 "value": Vector3(0.683, 0.698, 0.784)

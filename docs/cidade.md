@@ -89,7 +89,7 @@ Quase nada aqui tem `_process()`: quem não é chamado por `avancar()` fica para
 1. `progresso.gd`: chaves novas em `cidade` e as funções da regra: um `pode_...()` e uma ação que devolve `bool` e chama `gravar()`. Se o assunto se renova, limpe em `fechar_partida()` e sorteie em `visitar()`. Valide a leitura em `_ler()`.
 2. `passeio.gd`: no fim de `enum Quem`, de `LUGARES` e da lista de `_ready()`, na mesma ordem, e some 1 em `AMIGOS`, que é onde a lista passa para `Amigos.GENTE`. O construtor é `Vizinho.new(nome, ícone, modelo, cores)`. `_barraca()` é opcional e fica atrás do dono.
 3. `tem_novidade()` e `_assunto()`: um ramo do `match` para ele. Sem ramo, ele responde como o Caio, que é o caso final das duas funções.
-4. Nome no mapa e espaço livre na quadra: `bairro.gd`. Seta, minimapa e bloqueio saem sozinhos da lista.
+4. Nome no mapa e espaço livre na quadra: `bairro.gd`. Seta, minimapa e bloqueio saem sozinhos da lista. A seta na beira da tela é uma só, a do vizinho mais perto com `tem_novidade()`; no minimapa, quem está fora do pedaço só aparece com novidade.
 5. Ícone SVG novo precisa de `mipmaps/generate=true` no `.import`.
 6. Teste em `_testar_passeio()` ou numa função como `_testar_skate_shop()`; o caminho livre até `LUGARES` já é conferido.
 

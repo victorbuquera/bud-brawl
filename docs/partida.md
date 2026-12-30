@@ -22,7 +22,7 @@ A partida é o jogo de ação: o Bud anda por uma arena de quadras, a horda corr
 | `efeitos.gd` | Ondas e leques no chão | `jogo.efeitos`, de qualquer script |
 | `fagulhas.gd` | Todas as partículas, num desenho só | `jogo.fagulhas`, de qualquer script |
 | `nevoa.gd` | Nuvens macias | `Socorro` e `Passeio` |
-| `luz.gd` | A cor da luz do mundo por hora e clima (`MANHA`, `TARDE`, `NOITE`, `CHUVA`, `SOLZAO`: lado do sol, lado escuro, rumo e força da sombra), os 4 postes mais perto e a sombra no chão (`projetar()`) | `Clima._escurecer()` e `_mostrar()`, `Passeio`, `Pecas`, `Jogador`, `Vizinho`, `Figurante` |
+| `luz.gd` | A cor da luz do mundo por hora e clima (`MANHA`, `TARDE`, `NOITE`, `CHUVA`, `SOLZAO`: lado do sol, lado escuro, rumo e força da sombra), o sol que anda com a hora só na cidade (`_andar_com_a_hora()`; na partida `pintar()` recebe hora negativa e a luz fica parada), os 4 postes mais perto e a sombra no chão (`projetar()`) | `Clima._escurecer()` e `_mostrar()`, `Passeio`, `Pecas`, `Jogador`, `Vizinho`, `Figurante` |
 | `malha.gd` | Constrói malhas por código e dá o material padrão, `Malha.material()` | Quase todo desenho do jogo |
 | `mapa.gd` | Chão, prédios, praças, carros e a lista `obstaculos` | `Principal.mapa`; usa `pecas.gd` |
 | `native/src/horda_nucleo.h`, `.cpp` | Regras da horda em C++ puro, sem Godot | `Horda` |

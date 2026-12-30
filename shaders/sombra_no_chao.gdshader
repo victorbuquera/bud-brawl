@@ -4,7 +4,7 @@ shader_type spatial;
 render_mode unshaded, blend_mul, depth_draw_never, cull_back, shadows_disabled;
 stencil_mode read, write, compare_not_equal, 1;
 
-global uniform vec3 luz_rumo;
+global uniform vec3 luz_rumo_da_sombra;
 global uniform vec3 luz_chao;
 // Altura do chão embaixo da peça.
 uniform float piso = 0.0;
@@ -31,7 +31,7 @@ float chao_em(vec2 p) {
 void vertex() {
 	vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	altura = p.y - chao_em(p.xz);
-	vec2 anda = luz_rumo.xz / luz_rumo.y;
+	vec2 anda = luz_rumo_da_sombra.xz / luz_rumo_da_sombra.y;
 	vec2 pe = p.xz - anda * clamp(altura, 0.0, teto);
 	// Na rampa, o ponto em que o raio toca o chão se acha chegando perto aos poucos.
 	if (onde_relevo.z > 0.0) {

@@ -115,11 +115,14 @@ func _escrever_ronda(area: Rect2, fonte: Font) -> void:
 		_escrever(fonte, Vector2(area.get_center().x, area.position.y + alto - 6), "Polícia passando!" if v.visible else "Polícia em " + Tela._tempo(ceili(v.falta)), 18 if inteiro else 13, Color("ff9aa4"))
 
 
-## Quem está fora do minimapa fica na beira, para o lado certo.
+## No minimapa, quem está fora do pedaço só aparece, na beira, se tiver novidade.
 func _marcar(area: Rect2, ponto: Vector3, icone: Texture2D, novidade: bool) -> void:
 	var r := 13.0 if inteiro else 10.0
 	var dentro := area.grow(-r - 2)
-	var p := na_tela(ponto).clamp(dentro.position, dentro.end)
+	var p := na_tela(ponto)
+	if not inteiro and not novidade and not area.has_point(p):
+		return
+	p = p.clamp(dentro.position, dentro.end)
 	draw_circle(p, r + 2, Tela.OURO if novidade else Tela.ESCURO, true, -1, true)
 	draw_circle(p, r, Color("3a2c55"), true, -1, true)
 	draw_texture_rect(icone, Rect2(p - Vector2.ONE * r * 0.8, Vector2.ONE * r * 1.6), false)

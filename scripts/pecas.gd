@@ -112,5 +112,5 @@ func _mostrar(malha: Mesh, material: Material) -> void:
 		sombra.material_override = Luz.sombra()
 		sombra.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# A sombra passa do pedaço dela.
-		sombra.extra_cull_margin = 4.0
+		sombra.extra_cull_margin = 7.0
 		add_child(sombra)
