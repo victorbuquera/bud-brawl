@@ -15,6 +15,16 @@ const JEITOS := {
 	2: "botão do Redemoinho, um corte em toda a volta.",
 	3: "botão da Queda da Brasa, um salto que finca o fininho no chão.",
 }
+## A espada é o modelo que Victor mandou.
+const MODELO := preload("res://modelos/arma/seda_espada.glb")
+const CORES_DO_MODELO := {
+	"Dark handle wrap": Color8(48, 29, 22), "Cannabis green": Color8(54, 143, 79),
+	"Paper seam": Color8(177, 145, 99), "Rolling paper": Color8(222, 199, 151),
+	"Ember orange": Color8(245, 91, 23), "Ember core": Color8(255, 184, 58),
+}
+const ESCALA_DO_MODELO := 2.2
+const GUARDA_NO_MODELO := 0.24
+const ALTURA_DA_GUARDA := 0.07
 ## Parte do combo que cada um dos três golpes toma.
 const PARTES: Array[float] = [0.27, 0.27, 0.46]
 const ABERTURA := 1.2
@@ -51,6 +61,7 @@ var _onde_brasa := Vector2.ZERO
 var _sacado := 0.0
 var _riscando := 0.0
 var _cortes := Cortes.new()
+static var _malha: ArrayMesh
 ## Cortes seguidos, para o contador, e quanto falta para ele zerar.
 var seguidos := 0
 var _zera := 0.0
@@ -359,25 +370,31 @@ func _mostrar(dt: float) -> void:
 	_cortes.avancar(dt, jogo.jogador.global_position)
 
 
-## De pé, com o cabo na origem: uma folha chata de seda, com o fio de aço de um
-## lado, a ponta em bisel e a brasa nela. A piteira segue lá, junto da guarda.
+## De pé, com o cabo na origem, no tamanho da mão do boneco.
 func malha_item() -> Mesh:
 	return malha()
 
 
+## Junta as peças do modelo numa malha só, com a cor em cada vértice, para o
+## celular desenhar de uma vez. O modelo vem deitado em Z, a ponta para a frente.
 static func malha() -> ArrayMesh:
+	if _malha != null:
+		return _malha
 	var m := Malha.new()
-	m.vara(Vector3(0, -0.24, 0), Vector3(0, 0.05, 0), 0.055, 0.055, 8, Color("3a2415"))
-	for y: float in [-0.17, -0.08]:
-		m.vara(Vector3(0, y, 0), Vector3(0, y + 0.035, 0), 0.062, 0.062, 8, Color("46c48a"))
-	m.caixa(Vector3(0, 0.07, 0), Vector3(0.36, 0.06, 0.12), Color("46c48a"))
-	m.vara(Vector3(0, 0.1, 0), Vector3(0, 0.34, 0), 0.06, 0.068, 8, Color("d9a860"))
-	var corpo := PackedVector2Array([Vector2(-0.07, 0.34), Vector2(0.07, 0.34), Vector2(0.115, 1.42), Vector2(-0.12, 1.66)])
-	m.prisma(corpo, -0.028, 0.028, Color("fbf6e6"), Color("cfc4a4"))
-	# O fio: uma tira de aço claro que passa do papel e fecha em ponta.
-	var fio := PackedVector2Array([Vector2(0.065, 0.36), Vector2(0.125, 0.4), Vector2(0.185, 1.5), Vector2(0.17, 1.94), Vector2(-0.12, 1.66), Vector2(0.11, 1.41)])
-	m.prisma(fio, -0.012, 0.012, Color("e8fbff"), Color("8fb8cc"))
-	m.vara(Vector3(-0.03, 0.4, 0.032), Vector3(0.05, 1.4, 0.032), 0.01, 0.012, 4, Color("d6c091"))
-	m.bola(Vector3(0.155, 1.86, 0), Vector3(0.05, 0.08, 0.04), 8, 4, Color("ff7a2f"))
-	m.bola(Vector3(0.158, 1.89, 0), Vector3(0.028, 0.04, 0.045), 6, 4, Color("ffd23f"))
-	return m.pronta()
+	var de_pe := Transform3D(Basis(Vector3.RIGHT, -PI / 2.0).scaled(Vector3.ONE * ESCALA_DO_MODELO), Vector3(0, ALTURA_DA_GUARDA - GUARDA_NO_MODELO * ESCALA_DO_MODELO, 0))
+	var cena := MODELO.instantiate()
+	for peca: MeshInstance3D in cena.find_children("*", "MeshInstance3D", true, false):
+		var onde := de_pe * peca.transform
+		for s in peca.mesh.get_surface_count():
+			var cor: Color = CORES_DO_MODELO.get(peca.mesh.surface_get_material(s).resource_name, Color.WHITE)
+			var dados := peca.mesh.surface_get_arrays(s)
+			var pontos: PackedVector3Array = dados[Mesh.ARRAY_VERTEX]
+			var ordem: PackedInt32Array = dados[Mesh.ARRAY_INDEX]
+			for t in range(0, ordem.size(), 3):
+				var a := onde * pontos[ordem[t]]
+				var b := onde * pontos[ordem[t + 1]]
+				var c := onde * pontos[ordem[t + 2]]
+				m.triangulo(a, b, c, (c - a).cross(b - a), cor)
+	cena.free()
+	_malha = m.pronta()
+	return _malha
