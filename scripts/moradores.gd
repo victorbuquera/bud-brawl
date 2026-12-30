@@ -58,9 +58,9 @@ const RELACOES: Array[Array] = [
 const FORA := Vector3.ZERO
 const PONTOS := {
 	"cida": [Vector3(-10.6, 0, 33.6), Vector3(7.4, 0, -26.6), FORA],
-	"tiao": [Vector3(6.6, 0, 50.4), Vector3(6.6, 0, 50.4), Vector3(-10.6, 0, -31.5)],
+	"tiao": [Vector3(6.6, 0, 50.4), Vector3(6.6, 0, 50.4), Vector3(-13.8, 0, -30.8)],
 	"nina": [FORA, Vector3(-13.6, 0, 13.6), Vector3(-13.6, 0, 13.6)],
-	"arlindo": [Vector3(-12.8, 0, -31.6), Vector3(-12.8, 0, -31.6), Vector3(-12.8, 0, -31.6)],
+	"arlindo": [Vector3(-7.2, 0, -32.6), Vector3(-7.2, 0, -32.6), Vector3(-7.2, 0, -32.6)],
 	"duda": [FORA, FORA, Vector3(-12.2, 0, 14.0)],
 	"osvaldo": [Vector3(32.8, 0, -10.4), Vector3(-9.2, 0, 33.6), Vector3(-6.9, 0, -28.4)],
 }
@@ -69,9 +69,9 @@ const PONTOS := {
 ## Para onde vão, à noite, os vizinhos que já moravam na cidade. De dia ficam
 ## onde sempre estiveram. Seu Tonho joga xadrez no bar.
 const NOITE := {
-	"ze": Vector3(-10.5, 0, -29.0),
+	"ze": Vector3(-13.6, 0, -27.8),
 	"caio": FORA,
-	"tonho": Vector3(-8.4, 0, -30.9),
+	"tonho": Vector3(-7.7, 0, -30.6),
 	"lila": Vector3(-7.0, 0, 13.6),
 }
 ## Em cima de qual mesa do bar fica o tabuleiro.

@@ -17,10 +17,17 @@ const ESTEIOS: Array[Vector3] = [Vector3(-4.0, 0, -3.8), Vector3(4.0, 0, -3.8), 
 const COBERTO := Rect2(-4.3, -4.1, 8.6, 8.3)
 const PERTO := 0.9
 const ENTRE_FALAS := 4.5
+## Onde fica a poltrona do Seu Arlindo, do meio do bar, e onde ele compra o jornal.
+const POLTRONA := Vector3(2.8, 0, -2.6)
+## A poltrona fica de três quartos para o salão.
+const VIRADO := -0.55
+const NA_BANCA := Vector3(29.4, 0, -29.6)
+## Até esta hora da manhã ele ainda está na banca.
+const CEDO := 15.0
 ## Onde cada um se abriga, do meio do bar. Os três primeiros são dos `vizinhos`.
 const ABRIGO := {
-	"tonho": Vector3(1.6, 0, -0.9), "ze": Vector3(-0.5, 0, 1.0), "cida": Vector3(0.5, 0, 1.7), "jurema": Vector3(2.4, 0, 3.6),
-	"arlindo": Vector3(-2.8, 0, -1.6), "tiao": Vector3(-0.6, 0, -1.5), "osvaldo": Vector3(3.1, 0, 1.6),
+	"tonho": Vector3(2.3, 0, -0.6), "ze": Vector3(-3.6, 0, 2.2), "cida": Vector3(0.5, 0, 1.7), "jurema": Vector3(2.4, 0, 3.6),
+	"arlindo": POLTRONA, "tiao": Vector3(-3.8, 0, -0.8), "osvaldo": Vector3(3.1, 0, 1.6),
 }
 ## Quem corre até aqui; de mais longe, só aparece já abrigado.
 const CORRE_DE := 16.0
@@ -41,7 +48,7 @@ const NO_TEMPORAL: Array[Array] = [
 	[["tonho", "Em trinta anos de ônibus nunca vi um tempo desses."]],
 	[["tiao", "Peixe adora esse tempo. Eu é que não."]],
 ]
-const NOMES := { "tonho": "Seu Tonho", "ze": "Zé Bota", "arlindo": "Seu Arlindo", "tiao": "Tião", "osvaldo": "Professor Osvaldo" }
+const NOMES := { "beto": "Beto", "rose": "Rose", "tonho": "Seu Tonho", "ze": "Zé Bota", "arlindo": "Seu Arlindo", "tiao": "Tião", "osvaldo": "Professor Osvaldo" }
 
 var passeio: Passeio
 var _telhado := MeshInstance3D.new()
@@ -52,6 +59,14 @@ var _xicara := MeshInstance3D.new()
 ## Em cima da beirada da frente; some junto com o telhado.
 var _letreiro := Label3D.new()
 var _xicara_falta := 0.0
+var _pastel := MeshInstance3D.new()
+var equipe := EquipeDoBar.new()
+## O Seu Arlindo sentado, com o mesmo corpo que senta nos bancos, e o jornal
+## aberto nas mãos dele.
+var _leitor := Boneco.new()
+var _jornal := MeshInstance3D.new()
+var _na_banca := false
+var _sentou := false
 ## A mesa em que o Bud está sentado, ou -1.
 var _mesa := -1
 var _de := Vector3.ZERO
@@ -104,6 +119,16 @@ func _init(dono: Passeio) -> void:
 	m.vara(Vector3(0, 0.02, 0), Vector3(0, 0.2, 0), 0.08, 0.11, 10, Color("f7f3ee"))
 	m.vara(Vector3(0, 0.19, 0), Vector3(0, 0.205, 0), 0.09, 0.09, 10, Color("5a3424"))
 	_xicara = _solto(m, Vector3.ZERO)
+	m = Malha.new()
+	m.vara(Vector3.ZERO, Vector3(0, 0.02, 0), 0.2, 0.2, 12, Color("f7f3ee"))
+	m.caixa(Vector3(0, 0.06, 0), Vector3(0.24, 0.07, 0.14), Color("e8a83a"))
+	_pastel = _solto(m, Vector3.ZERO)
+	add_child(equipe)
+	equipe.entregou.connect(_servir)
+	_jornal = _solto(_desenhar_jornal(), POLTRONA + Vector3(0, 1.04, 0.6).rotated(Vector3.UP, VIRADO))
+	# O lado das letras olha para ele, com o título na beirada mais longe.
+	_jornal.basis = (Basis(Vector3.UP, VIRADO) * Basis(Vector3.RIGHT, 1.12) * Basis(Vector3.UP, PI)).scaled(Vector3.ONE * 1.55)
+	_sentar_o_leitor()
 	for i in PECAS.size():
 		m = Malha.new()
 		var cor := Color("fff4ec") if i % 2 == 0 else Color("2b2636")
@@ -125,6 +150,53 @@ func _init(dono: Passeio) -> void:
 		else:
 			m.vara(Vector3(0, -0.14, 0), Vector3(0, 0.14, 0), 0.09, 0.13, 8, Color("ffd23f"))
 		_voando.append(_solto(m, Vector3.ZERO))
+
+
+func _sentar_o_leitor() -> void:
+	var material := Malha.material()
+	_leitor.montar(material)
+	var g: Dictionary = Moradores.GENTE.filter(func(q: Dictionary) -> bool: return q.chave == "arlindo")[0]
+	_leitor.vestir({ "chave": "arlindo_no_bar", "modelo": g.modelo, "cores": g.cores })
+	var bigode := BoneAttachment3D.new()
+	_leitor._esqueleto.add_child(bigode)
+	bigode.bone_name = "Head"
+	var no := MeshInstance3D.new()
+	no.mesh = Moradores.enfeite("arlindo")
+	no.material_override = Malha.material()
+	no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bigode.add_child(no)
+	_leitor.fuma = false
+	_leitor.guardar(true, true)
+	_leitor.sentar(true, true)
+	# As duas mãos nas bordas do jornal.
+	_leitor.brinca.maos = 1.0
+	_leitor.brinca.mao = Vector3(0.62, 1.4, 0.68)
+	# Recostado, para o rosto aparecer para a câmera de cima.
+	_leitor.brinca.deita = -0.45
+	_leitor.position = POLTRONA
+	_leitor.rotation.y = VIRADO
+	_leitor.hide()
+	add_child(_leitor)
+
+
+## Duas folhas abertas em V, com o título, uma foto e as colunas de letras.
+## Lê-se de +z, com o título em +y.
+static func _desenhar_jornal() -> Malha:
+	var m := Malha.new()
+	var tinta := Color("2b2636")
+	for lado: float in [-1.0, 1.0]:
+		m.transformacao = Transform3D(Basis(Vector3.UP, -lado * 0.3), Vector3(lado * 0.15, 0, 0))
+		m.caixa(Vector3.ZERO, Vector3(0.31, 0.44, 0.015), Color("f4efe2"))
+		m.caixa(Vector3(0, 0.16, 0.012), Vector3(0.27, 0.06, 0.008), tinta)
+		if lado < 0.0:
+			m.caixa(Vector3(0, 0.02, 0.012), Vector3(0.25, 0.15, 0.008), Color("8fa3b8"))
+		for i in 6:
+			var y := 0.09 - i * 0.05
+			if lado > 0.0 or y < -0.07:
+				for x: float in [-0.068, 0.068]:
+					m.caixa(Vector3(x, y, 0.012), Vector3(0.115, 0.018, 0.008), Color("8d8894"))
+	m.transformacao = Transform3D.IDENTITY
+	return m
 
 
 func _solto(m: Malha, onde: Vector3) -> MeshInstance3D:
@@ -194,6 +266,8 @@ func levantar() -> void:
 	var j := passeio.jogo.jogador
 	_mesa = -1
 	_xicara.hide()
+	_pastel.hide()
+	equipe.cancelar()
 	j.position = _de
 	j.sentar(false, true)
 	j.guardar(passeio.jogo.progresso.cidade.sem_estilingue)
@@ -206,10 +280,8 @@ func pedir_cafe() -> void:
 		return
 	passeio.mostrar_ouro()
 	passeio.jogo.sons.tocar("caixa")
-	_xicara.position = MESAS[_mesa] + Vector3(-0.4, 0.84, 0)
-	_xicara.show()
-	_xicara_falta = 20.0
-	_dizer("arlindo", "Passado agora. Cuidado que está quente.")
+	equipe.pedir("cafe", _mesa)
+	_dizer("beto", "Café sai na hora. Fofoca demora um pouco mais.")
 
 
 func pedir_pastel() -> void:
@@ -220,7 +292,19 @@ func pedir_pastel() -> void:
 		return
 	passeio.mostrar_ouro()
 	passeio.jogo.sons.tocar("caixa")
-	_dizer("arlindo", "Um pastel no capricho. Embrulhei para viagem.")
+	equipe.pedir("pastel", _mesa)
+	_dizer("rose", "Já vou! Uma mesa de cada vez.")
+
+
+## A garçonete chegou com o pedido.
+func _servir(o_que: String) -> void:
+	if not sentado():
+		return
+	var no := _xicara if o_que == "cafe" else _pastel
+	no.position = MESAS[_mesa] + Vector3(-0.4, 0.84, 0 if o_que == "cafe" else 0.25)
+	no.show()
+	_xicara_falta = 20.0
+	passeio.jogo.sons.tocar("pouso", 1.4, -6.0)
 
 
 func _sem_ouro() -> void:
@@ -284,6 +368,7 @@ func _no_bar(chave: String) -> bool:
 ## telhado. Quem está em casa continua em casa.
 func abrigar() -> void:
 	_correndo.clear()
+	_sentou = false
 	for chave: String in ABRIGO:
 		var v := _pessoa(chave)
 		var vinha: Vector3 = _estava.get(chave, v.position)
@@ -332,9 +417,16 @@ func avancar(dt: float) -> void:
 		if v.position == c.para:
 			v.correr(false)
 			_correndo.erase(c)
+	equipe.avancar(dt, _mesas_com_gente())
+	var pano := equipe.limpando_em()
+	if pano != Vector3.INF and randf() < dt * 5.0:
+		passeio.jogo.fagulhas.soltar(MEIO + pano + Vector3(randf_range(-0.4, 0.4), 0.9, randf_range(-0.4, 0.4)), Vector3(0, 0.5, 0), Color(1, 1, 1, 0.8), 0.08, 0.5, 0.0, 0.25)
+	_cuidar_do_arlindo()
+	_leitor.avancar(dt, 0.0, false)
 	_xicara_falta -= dt
-	if _xicara.visible and _xicara_falta <= 0.0:
+	if _xicara_falta <= 0.0:
 		_xicara.hide()
+		_pastel.hide()
 	elif _xicara.visible and randf() < dt * 4.0:
 		passeio.jogo.fagulhas.soltar(MEIO + _xicara.position + Vector3.UP * 0.25, Vector3(0, 0.6, 0), Color(1, 1, 1, 0.7), 0.09, 0.8, 0.0, 0.25)
 	if sentado():
@@ -344,6 +436,42 @@ func avancar(dt: float) -> void:
 		_cuidar_do_vento()
 	elif _temporal:
 		_cuidar_da_chuva(dt)
+
+
+func _mesas_com_gente() -> Array:
+	var tem := []
+	for i in MESAS.size():
+		if i == _mesa or ABRIGO.keys().any(func(chave: String) -> bool:
+			return chave != "arlindo" and _pessoa(chave).visible and _pessoa(chave).position.distance_to(MEIO + MESAS[i]) < 1.8):
+			tem.append(i)
+	return tem
+
+
+## De volta ao corpo de pé, para quando o passeio acaba.
+func _pessoa_parada() -> void:
+	if passeio.moradores.has("arlindo"):
+		passeio.moradores["arlindo"].esconder_corpo(false)
+
+
+## De manhã cedo ele busca o jornal na banca; no resto do tempo lê na poltrona.
+func _cuidar_do_arlindo() -> void:
+	var v := _pessoa("arlindo")
+	var clima := passeio.jogo.clima
+	var cedo := not _temporal and clima.parte() == Clima.Parte.MANHA and clima.hora < CEDO
+	var onde := NA_BANCA if cedo else MEIO + POLTRONA
+	if cedo != _na_banca or v.position.distance_to(onde) > 0.01 and not _correndo.any(func(c: Dictionary) -> bool: return c.quem == v):
+		_na_banca = cedo
+		_sentou = false
+		passeio._por(v, onde, _obstaculo("arlindo"))
+		passeio.jogo.horda.definir_obstaculos(passeio._paredes())
+	var lendo := not cedo and v.position.distance_to(MEIO + POLTRONA) < 0.01
+	v.parado = lendo
+	if not _sentou:
+		_sentou = true
+		EquipeDoBar._tocar(v, "Idle")
+	v.esconder_corpo(lendo)
+	_leitor.visible = lendo
+	_jornal.visible = lendo
 
 
 ## Perto do bar o telhado fica quase transparente. No temporal de chuva a luz pisca.
@@ -425,6 +553,11 @@ func _pagar(qual: String, quem: String, fala: String) -> void:
 func terminar() -> void:
 	levantar()
 	_temporal = false
+	_sentou = false
+	equipe.recomecar()
+	_jornal.hide()
+	_leitor.hide()
+	_pessoa_parada()
 	_conversa = []
 	_correndo.clear()
 	_estava.clear()
