@@ -1480,6 +1480,7 @@ func _testar_bairro(passeio: Passeio) -> void:
 	await _testar_noite(passeio)
 	await _testar_banquinho(passeio)
 	await _testar_parquinho(passeio)
+	_testar_brinquedos(passeio)
 	await _testar_pista(passeio)
 	await _testar_bowl(passeio)
 	await _testar_chao(passeio)
@@ -1740,6 +1741,16 @@ func _testar_parquinho(passeio: Passeio) -> void:
 		q._mover_os_balancos(1.0 / 60)
 		maior_tranco = maxf(maior_tranco, absf(q._vel[q._lugar] - antes))
 	verificar("%d impulsos no tempo levam ao alto, sem tranco (%.2f)" % [passagens, maior_tranco], q.vaivem(q._lugar) > 1.1 and maior_tranco < 0.25)
+	# Já no máximo e com impulso sobrando, ele tem de continuar indo e voltando.
+	var voltas := 0
+	for i in 60 * 20:
+		var antes := q._ang[q._lugar]
+		if not q._usou:
+			q._empurra = Parquinho.IMPULSO[2]
+			q._usou = true
+		q._mover_os_balancos(1.0 / 60)
+		voltas += int(antes * q._ang[q._lugar] < 0.0)
+	verificar("no alto ele não trava (%d passagens)" % voltas, voltas >= 12)
 	_por_no_balanco(q, 0.75, 1.0)
 	await _quadros_do_jogo()
 	await foto("parque_balanco")
@@ -1884,6 +1895,152 @@ func _testar_parquinho(passeio: Passeio) -> void:
 	q.terminar()
 	await _quadros_do_jogo()
 	verificar("nem o Mestre esperando", not q.ativo() and not q.mestre.visible and not q.mestre._painel.visible)
+
+
+## O que quebra um brinquedo: quadro lento, toque demais, hora errada. Aqui o
+## tempo é contado à mão, então não depende do FPS e passa depressa.
+func _testar_brinquedos(passeio: Passeio) -> void:
+	var j := jogo.jogador
+	var q := passeio.parquinho
+	var p := jogo.progresso
+	var meio := Parquinho.QUADRA
+	p.cidade.recorde_balanco = 0
+	p.cidade.recorde_gangorra = 0
+	p.cidade.ordem = 1
+	jogo.set_process(false)
+	# Balanço: um minuto e meio de impulsos, em cada assento e ritmo de quadro.
+	for assento in 2:
+		for quadros: int in [144, 60, 30, 10]:
+			j.position = meio + Vector3(1.1 if assento == 0 else 2.5, 0, -1.6)
+			_montar_no_brinquedo(q, Parquinho.Qual.BALANCO)
+			var dt := 1.0 / quadros
+			var parado := 0.0
+			var maior_parada := 0.0
+			var mais_alto := 0.0
+			var passagens := 0
+			for i in 90 * quadros:
+				var antes := q._ang[assento]
+				if not q._usou and q._desde < 0.05 + dt:
+					q.agir()
+				q.avancar(dt)
+				mais_alto = maxf(mais_alto, absf(q._ang[assento]))
+				passagens += int(antes * q._ang[assento] < 0.0)
+				parado = 0.0 if absf(q._ang[assento] - antes) > 0.02 * dt else parado + dt
+				maior_parada = maxf(maior_parada, parado)
+			verificar("balanço %d a %d quadros: vai ao alto e não trava (%d passagens, %.2f s parado)" % [assento + 1, quadros, passagens, maior_parada],
+				q._lugar == assento and mais_alto > 1.15 and mais_alto <= Parquinho.BALANCO_MAXIMO + 0.001 and passagens > 45 and maior_parada < 0.3)
+			q.outro()
+			_andar_ate_largar(q)
+	verificar("depois de todos os saltos ele está solto no chão", _solto(q))
+	# Saltar parado no ponto mais alto, dos dois lados, e bem embaixo.
+	for angulo: float in [-Parquinho.BALANCO_MAXIMO, 0.0, Parquinho.BALANCO_MAXIMO]:
+		j.position = meio + Vector3(1.1, 0, -1.6)
+		_montar_no_brinquedo(q, Parquinho.Qual.BALANCO)
+		_por_no_balanco(q, angulo, 0.0)
+		q._balancar(j, 0.0)
+		q.outro()
+		_andar_ate_largar(q)
+		verificar("saltar parado em %.1f também cai de pé" % angulo, _solto(q))
+	# Escorregador: de qualquer lado ele acha a escada.
+	for de: Vector3 in [Vector3(-3.4, 0, -1.0), Vector3(-1.0, 0, -1.0), Vector3(-2.2, 0, 0.9), Vector3(-2.2, 0, -4.1), Vector3(-3.4, 0, -4.0)]:
+		j.position = meio + de
+		q.brincar(Parquinho.Qual.ESCORREGADOR)
+		var escalou := false
+		var tempo := 0.0
+		while q.ativo() and tempo < 12.0:
+			q.avancar(1.0 / 60)
+			tempo += 1.0 / 60
+			escalou = escalou or j._corpo.brinca.sobe > 0.0
+		verificar("escorregar saindo de (%.1f, %.1f) termina em %.1f s" % [de.x, de.z, tempo], escalou and _solto(q))
+	# Gangorra: a música sem nenhum acerto.
+	j.position = meio + Vector3(0.2, 0, 2.7)
+	_montar_no_brinquedo(q, Parquinho.Qual.GANGORRA)
+	p.cidade.recorde_gangorra = 70
+	q.agir()
+	var espera := q.ritmo.batida
+	jogo.menu_som.visible = true
+	for i in 30:
+		q.avancar(1.0 / 60)
+	verificar("com o menu aberto a música espera", is_equal_approx(q.ritmo.batida, espera))
+	jogo.menu_som.visible = false
+	for i in 60 * 60:
+		if not q.ritmo.tocando:
+			break
+		q.avancar(1.0 / 60)
+	verificar("música sem acerto acaba e não apaga o recorde", not q.ritmo.tocando and q.fase == Parquinho.Fase.BRINCANDO and p.cidade.recorde_gangorra == 70)
+	# Toque sem parar nas duas pistas não pode render nota boa.
+	q.agir()
+	for i in 60 * 60:
+		if not q.ritmo.tocando:
+			break
+		q.ritmo.tocar(i % 2)
+		q.avancar(1.0 / 60)
+	verificar("tocar sem parar não vale Show da dupla", p.cidade.recorde_gangorra < Ritmo.PARA_TRES)
+	q.outro()
+	_andar_ate_largar(q)
+	verificar("e a gangorra solta os dois", _solto(q) and not (passeio.figurantes[0] as Cachorro).carona)
+	# Todos os botões ao mesmo tempo, em todos os brinquedos.
+	for qual in 4:
+		j.position = meio + [Vector3(-1.1, 0, -1.0), Vector3(1.8, 0, -1.6), Vector3(0.2, 0, 2.7), Vector3(-2.5, 0, 4.0)][qual]
+		q.brincar(qual)
+		for i in 60 * 3:
+			q.agir()
+			q.outro()
+			q.brincar((qual + 1) % 4)
+			q.avancar(1.0 / 60)
+		for i in 60 * 20:
+			if not q.ativo():
+				break
+			q.largar()
+			q.avancar(1.0 / 60)
+		verificar("apertar tudo em %s não prende ninguém" % Parquinho.CONVITES[qual], _solto(q))
+	_testar_contas_do_ritmo()
+	# O que fica guardado volta igual do arquivo.
+	const ARQUIVO := "user://teste_parquinho.json"
+	var guarda := Progresso.new(ARQUIVO)
+	guarda.cidade.recorde_gangorra = 87
+	guarda.cidade.recorde_balanco = 51
+	guarda.cidade.ordem = 1
+	guarda.gravar()
+	var volta := Progresso.new(ARQUIVO)
+	verificar("recordes e a escolha da Ordem ficam gravados", volta.cidade.recorde_gangorra == 87 and volta.cidade.recorde_balanco == 51 and volta.cidade.ordem == 1)
+	DirAccess.remove_absolute(ARQUIVO)
+	jogo.set_process(true)
+
+
+func _testar_contas_do_ritmo() -> void:
+	verificar("no ponto é perfeito, perto é bom, longe é nada", Ritmo.julgar(0.0) == 1.0 and Ritmo.julgar(-Ritmo.NO_PONTO * 0.9) == 1.0 and Ritmo.julgar(Ritmo.QUASE * 0.9) == 0.6 and Ritmo.julgar(Ritmo.QUASE * 1.1) == 0.0)
+	verificar("as estrelas seguem a porcentagem", Ritmo.estrelas(100) == 3 and Ritmo.estrelas(Ritmo.PARA_TRES - 1) == 2 and Ritmo.estrelas(0) == 1)
+	var notas := Ritmo.compor()
+	var por_lado := [0, 0]
+	var em_ordem := true
+	for i in notas.size():
+		por_lado[notas[i].pista] += 1
+		em_ordem = em_ordem and (i == 0 or notas[i].batida >= notas[i - 1].batida)
+	verificar("a música tem nota para os dois, em ordem (%d e %d)" % por_lado, em_ordem and por_lado[0] > 10 and por_lado[1] > 10)
+
+
+func _montar_no_brinquedo(q: Parquinho, qual: Parquinho.Qual) -> void:
+	q.brincar(qual)
+	for i in 60 * 8:
+		if q.fase == Parquinho.Fase.BRINCANDO:
+			return
+		q.avancar(1.0 / 60)
+
+
+## Pula a conversa do Mestre, se o salto o chamar.
+func _andar_ate_largar(q: Parquinho) -> void:
+	for i in 60 * 15:
+		if not q.ativo():
+			return
+		if q.em_cena():
+			q.agir()
+		q.avancar(1.0 / 60)
+
+
+func _solto(q: Parquinho) -> bool:
+	var j := jogo.jogador
+	return not q.ativo() and j.position.y == 0.0 and j.rotation.x == 0.0 and not j._corpo.sentado and not q.ritmo.visible and not q.mestre.visible and jogo.horda.afastar(j.plano(), Jogador.RAIO).distance_to(j.plano()) < 0.05
 
 
 ## Espera jogando até acontecer, com um limite para não travar a rodada.

@@ -618,11 +618,15 @@ func _mover_os_balancos(dt: float) -> void:
 				_vel[i] += agora * (1.0 if _vel[i] >= 0.0 else -1.0)
 			var vento := 0.0 if meu else 0.1 * sin(_idade * 1.3 + i * 2.0)
 			_vel[i] += (vento - PESO / CORRENTE * sin(_ang[i]) - _vel[i] * (0.03 if meu else 0.5)) * h
-			if meu and vaivem(i) > BALANCO_MAXIMO:
+			if meu and absf(_ang[i]) < BALANCO_MAXIMO and vaivem(i) > BALANCO_MAXIMO:
 				var cabe := 2.0 * PESO / CORRENTE * maxf(0.0, cos(_ang[i]) - cos(BALANCO_MAXIMO))
 				_vel[i] = signf(_vel[i]) * sqrt(cabe)
 			var antes := _ang[i]
 			_ang[i] += _vel[i] * h
+			if meu and absf(_ang[i]) > BALANCO_MAXIMO:
+				# Chegou no limite: para um instante e a queda o traz de volta.
+				_ang[i] = signf(_ang[i]) * BALANCO_MAXIMO
+				_vel[i] = 0.0
 			if meu:
 				_desde += h
 				if antes * _ang[i] <= 0.0 and antes != _ang[i]:

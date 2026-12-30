@@ -20,6 +20,8 @@ try {
         if ($LASTEXITCODE) { throw "C++ do Android falhou ($alvo)" }
     }
     New-Item -ItemType Directory -Force exportado\pc, exportado\android | Out-Null
+    & $godot --headless --path . --import
+    if ($LASTEXITCODE) { throw 'importação falhou' }
     & $godot --headless --path . --export-release Windows exportado/pc/BudBrawl.exe
     if ($LASTEXITCODE) { throw 'exportação do Windows falhou' }
     if (-not $Android) { return }

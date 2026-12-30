@@ -11,6 +11,10 @@ Como gerar o `BudBrawl.exe` e o `BudBrawl.apk`. Feito para o computador em que o
 
 Exporte sempre nessas pastas. `pc-novo`, `pc-proxima` e `windows` são versões velhas. A pasta `exportado/` não vai para o GitHub.
 
+## Só a versão de PC, com dois cliques
+
+Feche o jogo e abra `Gerar versao de PC.bat`, na pasta do projeto. Ele chama o `exportar.ps1`, que compila o C++ e gera `exportado/pc/`; a janela fica aberta no fim com o resultado. Leva a pasta como está, com o que ainda não foi salvo no Git.
+
 ## Antes de começar
 
 1. **Escolha a versão.** O normal é a última salva no Git (`HEAD`). O roteiro abaixo exporta uma cópia limpa dela, então mudanças pela metade na pasta não entram no jogo.
