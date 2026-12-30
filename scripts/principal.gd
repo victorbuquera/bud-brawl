@@ -1019,6 +1019,7 @@ func _process(dt: float) -> void:
 	var primeiro := _ultimo_quadro == 0
 	_ultimo_quadro = agora
 	musica.baixinho = not menu_som.visible and (pausado or acabou or not opcoes.is_empty() or tela.loja.visible or passeio.ouvindo_violao())
+	musica.calada = passeio.tocando_na_gangorra()
 	if tela.loja.visible or pausado:
 		controle.soltar()
 		return

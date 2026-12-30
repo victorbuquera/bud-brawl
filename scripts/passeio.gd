@@ -635,6 +635,10 @@ func ouvindo_violao() -> bool:
 	return visible and piquenique != null and piquenique.ouvindo()
 
 
+func tocando_na_gangorra() -> bool:
+	return visible and parquinho != null and parquinho.ritmo != null and parquinho.ritmo.tocando
+
+
 func na_cesta() -> bool:
 	return cesta.andando()
 

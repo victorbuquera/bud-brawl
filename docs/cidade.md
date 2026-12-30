@@ -24,7 +24,7 @@ Tudo em `scripts/`.
 | `piquenique.gd` | Conversas da turma e eventos (violão, risada, formigas) | `_chamar_a_turma()` |
 | `banquinho.gd` | Sentar no banco, fumar e passar o tempo | `Passeio._montar_tela()` |
 | `parquinho.gd` | Escorregador, balanço, gangorra e amarelinha: as partes que se mexem, as brincadeiras e o salto que chama o Mestre | `Passeio._montar_tela()`; as malhas em `_montar_bairro()` |
-| `ritmo.gd` | Pista de notas: o jogo de ritmo da gangorra e a hora do impulso no balanço | `Parquinho.montar()`; a música é `MUSICA` e `MELODIA` |
+| `ritmo.gd` | Pista de notas: o jogo de ritmo da gangorra e a hora do impulso no balanço | `Parquinho.montar()`; as notas são `MUSICA` e `ACORDES`; o som é `Ritmo.cancao`, de `cancao.gd` |
 | `mestre.gd` | Mestre da Brisa: figura, símbolo da Ordem (`simbolo()`), falas e cena. Guarda em `cidade.ordem` | `Parquinho.montar()`; a hora dele é de `Parquinho._encontrar_o_mestre()` |
 | `oculos.gd` | Óculos escuros: estilos, desenho no rosto e o olho no alto da tela | `Passeio._montar_tela()` (`_olho`); `desenhar()` em `Boneco.por_oculos()` |
 | `pescaria.gd` | Minigame da pesca e as tabelas de peixes, varas e iscas | `_montar_tela()` |

@@ -14,12 +14,14 @@ A tela é tudo o que é 2D por cima da partida: placar, armas, poderes, avisos, 
 | `medidor.gd` | Média de FPS e do 1% pior, em janela fixa | `Principal.medidor`; aparece no modo teste |
 | `sons.gd` | Classe `Sons`: `TABELA`, `tocar()`, canais e opções de volume | `Principal.sons` |
 | `musica.gd` | Duas faixas juntas: calma sempre, tensa por cima no aperto | `Principal.musica` |
+| `cancao.gd` | Música da gangorra: quatro faixas que entram com o embalo, abafa no erro e puxa a pista de notas para o que se ouve | `Ritmo.cancao` |
 | `rolagem.gd` | Roda do skate: um som contínuo por chão | `Passeio.rolagem` |
 | `chuvarada.gd` | Chuva: chiado, pancada e gotas | `Clima.chuvarada` |
 | `ventania.gd` | Vento contínuo com rajadas sorteadas | `Clima.ventania` |
 | `sons/gerar.py` | Gera os efeitos por conta matemática | À mão |
 | `sons/misturar.gd` | Troca alguns por gravações de um pacote externo | À mão |
 | `sons/musica.py` | Gera `musica_calma.wav` e `musica_tensa.wav` | À mão |
+| `sons/musica.py gangorra` | Gera as quatro faixas `gangorra_*.wav` | À mão |
 | `icones/*.svg` e `.svg.import` | Ícones e como o Godot os converte | `preload` nos scripts |
 
 O violão do piquenique tem tocador próprio em `piquenique.gd`.
@@ -86,6 +88,8 @@ A repetição é ligada no código (`loop_mode` e `loop_end`), sobre uma cópia 
 **Chão novo:** o nome sai de `Bairro.chao_em()` ou `passo_em()`. Precisa de `pisada_<nome>` em `TABELA` e, se o skate passa ali, de `rolar_<nome>.wav` e da chave em `Rolagem.VOLUME`.
 
 **Música:** mude `sons/musica.py`, que gera as duas faixas. Elas precisam ter a mesma duração (`TOTAL`), porque tocam sincronizadas.
+
+**Música da gangorra:** `gangorra()` em `sons/musica.py`. O andamento (90), a contagem, os 12 compassos e os acordes têm de bater com `COMPASSO`, `CONTAGEM`, `MUSICA` e `ACORDES` de `ritmo.gd`. Enquanto ela toca, `musica.calada` some com a música do jogo.
 
 ### Ícone novo (modelo: `folha.svg`)
 1. `icones/<nome>.svg` com `width`, `height` e `viewBox` de 128. Contorno `#21182f`, formas grandes, sem texto.

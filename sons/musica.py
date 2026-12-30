@@ -1,5 +1,6 @@
-"""Gera a música do jogo, em duas faixas que tocam juntas: py -3 -I sons/musica.py"""
-import math, os, random, struct, wave
+"""Gera a música do jogo, em duas faixas que tocam juntas: py -3 -I sons/musica.py
+Com "gangorra" no fim, gera só as quatro faixas do minijogo da gangorra."""
+import math, os, random, struct, sys, wave
 
 TAXA = 22050
 BPM = 80
@@ -118,9 +119,10 @@ def tensa():
     return f
 
 
-def gravar(nome, f):
-    f = [math.tanh(v * 0.8) for v in f]
-    pico = max(map(abs, f))
+def gravar(nome, f, pico=None):
+    if not pico:
+        f = [math.tanh(v * 0.8) for v in f]
+        pico = max(map(abs, f))
     with wave.open(os.path.join(AQUI, nome + ".wav"), "wb") as w:
         w.setnchannels(1)
         w.setsampwidth(2)
@@ -129,5 +131,63 @@ def gravar(nome, f):
     print("%s %.1f s, %.1f dB" % (nome, len(f) / TAXA, 20 * math.log10(math.sqrt(sum((v / pico * 0.89) ** 2 for v in f) / len(f)))))
 
 
-gravar("musica_calma", calma())
-gravar("musica_tensa", tensa())
+def gangorra():
+    """O mesmo reggae a 90 batidas por minuto: 4 de contagem, 12 compassos e o acorde final."""
+    global BATIDA, TOTAL
+    BATIDA = 60 / 90
+    TOTAL = int(58 * BATIDA * TAXA)
+    acordes = ACORDES + [ACORDES[4], ACORDES[5], ACORDES[0], ACORDES[0]]
+    raizes = RAIZES + [41, 43, 33, 33]
+    base, guitarra, teclas, melodia = ([0.0] * TOTAL for _ in range(4))
+    estalo = som(0.09, lambda t: math.sin(math.tau * 1700 * t) + math.sin(math.tau * 820 * t), 0.001, 45)
+    prato, aberto = chiado(0.05, 70, True), chiado(0.2, 16, True)
+
+    def baixo(tempo, dura, n):
+        fr = nota(n)
+        por(base, suingado(tempo), som(dura * BATIDA, lambda t: math.sin(math.tau * fr * t) + 0.35 * math.sin(math.tau * 2 * fr * t) + 0.12 * math.sin(math.tau * 3 * fr * t), 0.008, 1.6, 700), 0.62)
+
+    def acorde(tempo, c, dura=0.17, queda=14):
+        for n in acordes[c]:
+            fr = nota(n)
+            por(guitarra, suingado(tempo), som(dura, lambda t: serra(fr, t) + serra(fr * 1.004, t), 0.003, queda, 1500), 0.32)
+
+    for k in range(4):
+        por(base, k * BATIDA, estalo, 0.4)
+    for c in range(12):
+        comeco = 4 + c * 4
+        for tempo in (1, 3):
+            acorde(comeco + tempo, c)
+        for tempo in (0.5, 1.5, 2.5, 3.5):
+            for n in acordes[c][:3]:
+                por(teclas, suingado(comeco + tempo), som(0.16, orgao(nota(n)), 0.01, 8, 1100), 0.24)
+        # Um bumbo em cada vez que a gangorra bate no chão.
+        for tempo in (0, 2):
+            por(base, suingado(comeco + tempo), bumbo(), 0.95)
+        por(base, suingado(comeco + 2), estalo, 0.22)
+        for k in range(8):
+            por(base, suingado(comeco + k / 2), aberto if k == 7 else prato, 0.05 if k % 2 else 0.08)
+        for quando, dura, sobe in BAIXOS[c % 2]:
+            baixo(comeco + quando, dura, raizes[c] + sobe)
+    por(base, 52 * BATIDA, bumbo(), 0.95)
+    baixo(52, 3, 33)
+    acorde(52, 0, 1.6, 2)
+    # A melodia do jogo nos oito primeiros compassos; nos quatro últimos, a segunda metade dela.
+    for quando, dura, n in MELODIA + [(q + 16, d, n) for q, d, n in MELODIA if q < 28] + [(44, 0.5, 72), (44.5, 0.5, 74), (45, 2.5, 76)]:
+        if quando >= 48:
+            continue
+        fr = nota(n)
+        s = som(dura * BATIDA, lambda t: math.tanh(1.6 * math.sin(math.tau * fr * t + 0.12 * math.sin(math.tau * 5.2 * t) * min(1, t * 3))), 0.03, 1.0, 1800)
+        for eco in range(3):
+            por(melodia, suingado(4 + quando) + eco * BATIDA * 0.75, s, 0.34 * 0.42 ** eco)
+    return { "base": base, "guitarra": guitarra, "orgao": teclas, "melodia": melodia }
+
+
+if "gangorra" in sys.argv:
+    faixas = gangorra()
+    # Um volume só para as quatro, medido com todas juntas.
+    pico = max(abs(sum(v)) for v in zip(*faixas.values()))
+    for nome, f in faixas.items():
+        gravar("gangorra_" + nome, f, pico)
+else:
+    gravar("musica_calma", calma())
+    gravar("musica_tensa", tensa())

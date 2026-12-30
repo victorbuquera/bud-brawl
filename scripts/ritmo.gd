@@ -6,8 +6,6 @@ extends Control
 
 ## `nota` vai de 0 (errou) a 1 (na mosca).
 signal tocou(pista: int, nota: float, tom: float)
-## Tocou sem nota nenhuma por perto.
-signal tocou_a_toa(pista: int)
 signal acabou
 
 enum Lado { BUD, CARAMELO }
@@ -15,9 +13,10 @@ enum Lado { BUD, CARAMELO }
 ## Erro em segundos: até aqui é perfeito e até aqui ainda vale.
 const NO_PONTO := 0.075
 const QUASE := 0.15
-## Batidas por minuto, do começo ao fim: a música acelera.
-const DEVAGAR := 92.0
-const DEPRESSA := 128.0
+## Batidas por segundo: 90 por minuto, o andamento da Cancao.
+const COMPASSO := 1.5
+## A colcheia atrasa um pouco, no suingue do reggae da faixa.
+const SUINGUE := 0.6
 ## Batidas de contagem antes da primeira nota.
 const CONTAGEM := 4
 ## Quantos segundos antes a nota aparece lá no fundo.
@@ -26,15 +25,23 @@ const PARA_TRES := 85
 const PARA_DUAS := 60
 
 ## Cada compasso tem quatro batidas em oito pedaços: B é a pista do Bud, C a do
-## Caramelo e 2 as duas juntas. O Bud bate no chão nas batidas pares e o
-## Caramelo nas ímpares, junto com a gangorra.
+## Caramelo e 2 as duas juntas. O Bud bate no chão no primeiro tempo e o
+## Caramelo no terceiro, junto com a gangorra; as do meio dão impulso.
 const MUSICA: Array[String] = [
-	"B...B...", "B...B...", "B.C.B.C.", "B.C.B.C.",
-	"B.C.BBC.", "B.C.B.C.", "B.CCB.C.", "B.C.B.2.",
-	"BBC.BBC.", "B.CCB.CC", "BBC.B.CC", "B.C.2.2.",
+	"B...C...", "B...C...", "B.B.C...", "B.B.C.C.",
+	"B.B.C.C.", "B.BBC.C.", "B.B.C.CC", "B.BBC.C.",
+	"B.BBC.CC", "B.CBC.BC", "B.BBC.CC", "2.B.2.C.",
 ]
-## A melodia, em semitons, uma nota atrás da outra.
-const MELODIA: Array[int] = [0, 4, 7, 4, 9, 7, 4, 2, 0, 4, 7, 12, 9, 7, 4, 7, 5, 9, 12, 9, 7, 4, 2, 4, 5, 4, 2, 7, 4, 2, 0, 12]
+## O acorde de cada compasso, em semitons a partir da nota do som "gema" (mi), igual
+## ao de `sons/musica.py`: o que se toca entra na harmonia.
+const AM: Array[int] = [-7, 0, -4, 3]
+const DM: Array[int] = [-2, 5, 1, 8]
+const FA: Array[int] = [-4, 5, 1, 8]
+const SOL: Array[int] = [-5, -2, 1, 3]
+const MI: Array[int] = [-8, -5, 0, 4]
+const ACORDES: Array[Array] = [AM, AM, DM, DM, FA, SOL, AM, MI, FA, SOL, AM, AM]
+## Os tons do balanço, em semitons, um atrás do outro.
+const MELODIA: Array[int] = [0, 4, 7, 4, 9, 7, 4, 2, 0, 4, 7, 12]
 const CORES: Array[Color] = [Color("35d6c0"), Color("ff9d3c")]
 const TECLAS: Array[Array] = [[KEY_A, KEY_LEFT], [KEY_D, KEY_RIGHT]]
 
@@ -43,6 +50,7 @@ var pistas := 2
 ## Em quantos segundos chegam as próximas notas da pista única.
 var chegam: Array[float] = []
 var tocando := false
+var cancao := Cancao.new()
 ## A batida de agora; negativa é a contagem.
 var batida := 0.0
 var seguidas := 0
@@ -70,6 +78,7 @@ func _init(tema: Theme, ao_sair: Callable) -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hide()
+	add_child(cancao)
 	_sair = Loja._botao("Parar", ao_sair)
 	_sair.size = Vector2(118, 52)
 	add_child(_sair)
@@ -78,20 +87,23 @@ func _init(tema: Theme, ao_sair: Callable) -> void:
 static func compor() -> Array[Dictionary]:
 	var notas: Array[Dictionary] = []
 	for c in MUSICA.size():
+		var neste := 0
 		for i in 8:
 			var o_que := MUSICA[c][i]
 			for lado in 2:
 				if o_que == "2" or o_que == "BC"[lado]:
-					notas.append({ "batida": c * 4 + i * 0.5, "pista": lado, "tom": pow(2.0, MELODIA[notas.size() % MELODIA.size()] / 12.0), "nota": -1.0 })
+					notas.append({ "batida": c * 4 + i / 2 + (SUINGUE if i % 2 else 0.0), "pista": lado, "tom": pow(2.0, ACORDES[c][neste % 4] / 12.0), "nota": -1.0 })
+					neste += 1
 	return notas
 
 
 func comecar_musica() -> void:
 	pistas = 2
 	_notas = compor()
-	_fim = MUSICA.size() * 4.0 + 1.0
+	_fim = MUSICA.size() * 4.0 + 3.0
 	batida = -float(CONTAGEM)
 	tocando = true
+	cancao.comecar()
 	_zerar()
 	_sair.show()
 	show()
@@ -124,11 +136,8 @@ func explicar(texto: String, segundos := 5.0) -> void:
 
 func terminar() -> void:
 	tocando = false
+	cancao.parar()
 	hide()
-
-
-func compasso() -> float:
-	return lerpf(DEVAGAR, DEPRESSA, clampf(batida / (MUSICA.size() * 4.0), 0.0, 1.0)) / 60.0
 
 
 ## De 0 a 100.
@@ -139,11 +148,6 @@ func acerto() -> int:
 	for n in _notas:
 		soma += maxf(0.0, n.nota)
 	return roundi(soma * 100.0 / _notas.size())
-
-
-## Quantas notas a música tem numa pista.
-func quantas(pista: int) -> int:
-	return _notas.filter(func(n: Dictionary) -> bool: return n.pista == pista).size()
 
 
 static func estrelas(quanto: int) -> int:
@@ -166,9 +170,10 @@ func avancar(dt: float) -> void:
 		if _marcas[i].idade > 0.4:
 			_marcas.remove_at(i)
 	if tocando:
-		batida += compasso() * dt
+		batida += COMPASSO * dt
+		batida += cancao.acertar(batida + CONTAGEM, dt)
 		for n in _notas:
-			if n.nota < 0.0 and (batida - n.batida) / compasso() > QUASE:
+			if n.nota < 0.0 and (batida - n.batida) / COMPASSO > QUASE:
 				n.nota = 0.0
 				dizer(0.0, n.pista)
 				tocou.emit(n.pista, 0.0, n.tom)
@@ -187,7 +192,7 @@ func tocar(pista: int) -> void:
 	var qual := {}
 	var erro := QUASE
 	for n in _notas:
-		var e: float = absf(n.batida - batida) / compasso()
+		var e: float = absf(n.batida - batida) / COMPASSO
 		if n.pista == pista and n.nota < 0.0 and e <= erro:
 			qual = n
 			erro = e
@@ -199,7 +204,6 @@ func tocar(pista: int) -> void:
 				_dito = "Fora do ritmo!"
 				_dito_cor = Tela.PERIGO
 				_dito_ha = 0.0
-			tocou_a_toa.emit(pista)
 		return
 	qual.nota = julgar(erro)
 	dizer(qual.nota, pista)
@@ -293,7 +297,7 @@ func _draw() -> void:
 			draw_line(_canto(lado, a), _canto(lado, b), Color(Tela.OURO, cb.a), 4.0, true)
 	if tocando:
 		for k in range(ceili(batida), ceili(batida) + 6):
-			var falta := (k - batida) / compasso()
+			var falta := (k - batida) / COMPASSO
 			if falta < ANTES:
 				draw_line(_canto(-1, falta), _canto(1, falta), Color(1, 1, 1, 0.3 * (1.0 - falta / ANTES)), 3.0 if k % 4 == 0 else 1.5, true)
 	for i in pistas:
@@ -310,7 +314,7 @@ func _draw() -> void:
 		for k in range(_notas.size() - 1, -1, -1):
 			var n := _notas[k]
 			if n.nota <= 0.0:
-				_bolinha(n.pista, (n.batida - batida) / compasso(), CORES[n.pista], n.nota == 0.0)
+				_bolinha(n.pista, (n.batida - batida) / COMPASSO, CORES[n.pista], n.nota == 0.0)
 	else:
 		for falta in chegam:
 			_bolinha(0, falta, Tela.OURO, false)
