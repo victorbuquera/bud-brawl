@@ -700,7 +700,7 @@ func _blitz() -> void:
 
 
 func mostrar_ouro() -> void:
-	_ouro.text = str(jogo.progresso.ouro)
+	_ouro.text = jogo.progresso.ouro_na_tela()
 
 
 func ouvindo_violao() -> bool:
@@ -767,7 +767,7 @@ func comecar() -> void:
 	celular.hide()
 	_toca_em = 2.0
 	_mini.show()
-	_ouro.text = str(jogo.progresso.ouro)
+	_ouro.text = jogo.progresso.ouro_na_tela()
 	calar()
 	show()
 	_camada.show()
@@ -1440,7 +1440,7 @@ func _fechar_negocio(a: Dictionary) -> void:
 	elif a.has("ganha") and a.has("da"):
 		_ganho = { "verbo": "Você ganhou", "icone": a.ganha[0], "texto": str(a.ganha[1]) }
 	jogo.sons.tocar(a.som)
-	_ouro.text = str(jogo.progresso.ouro)
+	_ouro.text = jogo.progresso.ouro_na_tela()
 	_montar_skate()
 	if falando < TURMA:
 		vizinhos[falando].comemorar()
