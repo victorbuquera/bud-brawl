@@ -75,7 +75,7 @@ Já foram tomadas. Não desfaça sem perguntar.
 - O herói continua o atual. Para gente nova, a preferência é por modelos prontos e animados.
 - O tucunaré fica no lago da cidade.
 - Referências de séries são discretas, com nomes e visual próprios.
-- Por enquanto, sem anúncios nem compras com dinheiro de verdade. A polícia só passa de viatura; missões com ela ficam para depois.
+- Jogo grátis no Android, com compras únicas (pacote de apoiador e expansões). Anúncio, só em vídeo opcional e se a rede aprovar o tema. Sem moeda comprada, assinatura nem caixa surpresa paga. A polícia só passa de viatura; missões com ela ficam para depois.
 
 ## Regras de trabalho
 
