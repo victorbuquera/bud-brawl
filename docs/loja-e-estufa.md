@@ -95,6 +95,7 @@ O arquivo guarda o número da posição. **Item novo entra sempre no fim; nada s
 | `Pescaria.ISCAS` | `cidade.isca`, `cidade.iscas` | `PRECO_ISCA`, `ICONES_ISCA`, `SORTE_DA_ISCA` |
 | `Skate.PINTURAS` | `cidade.pintura`, `cidade.pinturas` (quantas já foram compradas, em ordem) | — |
 | `Viatura.RUAS` | `cidade.ronda` | — |
+| `Oculos.ESTILOS` | `cidade.estilo`, `cidade.oculos` (quantos já são do Bud, em ordem) | — |
 | `Predio.Sala`, `ANDARES`, `PRECOS`, `PISTAS`, `PECAS`, `TURMA`, `CONVIDADOS` | `vasos[].sala`, `andares`, `precos`, `pistas`, `pecas`, `quem`, `festa.quem` | — |
 
 São gravados pelo nome: a `chave` das melhorias, a `chave` da árvore do prédio e as peças do skate. Renomear uma delas apaga o que a pessoa comprou.

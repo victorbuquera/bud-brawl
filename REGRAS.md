@@ -277,6 +277,9 @@ Na chuva, Vaso regado e Adubação valem mesmo sem o Regador, e o choque dobrado
 
 - **Rodinha de violão:** ficar parado 8 s perto dela, no piquenique, dá +20 de vida máxima na próxima partida, uma vez por partida. O bônus some quando ela acaba.
 - **Hora do dia:** só existe na cidade: 50 s de manhã, 50 s de tarde e 70 s de noite, correndo sozinhos. Num banco, as opções aparecem logo que o Bud acende; sentar e fumar não muda a hora; já sentado, "Passar o tempo" pula para o próximo pedaço do dia, de graça e sem limite. Na partida não muda nada.
+- **Olho vermelho:** cada baseado inteiro no banco sobe 35% do vermelho; o vermelho todo some em 150 s de cidade ou depois de uma partida. Na partida não muda nada.
+- **Blitz:** uma vez por partida jogada, para quem estiver perto da viatura. De olho limpo ela para a 4,8 de distância e a taxa é de 10 de ouro. Quanto mais vermelho, de mais longe ela para (até 9) e mais cobra (até 25). De óculos escuros, só para a 3,6 e cobra 5, com qualquer olho.
+- **Óculos escuros:** o Ralado dá os primeiros a quem já caiu numa blitz com 30% de vermelho ou mais. Os outros dois estilos custam 60 de ouro cada, só mudam a aparência e depois se trocam de graça. Põe e tira no olho do alto da tela, ou na tecla G.
 - **Passos:** na partida há três pisos com som próprio (rua, calçada e grama); não muda nada no jogo.
 
 ## Amigos da cidade: missões e segredos

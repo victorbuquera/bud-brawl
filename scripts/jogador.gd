@@ -257,6 +257,12 @@ func tragar(quanto: float, resto := { "isqueiro": 0.0, "chama": 0.0, "sopra": 0.
 	_corpo.fumada.merge(resto, true)
 
 
+## O quanto o olho está vermelho e os óculos no rosto (-1 é nenhum).
+func mostrar_rosto(vermelho: float, oculos: int) -> void:
+	_corpo.por_oculos(oculos)
+	_corpo.avermelhar(vermelho)
+
+
 func boca() -> Vector3:
 	return _corpo.boca()
 

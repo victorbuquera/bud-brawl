@@ -22,6 +22,7 @@ Tudo em `scripts/`.
 | `fumante.gd` | Uma pessoa sentada do piquenique | `Passeio._chamar_a_turma()`, lista `turma` |
 | `piquenique.gd` | Conversas da turma e eventos (violão, risada, formigas) | `_chamar_a_turma()` |
 | `banquinho.gd` | Sentar no banco, fumar e passar o tempo | `Passeio._montar_tela()` |
+| `oculos.gd` | Óculos escuros: estilos, desenho no rosto e o olho no alto da tela | `Passeio._montar_tela()` (`_olho`); `desenhar()` em `Boneco.por_oculos()` |
 | `pescaria.gd` | Minigame da pesca e as tabelas de peixes, varas e iscas | `_montar_tela()` |
 | `cesta.gd` | Minigame do basquete | `_montar_tela()` |
 | `skate.gd` | Peças, preços e desenho do skate | `Jogador.skate` |
@@ -56,6 +57,8 @@ Quase nada aqui tem `_process()`: quem não é chamado por `avancar()` fica para
 **Quadras.** `NOMES`, `CHAOS` e a lista `lugares` de `Bairro._init()` andam juntas. O índice conta de norte a sul e depois de oeste a leste, cinco por coluna; `Bairro.meio_da_quadra(n)` dá o centro. `chao_em()` escolhe o som das rodas e `passo_em()` o dos pés.
 
 **Dash e skate.** `Jogador.esquivar()` começa a arrancada; `Pista.ollie()` a transforma em manobra se a pista estiver no comando; senão `Passeio.saltar()` procura um lugar livre do outro lado e chama `Jogador.pular()`. O gesto (tranco do dedo ou do mouse apertado) só é lido em cima do skate, vai para `Pista.manobrar()` e vale em qualquer rua. A pista comanda dentro de `Pista.AREA`, no ar e no corrimão; a pé, rampa é parede. Do bowl, de skate, sai-se pela boca, ao sul, ou pulando o lábio com o dash (`Pista._no_dash`). A manobra por gesto que passaria do lábio vira o voo da borda, que sobe reto, gira e desce de volta (`Pista._voltar_do_labio()`). A pose da prancha e do corpo fica em `Jogador._posar_no_skate()`; pernas e braços, em `Boneco._andar_de_skate()`.
+
+**Olho vermelho.** `cidade.olho` vai de 0 a 1: `Banquinho` sobe com `Progresso.avermelhar()` e `Passeio._cuidar_do_olho()` baixa, mostra no rosto (`Boneco.avermelhar()`) e diz à `Viatura` o quanto ela desconfia (`alcance()`). A taxa é `Progresso.taxa_da_blitz()`. De óculos, `desconfianca()` é zero.
 
 **Tempo.** `Clima.passear()` cuida da hora (`hora`, `parte()`) e do tempo, sem moedas e sem efeito na horda. A hora continua de um passeio para o outro enquanto o jogo está aberto, mas não é gravada. O tempo recomeça a cada passeio, e o primeiro quadro já sorteia chuva, vento ou sol.
 
@@ -157,7 +160,7 @@ Só uma parte: `teste_parte.gd -- pesca` (comando no [AGENTS.md](../AGENTS.md));
 
 `_testar_passeio()` é a entrada: loja, vizinhos, conversas, aposta e gravação. Ela chama `_testar_bairro()`, que chama:
 - `_testar_ruas()` (obstáculos, caminhos, figurantes);
-- `_testar_cavar()`, `_testar_latido()`, `_testar_bola()`, `_testar_turma()`, `_testar_piquenique()`, `_testar_ronda()`;
+- `_testar_cavar()`, `_testar_latido()`, `_testar_bola()`, `_testar_turma()`, `_testar_piquenique()`, `_testar_ronda()`, `_testar_olho()`;
 - `_testar_noite()`, `_testar_vento()`, `_testar_tempo_da_cidade()`, `_testar_banquinho()`, `_testar_guardar()`;
 - `_testar_pista()`, `_testar_bowl()` (do lábio só o dash passa, e quem pula não fica preso do outro lado), `_testar_skate()`, `_testar_skate_shop()`, `_testar_pulo()` (todo obstáculo tem de ser pulável), `_testar_chao()`;
 - `_testar_basquete()`, `_testar_pesca()`, `_testar_aquario()`, `_testar_mapinha()`.

@@ -49,6 +49,15 @@ const FLORES_DA_SEMENTE := 3
 const VIDA_DO_ASTRAL := 20
 const PREMIO_FORMIGAS := 15
 const TAXA_DA_BLITZ := 10
+## O olho vermelho vai de 0 a 1: quanto sobe cada baseado inteiro e em quantos
+## segundos de cidade o vermelho todo some.
+const OLHO_POR_FUMADA := 0.35
+const OLHO_SOME_EM := 150.0
+## Daqui para cima a polícia percebe.
+const OLHO_NA_CARA := 0.3
+## O que a taxa sobe com o olho todo vermelho, e quanto ela é de óculos escuros.
+const TAXA_DO_OLHO := 15
+const TAXA_DE_OCULOS := 5
 const MELHORIAS: Array[Dictionary] = [
 	{ "chave": "vida", "nome": "Café da manhã", "texto": "+10 de vida máxima", "custo": 60, "maximo": 5 },
 	{ "chave": "dano", "nome": "Muque", "texto": "+5% de dano em tudo", "custo": 80, "maximo": 5 },
@@ -74,7 +83,8 @@ var cidade := { "pedido": {}, "atendidos": 0, "troca": {}, "trocas": 0, "duelo":
 	"skate": { "shape": 0, "eixos": 0, "rodas": 0 }, "pintura": 0, "pinturas": 1,
 	"vara": 0, "isca": 0, "iscas": [0, 0, 0], "peixes": {}, "raros": 0, "pescados": 0, "peca_trocada": false, "recorde_cesta": 0, "arremessou": false, "aquario": [], "sem_estilingue": false,
 	"pastel": 0, "picole": 0, "larica": [], "dicas": [false, false], "nando_quer": -1, "trocou_semente": false,
-	"ronda": -1, "blitz": false, "astral": false, "formigas": false, "amigos": Amigos.conferir(null) }
+	"ronda": -1, "blitz": false, "astral": false, "formigas": false, "amigos": Amigos.conferir(null),
+	"olho": 0.0, "flagrado": false, "oculos": 0, "estilo": 0, "de_oculos": false }
 ## O prédio. `colheita` é a moeda das árvores, guardada até quando se perde.
 ## vitrine e precos têm uma casa por vaga; extratos, uma lista por tipo de `Extracao`; codigo é o do cadeado, já sorteado.
 var predio := { "andares": 1, "colheita": 0, "arvore": {}, "vitrine": [-1, -1, -1], "precos": [1, 1, 1],
@@ -357,6 +367,7 @@ func fechar_partida(ganho: int, segundos: float, colhido := 0, entregas := 0) ->
 	cidade.blitz = false
 	cidade.astral = false
 	cidade.formigas = false
+	cidade.olho = 0.0
 	for quem in Amigos.GENTE.size():
 		var antes := missao_pronta(quem)
 		var m := missao(quem)
@@ -850,11 +861,75 @@ func espantar_formigas() -> int:
 
 
 func pagar_blitz() -> int:
-	var taxa := mini(ouro, TAXA_DA_BLITZ)
+	var taxa := mini(ouro, taxa_da_blitz())
 	ouro -= taxa
 	cidade.blitz = true
+	cidade.flagrado = cidade.flagrado or na_cara()
 	gravar()
 	return taxa
+
+
+func taxa_da_blitz() -> int:
+	return TAXA_DE_OCULOS if cidade.de_oculos else TAXA_DA_BLITZ + roundi(TAXA_DO_OLHO * cidade.olho)
+
+
+## O vermelho que dá para ver: de óculos, nenhum.
+func desconfianca() -> float:
+	return 0.0 if cidade.de_oculos else cidade.olho
+
+
+func na_cara() -> bool:
+	return desconfianca() >= OLHO_NA_CARA
+
+
+## `parte` é quanto de um baseado inteiro foi fumado agora.
+func avermelhar(parte: float) -> void:
+	cidade.olho = minf(1.0, cidade.olho + OLHO_POR_FUMADA * parte)
+
+
+func clarear_o_olho(dt: float) -> void:
+	cidade.olho = maxf(0.0, cidade.olho - dt / OLHO_SOME_EM)
+
+
+## O Ralado dá os primeiros a quem já caiu numa blitz de olho vermelho.
+func pode_ganhar_oculos() -> bool:
+	return cidade.flagrado and cidade.oculos == 0
+
+
+func ganhar_oculos() -> bool:
+	if not pode_ganhar_oculos():
+		return false
+	cidade.oculos = 1
+	cidade.estilo = 0
+	cidade.de_oculos = true
+	gravar()
+	return true
+
+
+## Como a pintura do skate: primeiro compra todos; depois troca de graça.
+func trocar_oculos() -> bool:
+	if cidade.oculos == 0:
+		return false
+	if cidade.oculos < Oculos.ESTILOS.size():
+		if not _pagar(Oculos.PRECO_ESTILO):
+			return false
+		cidade.estilo = cidade.oculos
+		cidade.oculos += 1
+	else:
+		cidade.estilo = (cidade.estilo + 1) % Oculos.ESTILOS.size()
+	cidade.de_oculos = true
+	gravar()
+	return true
+
+
+func por_oculos(sim: bool) -> void:
+	cidade.de_oculos = sim and cidade.oculos > 0
+	gravar()
+
+
+## O estilo que está no rosto, ou -1.
+func oculos_no_rosto() -> int:
+	return cidade.estilo if cidade.de_oculos else -1
 
 
 func agrado() -> float:
@@ -1078,6 +1153,10 @@ func _ler() -> void:
 	cidade.pintura = clampi(cidade.pintura, 0, cidade.pinturas - 1)
 	cidade.vara = clampi(cidade.vara, 0, Pescaria.PRECO_VARA.size())
 	cidade.raros = maxi(0, cidade.raros)
+	cidade.olho = clampf(cidade.olho, 0.0, 1.0)
+	cidade.oculos = clampi(cidade.oculos, 0, Oculos.ESTILOS.size())
+	cidade.estilo = clampi(cidade.estilo, 0, maxi(0, cidade.oculos - 1))
+	cidade.de_oculos = cidade.de_oculos and cidade.oculos > 0
 	if cidade.larica.size() != 2 or not cidade.larica.all(func(q: Variant) -> bool: return q in LANCHES):
 		cidade.larica = []
 	if cidade.dicas.size() != 2:

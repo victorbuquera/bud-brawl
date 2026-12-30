@@ -17,6 +17,11 @@ const RAPIDEZ := 6.5
 const PRIMEIRA := Vector2(45, 75)
 const ENTRE := Vector2(60, 90)
 const ALCANCE := 4.8
+## Quanto mais longe ela para com o olho todo vermelho, e de quão perto precisa
+## chegar de quem está de óculos. Este não pode ser menor que 3,3: é onde ela
+## freia atrás de quem está na frente.
+const ALCANCE_DO_OLHO := 4.2
+const ALCANCE_DE_OCULOS := 3.6
 const PARADA := 4.0
 const OUVE := 22.0
 
@@ -26,6 +31,9 @@ var falta := 0.0
 ## Já parou o Bud nesta partida: só passa reto.
 var satisfeita := false
 var pode_parar := true
+## O olho vermelho que ela consegue ver, de 0 a 1.
+var desconfia := 0.0
+var de_oculos := false
 var _parada := 0.0
 var _andou := 0.0
 var _pisca := 0.0
@@ -65,6 +73,10 @@ func vir(qual: int, ja_parou: bool) -> void:
 func _sumir() -> void:
 	hide()
 	raio = -1.0
+
+
+func alcance() -> float:
+	return ALCANCE_DE_OCULOS if de_oculos else ALCANCE + ALCANCE_DO_OLHO * desconfia
 
 
 func nome_da_rua() -> String:
@@ -110,7 +122,7 @@ func avancar(dt: float, bud: Vector3) -> void:
 	if _parada > 0.0:
 		_parada -= dt
 		barrado = true
-	elif not satisfeita and pode_parar and ate.length() < ALCANCE:
+	elif not satisfeita and pode_parar and ate.length() < alcance():
 		satisfeita = true
 		_parada = PARADA
 		jogo.sons.tocar("sirene")

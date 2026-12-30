@@ -1404,6 +1404,7 @@ func _testar_bairro(passeio: Passeio) -> void:
 	await _testar_turma(passeio)
 	await _testar_piquenique(passeio)
 	await _testar_ronda(passeio)
+	await _testar_olho(passeio)
 	await _testar_aquario(passeio)
 	await _testar_pulo(passeio)
 	await _testar_mapinha(passeio)
@@ -2100,6 +2101,8 @@ func _testar_ronda(passeio: Passeio) -> void:
 	verificar("a viatura cabe nas cinco ruas", livre)
 	v.vir(2, false)
 	p.ouro = 100
+	p.cidade.olho = 0.0
+	p.cidade.de_oculos = false
 	p.cidade.dicas = [true, true]
 	jogo.jogador.position = Vector3(0, 0, 45)
 	v.falta = 0.01
@@ -2122,6 +2125,55 @@ func _testar_ronda(passeio: Passeio) -> void:
 	p.cidade = guardado[1]
 	v.vir(p.cidade.ronda, p.cidade.blitz)
 	v.falta = 9999.0
+	jogo.set_process(true)
+
+
+func _testar_olho(passeio: Passeio) -> void:
+	var p := jogo.progresso
+	var v := passeio.viatura
+	var b := passeio.banquinho
+	var corpo := jogo.jogador._corpo
+	var guardado := [p.ouro, p.cidade.duplicate(true)]
+	jogo.set_process(false)
+	for chave: String in ["olho", "flagrado", "oculos", "estilo", "de_oculos"]:
+		p.cidade[chave] = Progresso.new().cidade[chave]
+	v.falta = 9999.0
+	passeio.avancar(1.0 / 60)
+	verificar("sem fumar o olho é o de sempre", not corpo._olhos.visible and not passeio._olho.visible)
+	var banco := passeio.bairro.bancos[0]
+	jogo.jogador.position = Vector3(banco.get_center().x, 0, banco.end.y + 0.5)
+	b.sentar()
+	for i in 60 * 10:
+		jogo.jogador.avancar(1.0 / 60)
+		passeio.avancar(1.0 / 60)
+	verificar("um baseado já deixa o olho vermelho", p.na_cara() and corpo._olhos.visible and passeio._olho.visible and b.esperando())
+	await foto("olho_um")
+	p.cidade.olho = 1.0
+	passeio.avancar(1.0 / 60)
+	await foto("olho_vermelho")
+	verificar("de olho vermelho ela para de mais longe e cobra mais", v.alcance() > Viatura.ALCANCE + 4.0 and p.taxa_da_blitz() == Progresso.TAXA_DA_BLITZ + Progresso.TAXA_DO_OLHO)
+	verificar("os óculos não saem antes da blitz", not p.ganhar_oculos())
+	p.ouro = 1000
+	verificar("a blitz cobra a taxa maior", p.pagar_blitz() == Progresso.TAXA_DA_BLITZ + Progresso.TAXA_DO_OLHO and p.ouro == 1000 - Progresso.TAXA_DA_BLITZ - Progresso.TAXA_DO_OLHO)
+	verificar("depois dela o Ralado dá os óculos, uma vez só", passeio.tem_novidade(Passeio.Quem.RALADO) and p.ganhar_oculos() and not p.ganhar_oculos())
+	passeio.avancar(1.0 / 60)
+	verificar("eles escondem o olho e a polícia chega mais perto", corpo._oculos.visible and not corpo._olhos.visible and not p.na_cara() and v.alcance() < Viatura.ALCANCE and p.taxa_da_blitz() == Progresso.TAXA_DE_OCULOS)
+	await foto("olho_de_oculos")
+	passeio.trocar_oculos()
+	passeio.avancar(1.0 / 60)
+	verificar("dá para tirar, e o vermelho volta a aparecer", not corpo._oculos.visible and corpo._olhos.visible and p.na_cara())
+	var ouro := p.ouro
+	for i in Oculos.ESTILOS.size() - 1:
+		p.trocar_oculos()
+	verificar("os outros estilos se compram e depois trocam de graça", p.ouro == ouro - Oculos.PRECO_ESTILO * (Oculos.ESTILOS.size() - 1) and p.trocar_oculos() and p.cidade.estilo == 0 and p.ouro == ouro - Oculos.PRECO_ESTILO * (Oculos.ESTILOS.size() - 1))
+	p.clarear_o_olho(Progresso.OLHO_SOME_EM * 0.5)
+	verificar("o vermelho some devagar", p.cidade.olho > 0.4 and p.cidade.olho < 0.6)
+	p.clarear_o_olho(Progresso.OLHO_SOME_EM)
+	verificar("até voltar ao normal", p.cidade.olho == 0.0)
+	b.terminar()
+	p.ouro = guardado[0]
+	p.cidade = guardado[1]
+	jogo.jogador.guardar(p.cidade.sem_estilingue, true)
 	jogo.set_process(true)
 
 

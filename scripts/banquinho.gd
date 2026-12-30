@@ -44,6 +44,10 @@ func ativo() -> bool:
 	return fase != Fase.FORA
 
 
+func fumando() -> bool:
+	return fase == Fase.FUMANDO
+
+
 func esperando() -> bool:
 	return fase == Fase.SENTADO or (fase == Fase.FUMANDO and _t >= ACENDE)
 
@@ -142,6 +146,8 @@ func avancar(dt: float) -> void:
 				"queimou": smoothstep(PEGA, FUMADA, _t) * 0.8,
 				"sopra": smoothstep(3.3, SOLTA, _t) * (1.0 - smoothstep(4.5, 5.2, _t)),
 			})
+			if _t > PEGA:
+				passeio.jogo.progresso.avermelhar(dt / (FUMADA - PEGA))
 			if _t > CHAMA.x and not _acendeu:
 				_acendeu = true
 				passeio.jogo.sons.tocar("fogo", 1.7, -8.0)
