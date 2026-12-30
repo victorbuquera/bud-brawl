@@ -22,7 +22,7 @@ Tudo em `scripts/`.
 | `bola.gd` | Bola do campinho (sinal `gol`) e a de basquete solta | `_montar_bairro()`: `bola` e `quicada` |
 | `fumante.gd` | Uma pessoa sentada do piquenique | `Passeio._chamar_a_turma()`, lista `turma` |
 | `piquenique.gd` | Conversas da turma e eventos (violão, risada, formigas) | `_chamar_a_turma()` |
-| `banquinho.gd` | Sentar no banco, fumar e passar o tempo | `Passeio._montar_tela()` |
+| `banquinho.gd` | Sentar no banco, bolar, acender, fumar e passar o tempo (a bolada dura `BOLA`; o desenho fica em `boneco.gd`) | `Passeio._montar_tela()` |
 | `parquinho.gd` | Escorregador, balanço, gangorra e amarelinha: as partes que se mexem, as brincadeiras e o salto que chama o Mestre | `Passeio._montar_tela()`; as malhas em `_montar_bairro()` |
 | `ritmo.gd` | Pista de notas: o jogo de ritmo da gangorra e a hora do impulso no balanço | `Parquinho.montar()`; as notas são `MUSICA` e `ACORDES`; o som é `Ritmo.cancao`, de `cancao.gd` |
 | `mestre.gd` | Mestre da Brisa: figura, símbolo da Ordem (`simbolo()`), falas e cena. Guarda em `cidade.ordem` | `Parquinho.montar()`; a hora dele é de `Parquinho._encontrar_o_mestre()` |

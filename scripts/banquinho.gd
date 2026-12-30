@@ -9,11 +9,13 @@ enum Fase { FORA, SENTANDO, FUMANDO, SENTADO, PASSANDO, LEVANTANDO }
 const PERTO := 0.95
 const TROCA := 0.5
 const FUMADA := 6.0
-## As opções aparecem logo que ele acende, sem esperar a fumada acabar.
+## Antes de acender ele bola um, rapidinho.
+const BOLA := 1.5
+## As opções aparecem logo que ele senta, sem esperar a fumada acabar.
 const ACENDE := 0.4
 ## Quanto demora para a hora correr até o próximo pedaço do dia.
 const PASSAGEM := 2.8
-## Dentro da fumada: quando ele traga e quando solta a fumaça.
+## Dentro da fumada, já bolado: quando ele traga e quando solta a fumaça.
 const TRAGA := Vector2(0.0, 3.0)
 const SOLTA := 3.7
 ## O isqueiro sobe, a chama fica acesa neste intervalo e a brasa pega no meio.
@@ -75,6 +77,8 @@ func sentar() -> void:
 	# O banco não tem encosto: no atravessado ele olha para a câmera.
 	_frente = signf(_de.x - _banco.x + 0.001) * PI * 0.5 if banco.de_lado else 0.0
 	j.sentar(true)
+	# Ainda não há nada pronto na mão: vai bolar.
+	j.tragar(0.0, { "enrolado": 0.0, "acesa": 0.0, "queimou": 0.0, "chama": 0.0 })
 	_ir_para(Fase.SENTANDO)
 	passeio.jogo.sons.tocar("pouso", 0.8, -4.0)
 
@@ -139,23 +143,33 @@ func avancar(dt: float) -> void:
 				j.rotation.y = _frente
 				fumar()
 		Fase.FUMANDO:
-			j.tragar(smoothstep(TRAGA.x, 0.6, _t) * (1.0 - smoothstep(TRAGA.y, 3.6, _t)), {
-				"isqueiro": smoothstep(0.15, 0.75, _t) * (1.0 - smoothstep(1.8, 2.3, _t)),
-				"chama": smoothstep(CHAMA.x, CHAMA.x + 0.08, _t) * (1.0 - smoothstep(CHAMA.y - 0.08, CHAMA.y, _t)),
-				"acesa": smoothstep(PEGA, PEGA + 0.3, _t),
-				"queimou": smoothstep(PEGA, FUMADA, _t) * 0.8,
-				"sopra": smoothstep(3.3, SOLTA, _t) * (1.0 - smoothstep(4.5, 5.2, _t)),
+			if _t < BOLA:
+				j.tragar(0.0, {
+					"bolando": smoothstep(0.0, 0.2, _t),
+					"enrolado": smoothstep(0.2, BOLA - 0.3, _t),
+					"isqueiro": 0.0, "chama": 0.0, "acesa": 0.0, "queimou": 0.0, "sopra": 0.0,
+				})
+				return
+			var t := _t - BOLA
+			j.tragar(smoothstep(TRAGA.x, 0.6, t) * (1.0 - smoothstep(TRAGA.y, 3.6, t)), {
+				# As mãos vão direto da bolada para a boca, sem passar pelo joelho.
+				"bolando": 1.0 - smoothstep(0.0, 0.45, t),
+				"isqueiro": smoothstep(0.15, 0.75, t) * (1.0 - smoothstep(1.8, 2.3, t)),
+				"chama": smoothstep(CHAMA.x, CHAMA.x + 0.08, t) * (1.0 - smoothstep(CHAMA.y - 0.08, CHAMA.y, t)),
+				"acesa": smoothstep(PEGA, PEGA + 0.3, t),
+				"queimou": smoothstep(PEGA, FUMADA, t) * 0.8,
+				"sopra": smoothstep(3.3, SOLTA, t) * (1.0 - smoothstep(4.5, 5.2, t)),
 			})
-			if _t > PEGA:
+			if t > PEGA:
 				passeio.jogo.progresso.avermelhar(dt / (FUMADA - PEGA))
-			if _t > CHAMA.x and not _acendeu:
+			if t > CHAMA.x and not _acendeu:
 				_acendeu = true
 				passeio.jogo.sons.tocar("fogo", 1.7, -8.0)
-			if _t > SOLTA and not _soltou:
+			if t > SOLTA and not _soltou:
 				_soltou = true
 				passeio.jogo.sons.tocar("baforada", 1.2, -4.0)
 				passeio._nuvens.baforar(j.boca(), j.global_basis.z.normalized())
-			if _t >= FUMADA:
+			if t >= FUMADA:
 				j.tragar(0.0)
 				_ir_para(Fase.SENTADO)
 				if _mais:
