@@ -1594,6 +1594,10 @@ func _testar_seda() -> void:
 	f.evoluir()
 	f._modo = Fininho.Modo.LIVRE
 	f._proximo_zigue = 0
+	jogo.tiro_automatico = false
+	f.avancar(1.0 / 60)
+	verificar("no PC, os Mil Cortes esperam o clique", f._modo == Fininho.Modo.LIVRE)
+	jogo.tiro_automatico = true
 	f.avancar(1.0 / 60)
 	var cortes := 0
 	while f._modo == Fininho.Modo.ZIGUE and cortes < 200:
