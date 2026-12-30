@@ -43,6 +43,10 @@ func _draw() -> void:
 	var meio := size * 0.5
 	if estilo >= 0:
 		var e := ESTILOS[estilo]
+		# Contorno claro por baixo: o aro preto some no fundo roxo do botão.
+		draw_line(meio + Vector2(-26, -5), meio + Vector2(26, -5), BRANCO, 8.0, true)
+		for lado: float in [-1.0, 1.0]:
+			draw_circle(meio + Vector2(lado * 13, 1), 13.0, BRANCO, true, -1, true)
 		draw_line(meio + Vector2(-24, -5), meio + Vector2(24, -5), e.aro, 4.0, true)
 		for lado: float in [-1.0, 1.0]:
 			var c := meio + Vector2(lado * 13, 1)
