@@ -266,7 +266,7 @@ func _rolar(p: Vector2, dt: float, direcao: Vector2) -> Vector2:
 		virada = 1.0
 		y = ALTO
 		return _para_dentro(quer)
-	p = _barrar(p, quer)
+	p = _para_dentro(quer) if _passa_do_labio(p, quer) else _barrar(p, quer)
 	var nova := altura(p)
 	var depois := subida(p)
 	var sobe := ao_longo * sin(a)
@@ -283,6 +283,11 @@ func _rolar(p: Vector2, dt: float, direcao: Vector2) -> Vector2:
 	return p
 
 
+## Estava no bowl e sairia por cima do lábio. Pela boca, ao sul, sai à vontade.
+static func _passa_do_labio(p: Vector2, quer: Vector2) -> bool:
+	return p.y <= BOCA and _no_bowl(p).length() <= LARGO and _no_bowl(quer).length() > LARGO
+
+
 ## Puxa o ponto para um dedo antes do lábio do bowl.
 func _para_dentro(p: Vector2) -> Vector2:
 	var fora := _no_bowl(p)
@@ -296,7 +301,10 @@ func _voar(p: Vector2, dt: float, direcao: Vector2) -> Vector2:
 	y += _sobe * dt
 	if not voltando:
 		j.embalo += direcao * 3.0 * dt
-	p = _barrar(p, p + j.embalo * dt)
+	var quer := p + j.embalo * dt
+	if not voltando and _passa_do_labio(p, quer):
+		_voltar_do_labio(_no_bowl(quer).normalized())
+	p = _barrar(p, quer)
 	if voltando:
 		p = _para_dentro(p)
 	if _sobe <= 0.0:
@@ -322,6 +330,17 @@ func _voar(p: Vector2, dt: float, direcao: Vector2) -> Vector2:
 		voltando = false
 		_na_rua = false
 	return p
+
+
+## Manobra que ia passar do lábio: perde o rumo para fora, sobe reto e gira
+## para descer de volta, como no voo da borda.
+func _voltar_do_labio(fora: Vector2) -> void:
+	var j := jogo.jogador
+	j.embalo -= fora * maxf(0.0, j.embalo.dot(fora))
+	voltando = true
+	_giro = j.rotation.y
+	_no_ar_ha = 0.0
+	_voo = maxf(0.2, (_sobe + sqrt(maxf(0.0, _sobe * _sobe + 2.0 * GRAVIDADE * (y - ALTO)))) / GRAVIDADE)
 
 
 ## O ponto visto do corrimão: x ao longo dele, y o quanto está de lado.

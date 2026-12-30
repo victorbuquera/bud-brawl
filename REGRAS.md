@@ -254,7 +254,7 @@ Na chuva, Vaso regado e Adubação valem mesmo sem o Regador, e o choque dobrado
 
 ## O que a cidade muda na partida
 
-- **Manobras por gesto:** não mudam nada na partida. Em cima do skate, um tranco do dedo faz sempre a mesma manobra: cima ollie, esquerda kickflip, direita heelflip, baixo shove-it. No PC, igual, segurando qualquer botão do mouse e puxando. Conta como tranco andar 15% do lado menor da tela em até 0,15 s; mais devagar é só guiar. A manobra não muda o rumo nem o embalo, vale na pista e na rua, e não gasta a recarga do dash. Na rua, só o dash pula obstáculo.
+- **Manobras por gesto:** não mudam nada na partida. Em cima do skate, um tranco do dedo faz sempre a mesma manobra: cima ollie, esquerda kickflip, direita heelflip, baixo shove-it. No PC, igual, segurando qualquer botão do mouse e puxando. Conta como tranco andar 15% do lado menor da tela em até 0,15 s; mais devagar é só guiar. A manobra não muda o rumo nem o embalo, vale na pista e na rua, e não gasta a recarga do dash. Só na borda do bowl ela muda o rumo: o skate sobe reto, gira e desce de volta. Do bowl se sai pela abertura. Na rua, só o dash pula obstáculo.
 
 - **Rodinha de violão:** ficar parado 8 s perto dela, no piquenique, dá +20 de vida máxima na próxima partida, uma vez por partida. O bônus some quando ela acaba.
 - **Hora do dia:** só existe na cidade: 50 s de manhã, 50 s de tarde e 70 s de noite, correndo sozinhos. Num banco, as opções aparecem logo que o Bud acende; sentar e fumar não muda a hora; já sentado, "Passar o tempo" pula para o próximo pedaço do dia, de graça e sem limite. Na partida não muda nada.
