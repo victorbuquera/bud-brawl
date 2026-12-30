@@ -91,7 +91,7 @@ func avancar(dt: float) -> void:
 				flor = jogo.progresso.sortear_flor()
 				estrelas = 1 if flor < 0 else jogo.progresso.melhor(flor)
 				var pedido: String = PEDIDOS.pick_random() if flor < 0 else "%s da estufa,\n%s" % [Progresso.FLORES[flor].nome, ["1 estrela", "2 estrelas", "3 estrelas"][estrelas - 1]]
-				jogo.avisar("Leve até o cliente: %s!" % pedido, 3.0, preload("res://icones/pacote.svg") if flor < 0 else Loja.FLORES[flor])
+				jogo.avisar("Leve até o cliente: %s!%s" % [pedido, "\nEste paga em dobro!" if em_dobro() else ""], 3.0, preload("res://icones/pacote.svg") if flor < 0 else Loja.FLORES[flor])
 		Fase.LEVAR:
 			resta -= dt
 			# Nas costas: não tampa o estilingue nem o isqueiro.
@@ -112,7 +112,12 @@ func avancar(dt: float) -> void:
 
 func premio() -> int:
 	var preco: float = 1.0 if flor < 0 else Progresso.FLORES[flor].preco * Progresso.PAGA[estrelas - 1]
-	return roundi(MOEDAS * (2 + mini(feitas, 4)) * preco * (1.0 + 0.15 * jogo.progresso.nivel("entrega") + 0.05 * jogo.progresso.arvore("troco") + jogo.progresso.do_aquario("entrega")))
+	return roundi(MOEDAS * (2 + mini(feitas, 4)) * preco * (1.0 + 0.15 * jogo.progresso.nivel("entrega") + 0.05 * jogo.progresso.arvore("troco") + jogo.progresso.do_aquario("entrega")) * (2.0 if em_dobro() else 1.0))
+
+
+## Com a Freguesia fiel no máximo, a quarta entrega da partida, a oitava...
+func em_dobro() -> bool:
+	return feitas % Progresso.DOBRA_A_CADA == Progresso.DOBRA_A_CADA - 1 and jogo.progresso.no_maximo("entrega")
 
 
 ## Para onde a seta da tela aponta; nulo sem pedido.
@@ -122,13 +127,14 @@ func alvo() -> Variant:
 
 func _entregar() -> void:
 	var valor := premio()
+	var dobrou := em_dobro()
 	var onde := Vector2(_ponto.position.x, _ponto.position.z)
 	for i in MOEDAS:
 		jogo.horda.soltar_ouro(onde + Vector2.from_angle(TAU * i / MOEDAS) * 1.3, valor / MOEDAS + int(i < valor % MOEDAS))
 	feitas += 1
 	jogo.efeitos.onda(onde, 3.0, Color(1.0, 0.82, 0.25, 0.8))
 	jogo.sons.tocar("entregue")
-	jogo.avisar("Entregue! +%d de ouro" % valor, 2.5, preload("res://icones/ouro.svg"))
+	jogo.avisar("%s +%d de ouro" % ["Entregue em dobro!" if dobrou else "Entregue!", valor], 2.5, preload("res://icones/ouro.svg"))
 	if flor >= 0:
 		jogo.progresso.entregar_flor(flor, estrelas)
 		_dar_poder(valor)

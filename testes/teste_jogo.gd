@@ -566,6 +566,30 @@ func _testar_eventos_novos() -> void:
 	verificar("choveu moeda", jogo.horda.gemas() + jogo.horda.ouro() > 10)
 
 	jogo.reiniciar()
+	verificar("a carta sabe o clima da arma", jogo.clima.que_ajudam(Vaso) == [Clima.Tipo.CHUVA] and jogo.clima.que_ajudam(FolhaEmChamas) == [Clima.Tipo.VENTANIA, Clima.Tipo.SOL])
+	var novas := {}
+	for i in 60:
+		for o in jogo._montar_opcoes():
+			if o.nova:
+				novas[o.titulo] = o.climas
+	verificar("toda carta de arma nova diz quando ela rende mais", novas.size() > 5 and novas.values().all(func(c: Array) -> bool: return not c.is_empty()))
+	jogo.ganhar_arma(Ventilador)
+	var vento := jogo.arma(Ventilador) as Ventilador
+	var danos := []
+	for n in Ventilador.NIVEIS.size():
+		vento.nivel = n
+		jogo.horda.limpar()
+		jogo.horda.definir_vida(1000.0)
+		jogo.horda.definir_alvo(0)
+		jogo.horda.cercar(Vector2.ZERO, 3.0, 24)
+		_quadro()
+		jogo.horda.tirar_golpes()
+		vento._espera = 0.0
+		vento.avancar(0.001)
+		var golpes: PackedFloat32Array = jogo.horda.tirar_golpes()
+		danos.append(golpes[2] if golpes.size() > 2 else 0.0)
+	verificar("o ventilador machuca desde o nível 1 e cada vez mais %s" % [danos], danos[0] > 0.0 and range(1, danos.size()).all(func(n: int) -> bool: return danos[n] > danos[n - 1]))
+	jogo.reiniciar()
 	jogo.horda.definir_vida(200.0)
 	jogo.especiais.chamar(Especiais.COZINHEIRO)
 	jogo.especiais.chamar(Especiais.ESCUDEIRO)
@@ -771,6 +795,150 @@ func _testar_troca() -> void:
 	root.size = Vector2i(540, 960)
 	jogo.opcoes.clear()
 	jogo.tela.fechar_escolha()
+	jogo.set_process(true)
+	jogo.reiniciar()
+
+
+## Derruba inimigos comuns até passar de `meta` abates.
+func _abater_ate(meta: int) -> void:
+	while jogo.horda.abates() < meta:
+		jogo.horda.definir_vida(1.0)
+		jogo.horda.cercar(Vector2(20, 20), 2.0, mini(40, meta - jogo.horda.abates()))
+		jogo.horda.explodir(Vector2(20, 20), 8.0, 500.0, false)
+		jogo.horda.avancar(0.001, Vector2.ZERO, Vector2(99, 99), 0.0)
+		jogo.horda.tirar_mortes()
+
+
+## O que cada melhoria da loja ganha no último nível, e só nele.
+func _testar_especiais() -> void:
+	var p := Progresso.new()
+	jogo.progresso = p
+	jogo.set_process(false)
+	var com := func(chave: String, falta: int) -> void:
+		p.niveis.clear()
+		p.niveis[chave] = _maximo(chave) - falta
+		jogo.opcoes.clear()
+		jogo.tela.fechar_escolha()
+		jogo.reiniciar()
+		jogo.horda.definir_alvo(0)
+		jogo.horda.limpar()
+	# Café da manhã.
+	var curas := []
+	for falta in [1, 0]:
+		com.call("vida", falta)
+		jogo.vida = 50.0
+		jogo.horda.soltar_gema(jogo.jogador.plano(), Principal.experiencia_para_subir(1))
+		for i in 60:
+			jogo.horda.avancar(1.0 / 60, jogo.jogador.plano(), Vector2(99, 99), 0.0)
+		jogo._conferir_nivel()
+		curas.append([jogo.nivel, jogo.vida])
+	verificar("no máximo, subir de nível cura 10 %s" % [curas], curas == [[2, 50.0], [2, 60.0]])
+	# Muque.
+	var feridos := []
+	for falta in [1, 0]:
+		com.call("dano", falta)
+		_abater_ate(Principal.ENTRE_PANCADAS - 1)
+		jogo._cuidar_da_pancada(0.01)
+		var cedo := jogo._pancada > 0.0
+		_abater_ate(Principal.ENTRE_PANCADAS)
+		jogo.horda.definir_vida(1000.0)
+		jogo.horda.cercar(jogo.jogador.plano(), 3.0, 12)
+		jogo.horda.avancar(0.001, Vector2.ZERO, Vector2(99, 99), 0.0)
+		jogo.horda.tirar_golpes()
+		for i in 60:
+			jogo._cuidar_da_pancada(1.0 / 60)
+		feridos.append([cedo, jogo.horda.tirar_golpes().size() / 4])
+	verificar("no máximo, 100 abates soltam uma pancada só %s" % [feridos], feridos == [[false, 0], [false, 12]])
+	# Tênis novo.
+	var andou := []
+	for falta in [1, 0]:
+		com.call("passo", falta)
+		var j := jogo.jogador
+		j.limite = 1000.0
+		j.direcao = Vector2.RIGHT
+		var passos := []
+		for i in 240:
+			var de := j.position.x
+			j.avancar(1.0 / 60)
+			passos.append(j.position.x - de)
+		andou.append(snappedf(passos[239] / passos[60], 0.001))
+		var antes := j.embalado()
+		j.mordido()
+		andou.append([antes, j.embalado()])
+		j.direcao = Vector2.ZERO
+		j.limite = 35.0
+	verificar("no máximo, 3 s sem parar embalam até a mordida %s" % [andou], andou[0] == 1.0 and andou[1] == [false, false] and andou[2] > 1.07 and andou[3] == [true, false])
+	# Cadarço firme.
+	var deu := []
+	for falta in [1, 0]:
+		com.call("esquiva", falta)
+		var j := jogo.jogador
+		j.recarga = 0.0
+		var vezes := 0
+		for i in 60:
+			vezes += int(j.esquivar())
+			j.avancar(1.0 / 60)
+		deu.append(vezes)
+	verificar("no máximo, duas esquivas seguidas e não três %s" % [deu], deu == [1, 2])
+	var voltam := []
+	for i in 300:
+		jogo.jogador.avancar(1.0 / 60)
+		if voltam.is_empty() or voltam[-1] != jogo.jogador.prontas():
+			voltam.append(jogo.jogador.prontas())
+	verificar("e elas voltam uma de cada vez %s" % [voltam], voltam == [0, 1, 2])
+	# Freguesia fiel.
+	var pagas := []
+	for falta in [1, 0]:
+		com.call("entrega", falta)
+		var dobros := []
+		for i in 8:
+			jogo.entregas.feitas = i
+			dobros.append(jogo.entregas.em_dobro())
+		pagas.append(dobros.count(true))
+		if falta == 0:
+			jogo.entregas.feitas = 3
+			var quarta := jogo.entregas.premio()
+			p.niveis["entrega"] = 0
+			verificar("a quarta entrega paga o dobro", quarta == roundi(jogo.entregas.premio() * 1.75 * 2.0))
+	verificar("no máximo, uma entrega em cada quatro dobra %s" % [pagas], pagas == [0, 2])
+	# Mais um vaso.
+	var colheu := []
+	for falta in [1, 0]:
+		var q := Progresso.new()
+		q.niveis["vaso"] = 3 - falta
+		for i in 8:
+			q.vasos[0] = { "flor": 0, "falta": 0.0, "regado": false, "estrelas": 1, "sala": 0 }
+			q.colher(0)
+		colheu.append(q.estoque[0])
+	verificar("no máximo, uma colheita em cada quatro dobra %s" % [colheu], colheu == [8 * Progresso.COLHEITA, 10 * Progresso.COLHEITA])
+	# Quantum Board, também comprada no meio da partida.
+	var placas := []
+	for falta in [1, 0]:
+		com.call("quantum", falta)
+		placas.append(jogo.arma(QuantumBoard).nivel)
+	com.call("quantum", 1)
+	jogo.pausar()
+	jogo._abrir_loja_na_pausa()
+	p.niveis["quantum"] = 5
+	jogo.tela.loja._aceita_em = 0
+	jogo.tela.loja._sair()
+	jogo.continuar()
+	placas.append(jogo.arma(QuantumBoard).nivel)
+	jogo._voltar_da_loja()
+	placas.append(jogo.arma(QuantumBoard).nivel)
+	verificar("no máximo, a placa começa no nível 2 %s" % [placas], placas == [0, 1, 1, 1])
+	# Carta na manga.
+	com.call("troca", 0)
+	jogo.ganhar_arma(Vaso)
+	jogo.ganhar_arma(Bastao)
+	var sempre := true
+	for i in 200:
+		var fora := jogo._montar_opcoes().map(func(o: Dictionary) -> String: return o.titulo)
+		var saem := jogo._montar_opcoes(fora, true)
+		var restam := ["Estilingue", "Vaso", "Bastão baseado"].filter(func(n: String) -> bool: return n not in fora)
+		sempre = sempre and saem.size() == 3 and (restam.is_empty() or saem.any(func(o: Dictionary) -> bool: return o.titulo in restam)) and saem.all(func(o: Dictionary) -> bool: return o.titulo not in fora)
+	verificar("no máximo, toda troca traz evolução de arma", sempre)
+	jogo.progresso = Progresso.new()
 	jogo.set_process(true)
 	jogo.reiniciar()
 
@@ -3969,6 +4137,7 @@ func _rodar() -> void:
 	await _testar_eventos_novos()
 	await _testar_jardinagem()
 	await _testar_loja()
+	_testar_especiais()
 	await _testar_pausa()
 	await _testar_novas_armas()
 	await _testar_novos_inimigos()

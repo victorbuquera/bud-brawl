@@ -57,16 +57,18 @@ const OLHO_NA_CARA := 0.3
 ## O que a taxa sobe com o olho todo vermelho, e quanto ela é de óculos escuros.
 const TAXA_DO_OLHO := 15
 const TAXA_DE_OCULOS := 5
+## Com a melhoria no máximo, uma a cada tantas entregas e colheitas vale o dobro.
+const DOBRA_A_CADA := 4
 const MELHORIAS: Array[Dictionary] = [
-	{ "chave": "vida", "nome": "Café da manhã", "texto": "+10 de vida máxima", "custo": 60, "maximo": 5 },
-	{ "chave": "dano", "nome": "Muque", "texto": "+5% de dano em tudo", "custo": 80, "maximo": 5 },
-	{ "chave": "passo", "nome": "Tênis novo", "texto": "Anda 3% mais rápido", "custo": 60, "maximo": 5 },
-	{ "chave": "esquiva", "nome": "Cadarço firme", "texto": "Esquiva recarrega 8% antes", "custo": 60, "maximo": 5 },
-	{ "chave": "entrega", "nome": "Freguesia fiel", "texto": "+15% de ouro por entrega", "custo": 80, "maximo": 5 },
-	{ "chave": "vaso", "nome": "Mais um vaso", "texto": "Outra planta na estufa", "custo": 120, "maximo": 3 },
+	{ "chave": "vida", "nome": "Café da manhã", "texto": "+10 de vida máxima", "especial": "Subir de nível cura 10 de vida", "custo": 60, "maximo": 5 },
+	{ "chave": "dano", "nome": "Muque", "texto": "+5% de dano em tudo", "especial": "A cada 100 abates, uma pancada no chão", "custo": 80, "maximo": 5 },
+	{ "chave": "passo", "nome": "Tênis novo", "texto": "Anda 3% mais rápido", "especial": "3 s sem parar: 10% mais rápido", "custo": 60, "maximo": 5 },
+	{ "chave": "esquiva", "nome": "Cadarço firme", "texto": "Esquiva recarrega 8% antes", "especial": "Duas esquivas seguidas", "custo": 60, "maximo": 5 },
+	{ "chave": "entrega", "nome": "Freguesia fiel", "texto": "+15% de ouro por entrega", "especial": "A cada 4 entregas, uma em dobro", "custo": 80, "maximo": 5 },
+	{ "chave": "vaso", "nome": "Mais um vaso", "texto": "Outra planta na estufa", "especial": "A cada 4 colheitas, uma em dobro", "custo": 120, "maximo": 3 },
 	{ "chave": "chance", "nome": "Segunda chance", "texto": "Levanta uma vez por partida", "custo": 500, "maximo": 1 },
-	{ "chave": "quantum", "nome": "Quantum Board", "texto": "Estufa 15% mais rápida e arma na rua", "custo": 150, "maximo": 5 },
-	{ "chave": "troca", "nome": "Carta na manga", "texto": "+1 troca de cartas por partida", "custo": 150, "maximo": 4 },
+	{ "chave": "quantum", "nome": "Quantum Board", "texto": "Estufa 15% mais rápida e arma na rua", "especial": "A arma começa no nível 2", "custo": 150, "maximo": 5 },
+	{ "chave": "troca", "nome": "Carta na manga", "texto": "+1 troca de cartas por partida", "especial": "Trocar traz evolução de arma", "custo": 150, "maximo": 4 },
 ]
 
 var ouro := 0
@@ -115,6 +117,14 @@ func _init(arquivo := "") -> void:
 
 func nivel(chave: String) -> int:
 	return niveis.get(chave, 0)
+
+
+## O último nível de cada melhoria traz um efeito especial, o `especial` da tabela.
+func no_maximo(chave: String) -> bool:
+	for m in MELHORIAS:
+		if m.chave == chave:
+			return nivel(chave) >= m.maximo
+	return false
 
 
 func custo(melhoria: Dictionary) -> int:
@@ -328,10 +338,16 @@ func crescida(i: int) -> float:
 	return 0.0 if vasos[i].flor < 0 else 1.0 - vasos[i].falta / FLORES[vasos[i].flor].tempo
 
 
+## Quantas flores a próxima colheita dá.
+func rende() -> int:
+	return COLHEITA * (2 if no_maximo("vaso") and marcos.get("colheitas", 0) % DOBRA_A_CADA == DOBRA_A_CADA - 1 else 1)
+
+
 func colher(i: int) -> bool:
 	if not pronta(i):
 		return false
-	guardar_flores(vasos[i].flor, vasos[i].estrelas, COLHEITA)
+	guardar_flores(vasos[i].flor, vasos[i].estrelas, rende())
+	marcos.colheitas = marcos.get("colheitas", 0) + 1
 	if vasos[i].estrelas == ESTRELAS:
 		marcos.exposicao = true
 	vasos[i] = _vazio(sala_de(i))
@@ -1222,6 +1238,8 @@ func _ler() -> void:
 		cidade.isca = 0
 	if c.has_section_key("estufa", "marcos"):
 		marcos = Arquivo.valor(c, "estufa", "marcos", {})
+		if not marcos.get("colheitas", 0) is int:
+			marcos.erase("colheitas")
 	else:
 		# Progresso de antes dos marcos: quem já jogava não perde a estufa.
 		if comecou():

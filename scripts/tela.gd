@@ -22,6 +22,7 @@ const ESCURO := Color("21182f")
 const FUNDO := Color("33254f")
 const VERDE := Color("6fe05f")
 const OURO := Color("ffd23f")
+const CLIMA := Color("9fdcff")
 const AZUL := Color("4fc3f7")
 const PERIGO := Color("ff4d5a")
 const LARGURA_CARTOES := 560.0
@@ -442,9 +443,38 @@ func _cartao(i: int, opcao: Dictionary) -> Button:
 		l.add_theme_color_override("font_color", par[2])
 		l.add_theme_constant_override("line_spacing", 0)
 		coluna.add_child(l)
+	var climas: Array = opcao.get("climas", [])
+	if not climas.is_empty():
+		_por_climas(coluna, climas)
 	# Botão não cresce com o que tem dentro.
 	coluna.minimum_size_changed.connect(func() -> void: b.custom_minimum_size.y = maxf(132, coluna.get_combined_minimum_size().y + 26))
 	return b
+
+
+## Na linha da etiqueta, à direita, para a carta não crescer.
+func _por_climas(coluna: VBoxContainer, climas: Array) -> void:
+	var etiqueta: Label = coluna.get_child(0)
+	etiqueta.autowrap_mode = TextServer.AUTOWRAP_OFF
+	etiqueta.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	coluna.remove_child(etiqueta)
+	var linha := _solta(HBoxContainer.new())
+	linha.add_theme_constant_override("separation", 5)
+	linha.add_child(etiqueta)
+	for qual: Clima.Tipo in climas:
+		var desenho := TextureRect.new()
+		desenho.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		desenho.texture = Clima.icone_de(qual)
+		desenho.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		desenho.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		desenho.custom_minimum_size = Vector2(24, 24)
+		linha.add_child(desenho)
+	var quando := Label.new()
+	_texto(quando, 14)
+	quando.text = "Mais rápida " + " e ".join(climas.map(func(c: Clima.Tipo) -> String: return Clima.QUANDO[c]))
+	quando.add_theme_color_override("font_color", CLIMA)
+	linha.add_child(quando)
+	coluna.add_child(linha)
+	coluna.move_child(linha, 0)
 
 
 func fechar_escolha() -> void:

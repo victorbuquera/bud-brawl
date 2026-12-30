@@ -2,14 +2,13 @@ class_name Ventilador
 extends Arma
 
 const NIVEIS: Array[Dictionary] = [
-	{ "alcance": 4.0, "forca": 18.0, "meia_abertura": 0.5, "intervalo": 2.6, "texto": "" },
-	{ "alcance": 4.8, "forca": 22.0, "meia_abertura": 0.6, "intervalo": 2.6, "texto": "Sopra mais forte e mais longe.\nSaiu do modo soninho." },
-	{ "alcance": 5.5, "forca": 26.0, "meia_abertura": 0.8, "intervalo": 2.2, "texto": "Leque maior e mais frequente.\nTiraram o pó da hélice." },
-	{ "alcance": 6.2, "forca": 30.0, "meia_abertura": 1.05, "intervalo": 1.9, "texto": "Vento largo, forte e frequente.\nA conta de luz chorou." },
-	{ "alcance": 7.0, "forca": 34.0, "meia_abertura": PI, "intervalo": 1.7, "texto": "Sopra para todos os lados.\nFuracão de 110 volts." },
+	{ "alcance": 4.0, "forca": 18.0, "dano": 0.4, "meia_abertura": 0.5, "intervalo": 2.6, "texto": "" },
+	{ "alcance": 4.8, "forca": 22.0, "dano": 0.6, "meia_abertura": 0.6, "intervalo": 2.6, "texto": "Sopra mais forte e mais longe.\nSaiu do modo soninho." },
+	{ "alcance": 5.5, "forca": 26.0, "dano": 1.0, "meia_abertura": 0.8, "intervalo": 2.2, "texto": "Leque maior e mais frequente.\nTiraram o pó da hélice." },
+	{ "alcance": 6.2, "forca": 30.0, "dano": 1.6, "meia_abertura": 1.05, "intervalo": 1.9, "texto": "Vento largo, forte e frequente.\nA conta de luz chorou." },
+	{ "alcance": 7.0, "forca": 34.0, "dano": 3.0, "meia_abertura": PI, "intervalo": 1.7, "texto": "Sopra para todos os lados.\nFuracão de 110 volts." },
 ]
 const COR := Color(0.75, 0.93, 1.0, 0.5)
-const DANO_MAXIMO := 3.0
 const TAMANHO := 0.85
 const EIXO := Vector3(0, 0.12, 0.0)
 
@@ -42,7 +41,7 @@ func icone() -> Texture2D:
 
 
 func apresentacao() -> String:
-	return "Empurra a horda com vento."
+	return "Empurra a horda com vento\ne machuca um pouco."
 
 
 func proxima_evolucao() -> String:
@@ -50,7 +49,7 @@ func proxima_evolucao() -> String:
 
 
 func bonus_maximo() -> String:
-	return "O vento também machuca."
+	return "Vira furacão: sopra em toda a volta e machuca bem mais."
 
 
 func evoluir() -> void:
@@ -95,8 +94,7 @@ func avancar(dt: float) -> void:
 	jogo.sons.tocar("vento")
 	_sopro = 1.0
 	jogo.horda.empurrar(_centro, _direcao, _alcance, _meia_abertura, dados.forca)
-	if no_maximo():
-		jogo.horda.golpear_cone(_centro, _direcao, _alcance, _meia_abertura, DANO_MAXIMO, false, 0.0)
+	jogo.horda.golpear_cone(_centro, _direcao, _alcance, _meia_abertura, dados.dano, false, 0.0)
 	jogo.efeitos.leque(_centro, _direcao, _alcance, _meia_abertura, COR)
 	var bico := _centro + _direcao * 0.8
 	jogo.fagulhas.jorrar(Vector3(bico.x, 0.7, bico.y), _direcao, _meia_abertura, 10 + nivel * 3, Fagulhas.VENTO, _alcance * 2.4, 0.16, 0.5, 0.0, 0.3)

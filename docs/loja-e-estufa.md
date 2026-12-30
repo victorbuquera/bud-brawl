@@ -51,6 +51,18 @@ Os peixes e os bônus deles ficam em `pescaria.gd` (`PEIXES`, `BONUS`, `ORDEM`),
 | `vaso` | `Progresso._completar_vasos()` |
 | `quantum` | `Principal._equipar_da_loja()`, `QuantumBoard.dano_da_loja()` e o crescimento em `fechar_partida()` |
 
+**O efeito especial do último nível** é o texto `especial` de `MELHORIAS`; `Loja._especial()` o mostra quando falta um nível e depois. Quem aplica pergunta a `progresso.no_maximo(chave)`:
+
+| Chave | Quem aplica |
+|---|---|
+| `vida` | `Principal._conferir_nivel()` |
+| `dano` | `Principal._cuidar_da_pancada()` |
+| `passo`, `esquiva` | `Principal._aplicar_melhorias()` liga `tenis_embala` e `cabem` no `Jogador`; na cidade ficam desligados |
+| `entrega` | `Entregas.em_dobro()` |
+| `vaso` | `Progresso.rende()`, com a conta em `marcos.colheitas` |
+| `quantum` | `Principal._equipar_da_loja()` |
+| `troca` | `Principal._montar_opcoes()`, com `com_evolucao` |
+
 Os bônus do aquário entram nos mesmos lugares por `progresso.do_aquario(chave)`; a chave `estufa` vale em `fechar_partida()`.
 
 ### Estufa

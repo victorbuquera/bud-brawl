@@ -9,6 +9,9 @@ const DURACAO_ESQUIVA := 0.18
 const RAPIDEZ_ESQUIVA := 21.0
 const RECARGA_ESQUIVA := 3.0
 const PASSO_TENIS := 0.03
+## Com o tênis no máximo: tantos segundos andando sem parar e ele embala.
+const DEMORA_A_EMBALAR := 3.0
+const PASSO_EMBALADO := 0.1
 ## Em cima do skate o corpo vai de lado, como todo skatista.
 const DE_LADO := 1.1
 
@@ -25,6 +28,8 @@ var pressa := 1.0
 var folego := 1.0
 ## Níveis comprados na loja.
 var tenis := 0
+var tenis_embala := false
+var _sem_parar := 0.0
 ## O que os peixes do aquário somam na velocidade.
 var nado := 0.0
 var recarga_total := RECARGA_ESQUIVA
@@ -37,7 +42,10 @@ var _deitado := 0.0
 var _cruza := 0.0
 var _duracao := DURACAO_ESQUIVA
 var _rapidez := RAPIDEZ_ESQUIVA
+## Segundos até ter todas as esquivas de volta; cada uma custa `recarga_total`.
 var recarga := 0.0
+## Quantas esquivas cabem guardadas.
+var cabem := 1
 var skate := Skate.new()
 ## Velocidade em cima do skate, que não some de uma hora para outra.
 var embalo := Vector2.ZERO
@@ -71,7 +79,8 @@ func _ready() -> void:
 
 
 func avancar(dt: float) -> void:
-	var velocidade := VELOCIDADE * (1.0 + PASSO_CHINELO * chinelo + PASSO_TENIS * tenis + nado) * pressa * folego
+	_sem_parar = _sem_parar + dt if direcao.length_squared() > 0.01 else 0.0
+	var velocidade := VELOCIDADE * (1.0 + PASSO_CHINELO * chinelo + PASSO_TENIS * tenis + nado + (PASSO_EMBALADO if embalado() else 0.0)) * pressa * folego
 	# No ar não se anda: o pulo já sabe onde vai cair.
 	var passo := Vector2.ZERO if pulando else direcao * velocidade * dt
 	na_pista = pista != null and pista.cuida()
@@ -126,11 +135,25 @@ func avancar(dt: float) -> void:
 	_material.set_shader_parameter("pisca", _pisca * 0.7)
 
 
+func embalado() -> bool:
+	return tenis_embala and _sem_parar >= DEMORA_A_EMBALAR
+
+
+## Esquivas que dá para usar já.
+func prontas() -> int:
+	return maxi(0, cabem - ceili(recarga / recarga_total))
+
+
+## De 0 a 1, o quanto da próxima esquiva já voltou.
+func parte_da_recarga() -> float:
+	return 1.0 if recarga <= 0.0 else ceilf(recarga / recarga_total) - recarga / recarga_total
+
+
 ## Arrancada para onde está andando; parado, para onde olha.
 func esquivar() -> bool:
-	if recarga > 0.0:
+	if recarga > 0.0 and (esquivando > 0.0 or prontas() == 0):
 		return false
-	recarga = recarga_total * (skate.recarga() if skate.visible else 1.0)
+	recarga += recarga_total * (skate.recarga() if skate.visible else 1.0)
 	_duracao = DURACAO_ESQUIVA
 	_rapidez = RAPIDEZ_ESQUIVA
 	esquivando = _duracao
@@ -318,6 +341,7 @@ func levantar() -> void:
 
 
 func mordido() -> void:
+	_sem_parar = 0.0
 	if _pisca <= 0.0:
 		_pisca = 1.0
 

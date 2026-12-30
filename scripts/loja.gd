@@ -815,11 +815,18 @@ func _receita(flor: int) -> Control:
 func _melhoria(m: Dictionary) -> Control:
 	var custo := progresso.custo(m)
 	return _cartao(ICONES[m.chave], m.nome, m.texto, progresso.nivel(m.chave), m.maximo, custo, progresso.nivel(m.chave) < m.maximo and progresso.ouro >= custo, preload("res://icones/ouro.svg"),
-		func() -> void: _tentar(progresso.comprar(m), "caixa", m.chave))
+		func() -> void: _tentar(progresso.comprar(m), "caixa", m.chave), _especial(m))
+
+
+## Só aparece quando falta um nível, como nas cartas de arma, e depois dele.
+func _especial(m: Dictionary) -> String:
+	if not m.has("especial") or progresso.nivel(m.chave) < m.maximo - 1:
+		return ""
+	return m.especial if progresso.no_maximo(m.chave) else "No máximo: " + m.especial
 
 
 ## Uma melhoria à venda, em ouro ou em colheita.
-func _cartao(icone: Texture2D, nome: String, texto: String, nivel: int, maximo: int, custo: int, da: bool, moeda: Texture2D, ao_comprar: Callable) -> Control:
+func _cartao(icone: Texture2D, nome: String, texto: String, nivel: int, maximo: int, custo: int, da: bool, moeda: Texture2D, ao_comprar: Callable, especial := "") -> Control:
 	var cheia := nivel >= maximo
 	var b := _botao("No máximo" if cheia else str(custo), ao_comprar)
 	b.disabled = not da
@@ -847,7 +854,9 @@ func _cartao(icone: Texture2D, nome: String, texto: String, nivel: int, maximo: 
 	meio.alignment = BoxContainer.ALIGNMENT_CENTER
 	meio.add_theme_constant_override("separation", 0)
 	linha.add_child(meio)
-	for par: Array in [[nome, 18, Color.WHITE], [texto, 14, Color("c9e8d4")]]:
+	for par: Array in [[nome, 18, Color.WHITE], [texto, 14, Color("c9e8d4")], [especial, 14, Tela.OURO]]:
+		if par[0] == "":
+			continue
 		var l := _rotulo(par[0], par[1], par[2])
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.add_theme_constant_override("line_spacing", -2)
@@ -879,7 +888,7 @@ func _vaso(i: int) -> Control:
 		return _linha(preload("res://icones/vaso.svg"), "Vaso vazio", "", opcoes)
 	var dados := Progresso.FLORES[v.flor]
 	if progresso.pronta(i):
-		return _linha(FLORES[v.flor], dados.nome, "No ponto!", [_botao("Colher +%d" % Progresso.COLHEITA, func() -> void: _tentar(progresso.colher(i), "achou", "", i))], -1.0, v.estrelas)
+		return _linha(FLORES[v.flor], dados.nome, "No ponto!", [_botao("Colher +%d" % progresso.rende(), func() -> void: _tentar(progresso.colher(i), "achou", "", i))], -1.0, v.estrelas)
 	var cuidar := _botao("Cuidada" if v.regado else "Cuidar", _cuidar.bind(i))
 	cuidar.disabled = v.regado
 	return _linha(FLORES[v.flor], dados.nome, "Cresce enquanto você joga", [cuidar], progresso.crescida(i), v.estrelas)

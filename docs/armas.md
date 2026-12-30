@@ -91,7 +91,7 @@ A Folha é diferente: `definir_folha()` só descreve a forma. Depois das armas, 
 2. `scripts/<nome>.gd` com `class_name`, `extends Arma`, `NIVEIS` de cinco linhas com as mesmas chaves e `"texto"` no formato `"Resumo.\nPiada."` (a carta mostra só a segunda linha).
 3. Chave nova em `NIVEIS`: dê nome a ela em `CONTAGENS`, `MEDIDAS` ou `ESPERAS`, em `arma.gd`.
 4. `principal.gd`: some a classe à lista `por_achar.assign([...])` em `reiniciar()`.
-5. `clima.gd`: ponha a classe em um tempo de `_ajuda` e ajuste o aviso daquele tempo em `comecar()`.
+5. `clima.gd`: ponha a classe em um tempo de `_ajuda` e ajuste o aviso daquele tempo em `comecar()`. A carta mostra esse tempo sozinha (`que_ajudam()`).
 6. `combos.gd`: pelo menos um par em `lista()`, com o efeito no código (receita abaixo).
 7. Se for planta: some a classe em `rega()`, em `especiais.gd`.
 8. Som novo: `sons/<nome>.wav` e uma linha em `Sons.TABELA` (`sons.gd`). Os sons feitos por código saem de `sons/gerar.py`: ponha a receita em `SONS` e rode `py -3 -I sons/gerar.py <nome>`. Sem o nome, ele regrava todos os outros sons e pode mudá-los.
@@ -170,7 +170,7 @@ Em `testes/teste_jogo.gd`:
 - `_testar_dichavador()`, `_testar_tesoura()`, `_testar_novas_armas()` (Quantum Board, Bandeja, Pólen).
 - `_testar_poderes_e_fusoes()`: Trituradora e Bastão em brasa. `_testar_animacoes()`: batida do Bastão.
 - `_testar_jardinagem()`: armas de planta, combos delas e ritmo na chuva.
-- `_testar_eventos_novos()`: toda arma tem um clima; Regador e Gambiarra.
+- `_testar_eventos_novos()`: toda arma tem um clima, e a carta mostra qual; o dano do Ventilador por nível; Regador e Gambiarra.
 - `_testar_armas_e_itens()`: combos do Cachimbo, Ventilador e todas as armas juntas.
 - `_testar_novos_inimigos()`: a Boca Seca murcha as plantas. `_testar_controles()`, `_testar_cartas()` e `_testar_horda()`: Estilingue, Folha e cartas.
 - Regras da horda sem o Godot: `native/testes/teste_nucleo.cpp`.

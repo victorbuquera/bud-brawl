@@ -7,6 +7,7 @@ Tudo aqui foi tirado do código em `4e3440e`. Se um número mudar no código, va
 - O jogo para e mostra até 3 cartas, sorteadas com a mesma chance entre tudo o que está disponível. Experiência para subir: 6 + 5 x o nível atual.
 - **Evoluir uma arma** que Bud já tem. A carta mostra os números que mudam e, na última, o bônus máximo.
 - **Arma nova**, entre 14: Isqueiro, Cachimbo, Vaso, Ventilador, Bastão, Dichavador, Gambiarra, Regador, Tesoura, Vaporizador, Trepadeira, Sementes, Bandeja e Pólen. A carta avisa o combo que ela completa.
+- **Clima na carta:** toda carta de arma diz, no alto à direita, em que clima ela fica mais rápida.
 - **Chinelo**: +8% de velocidade ao andar.
 - **Casca grossa**: +15 de vida máxima e cura tudo.
 - **Café coado**: todas as armas 6% mais rápidas.
@@ -14,7 +15,7 @@ Tudo aqui foi tirado do código em `4e3440e`. Se um número mudar no código, va
 - **Molas no pé**: a esquiva recarrega 10% mais rápido.
 - O Chinelo e cada bônus podem sair até 5 vezes.
 - **Trocar as cartas:** um botão ao lado de "Subiu de nível!" (tecla R) sorteia outras três, sem repetir as que saíram enquanto houver outras. É 1 troca grátis por partida, e a Carta na manga, da loja, soma até 4. O que não se usa não passa para a partida seguinte. Sem outra carta possível, o botão não aparece.
-- **O que não existe:** limite de armas carregadas, recusar as três ou descartar uma arma. A carta também não diz qual clima ajuda a arma.
+- **O que não existe:** limite de armas carregadas, recusar as três ou descartar uma arma.
 
 ## Loja: melhorias permanentes
 
@@ -31,6 +32,19 @@ Compradas com ouro no térreo do dispensário, uma vez, e valem para sempre. O p
 | Segunda chance | Bud levanta uma vez por partida | 1 | 500 | 500 | Uma vez por partida |
 | Quantum Board | Plantas crescem 15% mais rápido | 5 | 150 | 2.250 | 75% mais rápido |
 | Carta na manga | +1 troca de cartas por partida | 4 | 150 | 1.500 | 5 trocas, com a grátis |
+
+**No último nível, cada uma ganha um efeito especial,** escrito em dourado na loja quando falta um nível. Só valem na rua, menos o do vaso.
+
+| Melhoria | Especial do último nível |
+|---|---|
+| Café da manhã | Subir de nível cura 10 de vida |
+| Muque | A cada 100 abates, Bud pula e bate no chão: empurra quem está a até 4,5 e tira metade da vida de um inimigo comum daquela hora, mais os bônus de dano |
+| Tênis novo | Depois de 3 s andando sem parar, +10% de velocidade até parar ou levar mordida |
+| Cadarço firme | Guarda duas esquivas. Elas voltam uma de cada vez, cada uma com a recarga inteira |
+| Freguesia fiel | A 4ª entrega da partida, a 8ª e assim por diante pagam o dobro |
+| Mais um vaso | Uma colheita em cada quatro dá 6 flores em vez de 3. A conta segue de uma partida para outra |
+| Quantum Board | A arma já começa a partida no nível 2 |
+| Carta na manga | Toda troca traz pelo menos uma evolução de arma, se houver alguma que não estava nas cartas trocadas |
 
 - **Segunda chance:** ao cair, Bud volta com metade da vida, empurra a horda em volta e fica 2 s sem levar mordida.
 - **Quantum Board:** o primeiro nível também põe a arma na partida; cada um dos outros quatro dá +15% de dano a ela, até +60%.
@@ -123,11 +137,11 @@ São 19: o Estilingue do Bud, o Globo do Bingo da Dona Cida e o Skate Bumerangue
 - Bônus máximo: ao murchar, 12 sementes em roda com o dobro do dano.
 
 **Ventilador**
-- Faz: Rajada que empurra a horda para longe, na direção do mais próximo.
-- Não faz: **Não causa dano nenhum até o nível 4.** Só ganha tempo e ajuda outras armas.
-- Do nível 1 ao 5: empurrão 18 → 34; alcance 4 → 7; espera 2,6 → 1,7 s.
-- Cada carta: 2) Alcance +20%, Empurrão +22%, Largura +20%; 3) Alcance +15%, Empurrão +18%, Largura +33%, Ritmo +18%; 4) Alcance +13%, Empurrão +15%, Largura +31%, Ritmo +16%; 5) Alcance +13%, Empurrão +13%, Acerta em toda a volta, Ritmo +12%.
-- Bônus máximo: sopra em toda a volta e cada rajada dá 3 de dano.
+- Faz: Rajada que empurra a horda para longe, na direção do mais próximo, e machuca um pouco.
+- Não faz: Não mata depressa: até o nível 4 o dano é pequeno. Serve para ganhar tempo e ajudar outras armas.
+- Do nível 1 ao 5: dano 0,4 → 3; empurrão 18 → 34; alcance 4 → 7; espera 2,6 → 1,7 s.
+- Cada carta: 2) Alcance +20%, Empurrão +22%, Dano +50%, Largura +20%; 3) Alcance +15%, Empurrão +18%, Dano +67%, Largura +33%, Ritmo +18%; 4) Alcance +13%, Empurrão +15%, Dano +60%, Largura +31%, Ritmo +16%; 5) Alcance +13%, Empurrão +13%, Dano +88%, Acerta em toda a volta, Ritmo +12%.
+- Bônus máximo: vira furacão: sopra em toda a volta, com 3 de dano por rajada.
 
 **Bastão baseado**
 - Faz: Golpe corpo a corpo em arco para onde Bud olha, com empurrão.

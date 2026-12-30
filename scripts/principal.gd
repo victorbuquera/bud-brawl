@@ -26,6 +26,12 @@ const BONUS: Array[Dictionary] = [
 const BONUS_MAXIMO := 5
 ## Trocas de cartas que toda partida já traz; a melhoria "troca" soma mais.
 const TROCAS_GRATIS := 1
+## Especiais do último nível da loja: Café da manhã e Muque.
+const CURA_AO_SUBIR := 10.0
+const ENTRE_PANCADAS := 100
+const RAIO_DA_PANCADA := 4.5
+## Parte da vida de um inimigo comum daquela hora.
+const FORCA_DA_PANCADA := 0.5
 const CURA_COMIDA := 30.0
 const CURA_AGUA := 8.0
 const INTERVALO_MORDIDA := 0.6
@@ -69,7 +75,7 @@ var pausado := false
 ## Pausa sozinho ao sair do jogo; testes e medições rodam sem isso.
 var pausa_ao_sair := false
 var _pausou_em := 0
-var _antes_da_loja: Array[int] = [0, 0]
+var _antes_da_loja: Array[int] = [0, 0, 0]
 var progresso: Progresso
 ## Níveis das cartas de bônus desta partida.
 var bonus := {}
@@ -120,6 +126,9 @@ var _cartas_possiveis := 0
 
 var _experiencia_do_nivel := 0
 var _protegido := 0.0
+## Com quantos abates sai a próxima pancada, e o que falta para ela descer.
+var _proxima_pancada := ENTRE_PANCADAS
+var _pancada := 0.0
 var _tempo := 0.0
 var _proximo_cerco := 0.0
 var _cerco_avisado := false
@@ -373,6 +382,8 @@ func reiniciar() -> void:
 	invencivel = 0.0
 	jogador.pressa = 1.0
 	_coroa.visible = false
+	_proxima_pancada = ENTRE_PANCADAS
+	_pancada = 0.0
 	entregas.limpar()
 	tela.marcas.limpar()
 	tela.chefe("", -1.0)
@@ -410,10 +421,14 @@ func reiniciar() -> void:
 
 ## A Quantum Board é da loja: comprada uma vez, vai junto em toda partida.
 func _equipar_da_loja() -> bool:
-	if progresso.nivel("quantum") <= 0 or tem(QuantumBoard):
+	if progresso.nivel("quantum") <= 0:
 		return false
-	equipar(QuantumBoard.new())
-	return true
+	var falta := not tem(QuantumBoard)
+	if falta:
+		equipar(QuantumBoard.new())
+	if progresso.no_maximo("quantum") and arma(QuantumBoard).nivel == 0:
+		arma(QuantumBoard).evoluir()
+	return falta
 
 
 ## Ouro da partida que ainda não foi depositado na loja.
@@ -432,6 +447,9 @@ func vida_maxima() -> float:
 
 func _aplicar_melhorias() -> void:
 	jogador.tenis = progresso.nivel("passo")
+	# Os especiais são da rua: na cidade o dash também é pulo e manobra.
+	jogador.tenis_embala = not passeando and progresso.no_maximo("passo")
+	jogador.cabem = 2 if not passeando and progresso.no_maximo("esquiva") else 1
 	jogador.nado = progresso.do_aquario("passo") + 0.02 * progresso.arvore("vento") + (0.0 if passeando else progresso.quem_vai().passo - 1.0)
 	jogador.recarga_total = Jogador.RECARGA_ESQUIVA * (1.0 - 0.08 * progresso.nivel("esquiva")) * (1.0 - progresso.do_aquario("esquiva")) * (1.0 - 0.1 * bonus.get("molas", 0))
 	horda.definir_fator_dano(1.0 + 0.05 * progresso.nivel("dano") + progresso.do_aquario("dano") + 0.08 * bonus.get("adubo", 0) \
@@ -708,6 +726,24 @@ func _cuidar_dos_itens() -> void:
 			soltar_item(ItemChao.Tipo.COMIDA, onde)
 
 
+## Muque no máximo: a cada tantos abates ele pula, e a descida bate no chão.
+func _cuidar_da_pancada(dt: float) -> void:
+	if _pancada > 0.0:
+		_pancada -= dt
+		if _pancada <= 0.0:
+			var centro := jogador.plano()
+			horda.empurrar(centro, Vector2.DOWN, RAIO_DA_PANCADA, PI, 24.0)
+			horda.golpear_cone(centro, Vector2.DOWN, RAIO_DA_PANCADA, PI, vida_da_horda() * FORCA_DA_PANCADA, false, 0.0)
+			efeitos.onda(centro, RAIO_DA_PANCADA, Color(1.0, 0.72, 0.3, 0.85))
+			fagulhas.estourar(jogador.position + Vector3.UP * 0.2, 26, Fagulhas.POEIRA, 7.0, 0.2, 0.5)
+			especiais.tremor = maxf(especiais.tremor, Especiais.DURA_TREMOR * 0.5)
+			sons.tocar("explosao", 0.7)
+	elif abates() >= _proxima_pancada and progresso.no_maximo("dano"):
+		_proxima_pancada = abates() - abates() % ENTRE_PANCADAS + ENTRE_PANCADAS
+		_pancada = Boneco.DURACAO_DO_SALTO
+		jogador.comemorar()
+
+
 func morder(quantos: int) -> void:
 	machucar((3.0 + minf(quantos, 4.0)) * (1.0 + APERTO_MORDIDA * aperto()), "A larica venceu!")
 
@@ -907,6 +943,9 @@ func _conferir_nivel() -> void:
 			return
 		_experiencia_do_nivel += falta
 		nivel += 1
+		if progresso.no_maximo("vida"):
+			vida = minf(vida_maxima(), vida + CURA_AO_SUBIR)
+			fagulhas.estourar(jogador.position + Vector3.UP, 12, Fagulhas.VERDES, 3.0, 0.13, 0.7, 2.0)
 		opcoes = novas
 		controle.soltar()
 		_proximo_texto = 0.0
@@ -925,25 +964,26 @@ func trocar_cartas() -> void:
 	if opcoes.is_empty() or trocas <= 0 or _cartas_possiveis <= opcoes.size():
 		return
 	trocas -= 1
-	opcoes = _montar_opcoes(opcoes.map(func(o: Dictionary) -> String: return o.titulo))
+	opcoes = _montar_opcoes(opcoes.map(func(o: Dictionary) -> String: return o.titulo), progresso.no_maximo("troca"))
 	_oferecer_cartas()
 	sons.tocar("esquiva", 1.3)
 
 
-## As cartas de `fora` só voltam se não houver outras que cheguem.
-func _montar_opcoes(fora := []) -> Array[Dictionary]:
+## As cartas de `fora` só voltam se não houver outras que cheguem. `com_evolucao`
+## garante uma evolução de arma, se houver alguma que não estava em `fora`.
+func _montar_opcoes(fora := [], com_evolucao := false) -> Array[Dictionary]:
 	var lista: Array[Dictionary] = []
 	for a in armas:
 		var texto := a.proxima_evolucao()
 		if texto != "":
-			lista.append({ "titulo": a.nome(), "texto": texto.get_slice("\n", 1), "numeros": a.melhora(), "premio": a.bonus_maximo() if a.nivel + 1 == a.maximo() else "", "icone": a.icone(), "nivel": a.nivel, "maximo": a.maximo(), "nova": false, "dica": Combos.dica_de_fusao(a.get_script()), "aplicar": evoluir_arma.bind(a) })
+			lista.append({ "titulo": a.nome(), "texto": texto.get_slice("\n", 1), "numeros": a.melhora(), "premio": a.bonus_maximo() if a.nivel + 1 == a.maximo() else "", "icone": a.icone(), "nivel": a.nivel, "maximo": a.maximo(), "nova": false, "dica": Combos.dica_de_fusao(a.get_script()), "climas": clima.que_ajudam(a.get_script()), "aplicar": evoluir_arma.bind(a) })
 	for tipo in por_achar:
 		var nova: Arma = tipo.new()
 		var dicas := PackedStringArray()
 		for combo in Combos.que_completam(tipo, armas):
 			dicas.append("Combo: %s" % combo.nome)
 		var dica := "\n".join(dicas) if not dicas.is_empty() else Combos.dica_de_fusao(tipo)
-		lista.append({ "titulo": nova.nome(), "texto": nova.apresentacao(), "icone": nova.icone(), "nivel": -1, "maximo": nova.maximo(), "nova": true, "dica": dica, "aplicar": ganhar_arma.bind(tipo) })
+		lista.append({ "titulo": nova.nome(), "texto": nova.apresentacao(), "icone": nova.icone(), "nivel": -1, "maximo": nova.maximo(), "nova": true, "dica": dica, "climas": clima.que_ajudam(tipo), "aplicar": ganhar_arma.bind(tipo) })
 		nova.free()
 	if jogador.chinelo < Jogador.CHINELO_MAXIMO:
 		lista.append({ "titulo": "Chinelo", "icone": preload("res://icones/chinelo.svg"), "nivel": jogador.chinelo - 1, "maximo": Jogador.CHINELO_MAXIMO - 1, "nova": false, "dica": "", "texto": "Anda 8% mais rápido.\nDe meia, claro.", "aplicar": func() -> void: jogador.chinelo += 1 })
@@ -954,7 +994,13 @@ func _montar_opcoes(fora := []) -> Array[Dictionary]:
 	lista.shuffle()
 	_cartas_possiveis = lista.size()
 	var novas := lista.filter(func(o: Dictionary) -> bool: return o.titulo not in fora)
-	return (novas + lista.filter(func(o: Dictionary) -> bool: return o.titulo in fora)).slice(0, 3)
+	var saem := (novas + lista.filter(func(o: Dictionary) -> bool: return o.titulo in fora)).slice(0, 3)
+	# Só as evoluções têm `numeros`.
+	if com_evolucao and not saem.any(func(o: Dictionary) -> bool: return o.has("numeros") and o.titulo not in fora):
+		var evolucoes := novas.filter(func(o: Dictionary) -> bool: return o.has("numeros"))
+		if not evolucoes.is_empty():
+			saem[-1] = evolucoes[0]
+	return saem
 
 
 func evoluir_armas() -> void:
@@ -988,7 +1034,8 @@ func _soltar_fagulhas(golpes: PackedFloat32Array, dt: float) -> void:
 	if _passo <= 0.0:
 		_passo = 0.11
 		var atras := jogador.direcao.normalized() * -0.3
-		fagulhas.soltar(jogador.position + Vector3(atras.x + randf_range(-0.15, 0.15), 0.1, atras.y), Vector3(atras.x * 2.0, 0.9, atras.y * 2.0), Fagulhas.POEIRA.pick_random(), 0.15, 0.4, 1.5)
+		var cores := Fagulhas.VENTO if jogador.embalado() else Fagulhas.POEIRA
+		fagulhas.soltar(jogador.position + Vector3(atras.x + randf_range(-0.15, 0.15), 0.1, atras.y), Vector3(atras.x * 2.0, 0.9, atras.y * 2.0), cores.pick_random(), 0.15, 0.4, 1.5)
 
 
 func ponto_no_chao(na_tela_px: Vector2) -> Vector2:
@@ -1115,7 +1162,9 @@ func _process(dt: float) -> void:
 	_andar(dt)
 	if jogador.pisou() and not jogador.pulando:
 		sons.tocar("pisada_" + Mapa.passo_em(jogador.position), 1.0, PASSO_NA_PARTIDA)
-	tela.esquiva.parte = 1.0 - jogador.recarga / jogador.recarga_total
+	tela.esquiva.cabem = jogador.cabem
+	tela.esquiva.prontas = jogador.prontas()
+	tela.esquiva.parte = jogador.parte_da_recarga()
 	controle.area_esquiva = tela.esquiva.get_global_rect()
 	for item in itens.duplicate():
 		if jogador.position.distance_to(item.position) < ItemArma.RAIO:
@@ -1129,6 +1178,7 @@ func _process(dt: float) -> void:
 		socorro.avancar(dt)
 		desafio.avancar(dt)
 		especiais.avancar(dt)
+		_cuidar_da_pancada(dt)
 	_cuidar_dos_poderes(dt)
 	for a in armas:
 		a.avancar(dt * jogador.pressa * clima.ajuda(a) * especiais.rega(a) * (1.0 + 0.06 * bonus.get("cafe", 0) + 0.04 * progresso.arvore("chapa")))

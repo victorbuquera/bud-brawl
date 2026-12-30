@@ -30,6 +30,7 @@ const PARTES := {
 	"loja-e-estufa": {
 		"loja": ["_testar_loja"],
 		"estufa": ["_testar_cruzamento"],
+		"especiais": ["_testar_especiais"],
 		"ganhos": ["_testar_loja_na_pausa", "_testar_fechar_no_meio"],
 	},
 	"tela-e-som": {

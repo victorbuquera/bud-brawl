@@ -8,6 +8,8 @@ enum Tipo { NADA, CHUVA, VENTANIA, MOEDAS, SOL }
 const PRIMEIRO := 50.0
 const INTERVALO := 35.0
 const DURACAO: Array[float] = [0.0, 22.0, 14.0, 10.0, 18.0]
+## Para a frase da carta: "Mais rápida na chuva".
+const QUANDO: Array[String] = ["", "na chuva", "na ventania", "na chuva de moedas", "no solzão"]
 const PINGOS := 260
 const LADO := 26.0
 const ENTRE_RAJADAS := 1.7
@@ -98,8 +100,21 @@ func ajuda(arma: Arma) -> float:
 	return _ajuda.get(tipo, {}).get(arma.get_script(), 1.0)
 
 
+## Os tempos que põem a arma em alta, para a carta mostrar antes de escolher.
+func que_ajudam(arma: Script) -> Array[Tipo]:
+	var lista: Array[Tipo] = []
+	for t: Tipo in _ajuda:
+		if _ajuda[t].get(arma, 1.0) > 1.0:
+			lista.append(t)
+	return lista
+
+
 func icone() -> Texture2D:
-	return [null, preload("res://icones/chuva.svg"), preload("res://icones/ventilador.svg"), preload("res://icones/ouro.svg"), preload("res://icones/sol.svg")][tipo]
+	return icone_de(tipo)
+
+
+static func icone_de(qual: Tipo) -> Texture2D:
+	return [null, preload("res://icones/chuva.svg"), preload("res://icones/vento.svg"), preload("res://icones/ouro.svg"), preload("res://icones/sol.svg")][qual]
 
 
 func comecar(novo: Tipo) -> void:
@@ -113,7 +128,7 @@ func comecar(novo: Tipo) -> void:
 			jogo.avisar("Chuva! Plantas e choque em alta,\nmas o fogo não pega.", 3.5, preload("res://icones/chuva.svg"))
 		Tipo.VENTANIA:
 			_vento = Vector2.from_angle(randf() * TAU)
-			jogo.avisar("Ventania! Folha, fumaça, pólen,\ntesoura e vento em alta.", 3.0, preload("res://icones/ventilador.svg"))
+			jogo.avisar("Ventania! Folha, fumaça, pólen,\ntesoura e vento em alta.", 3.0, preload("res://icones/vento.svg"))
 		Tipo.MOEDAS:
 			jogo.sons.tocar("achou")
 			jogo.avisar("Chuva de moedas! Estilingue, bastão,\nbandeja e dichavador em alta.", 3.0, preload("res://icones/ouro.svg"), Tela.OURO)

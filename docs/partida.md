@@ -123,7 +123,7 @@ Um quarto salgadinho comum é mais caro: `TIPOS_COMUNS` **e** `TIPOS` sobem 1, o
 5. `REGRAS.md`. `_testar_armas_e_itens()` já confere se todo tipo tem desenho.
 
 **Clima novo** (siga `SOL`)
-1. `clima.gd`: `Tipo` no fim; `DURACAO` e `icone()` na mesma posição; armas em `_ajuda`; aviso e som em `comecar()`; o novo na lista de `_fila` em `avancar()`.
+1. `clima.gd`: `Tipo` no fim; `DURACAO`, `QUANDO` (a frase da carta) e `icone_de()` na mesma posição; armas em `_ajuda`; aviso e som em `comecar()`; o novo na lista de `_fila` em `avancar()`.
 2. Efeito repetido em `_bater()`; efeito visual em `_mostrar()`. Se mexe na horda, desfaça quando acaba e em `limpar()`.
 3. Para existir também na cidade: a lista `outros` de `passear()`, o aviso por tipo em `_virar_tempo()`, de `passeio.gd`, mais um número em `tempo` de cada peixe de `Pescaria.PEIXES` e mais um nome em `Peixario.TEMPOS`. Os dois são lidos pela posição do clima. Em `_testar_tempo_da_cidade()`, suba o `vistos.size() == 4`.
 4. Some-o à lista de `_testar_eventos_novos()` e ao `REGRAS.md`.
@@ -133,7 +133,7 @@ Um quarto salgadinho comum é mais caro: `TIPOS_COMUNS` **e** `TIPOS` sobem 1, o
 2. Use `bonus.get("chave", 0)` onde ela vale: `vida_maxima()`, `_aplicar_melhorias()` (velocidade, esquiva, dano) ou o ritmo das armas em `_process()`. Se tem efeito na hora, trate em `ganhar_bonus()`.
 3. `REGRAS.md` e um teste perto de "os bônus valem na hora", em `_testar_loja()`.
 
-Carta que não é bônus, como o Chinelo, entra direto em `_montar_opcoes()`; `Tela._cartao()` exige `titulo`, `texto`, `icone`, `nivel`, `maximo`, `nova` e `dica`, e `escolher()` exige `aplicar`. Ela precisa de um limite, de ser zerada em `reiniciar()` (como `jogador.chinelo`) e de ser posta no máximo em `_testar_cartas()`, antes de "tudo no máximo não oferece cartão".
+Carta que não é bônus, como o Chinelo, entra direto em `_montar_opcoes()`; `Tela._cartao()` exige `titulo`, `texto`, `icone`, `nivel`, `maximo`, `nova` e `dica`, e `escolher()` exige `aplicar`. Carta de arma leva também `climas`, a lista de `clima.que_ajudam()`. Ela precisa de um limite, de ser zerada em `reiniciar()` (como `jogador.chinelo`) e de ser posta no máximo em `_testar_cartas()`, antes de "tudo no máximo não oferece cartão".
 
 **Evento novo no relógio**
 - Simples (siga o ímã): constantes de início e intervalo, um `_proximo_...` em `Principal` ajustado em `reiniciar()`, e o `if _tempo >= ...` em `_cuidar_dos_eventos()`.
@@ -178,7 +178,7 @@ Carta que não é bônus, como o Chinelo, entra direto em `_montar_opcoes()`; `T
 
 Só uma parte: `teste_parte.gd -- inimigos` (comando no [AGENTS.md](../AGENTS.md)); `partida` roda todas.
 
-- `_testar_controles()`: controles e tiro. `_testar_cartas()`: subir de nível, cartas, reinício. `_testar_troca()`: trocar as cartas. `_testar_horda()`: inimigos e modo de teste.
+- `_testar_controles()`: controles e tiro. `_testar_cartas()`: subir de nível, cartas, reinício. `_testar_troca()`: trocar as cartas. `_testar_especiais()`: o último nível de cada melhoria da loja. `_testar_horda()`: inimigos e modo de teste.
 - `_testar_heroi_e_cidade()`, `_testar_animacoes()`: corpo, queda, obstáculos, estilingue, fagulhas. `_testar_novidades()`: cerco, chefe, baú, ímã, entregas, `ponto_livre()`.
 - `_testar_poderes_e_fusoes()`: indica, sativa, baseado. `_testar_eventos_novos()`: esquiva, desafio, climas, Cozinheiro e Escudeiro.
 - `_testar_novos_inimigos()`: Boleto, Boca Seca e água, Preguiça e Paranoia. `_testar_socorro()`: avião e fumaça.

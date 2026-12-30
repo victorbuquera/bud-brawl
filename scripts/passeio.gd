@@ -867,7 +867,7 @@ func avancar(dt: float) -> void:
 	(_grande if _mapa.visible else _mini).queue_redraw()
 	_esquiva.visible = not ocupado()
 	_esquiva.position = get_viewport().get_visible_rect().size - Vector2(12 + BotaoEsquiva.LADO, 100 + BotaoEsquiva.LADO)
-	_esquiva.parte = 1.0 - jogo.jogador.recarga / jogo.jogador.recarga_total
+	_esquiva.parte = jogo.jogador.parte_da_recarga()
 	_botao_skate.visible = _esquiva.visible
 	_botao_skate.position = _esquiva.position - Vector2(0, BotaoEsquiva.LADO + 12)
 	_botao_skate.parte = 1.0 if jogo.jogador.skate.visible else 0.0
