@@ -8,14 +8,17 @@ enum Fase { FORA, SENTANDO, FUMANDO, SENTADO, PASSANDO, LEVANTANDO }
 
 const PERTO := 0.95
 const TROCA := 0.5
-const FUMADA := 4.6
+const FUMADA := 6.0
 ## As opções aparecem logo que ele acende, sem esperar a fumada acabar.
 const ACENDE := 0.4
 ## Quanto demora para a hora correr até o próximo pedaço do dia.
 const PASSAGEM := 2.8
 ## Dentro da fumada: quando ele traga e quando solta a fumaça.
-const TRAGA := Vector2(0.0, 2.0)
-const SOLTA := 2.7
+const TRAGA := Vector2(0.0, 3.0)
+const SOLTA := 3.7
+## O isqueiro sobe, a chama fica acesa neste intervalo e a brasa pega no meio.
+const CHAMA := Vector2(0.8, 1.75)
+const PEGA := 1.25
 const ANDAR: Array[Key] = [KEY_W, KEY_A, KEY_S, KEY_D, KEY_UP, KEY_LEFT, KEY_DOWN, KEY_RIGHT]
 const ATE: Array[String] = ["amanhecer", "a tarde", "a noite"]
 
@@ -28,6 +31,7 @@ var _frente := 0.0
 var _hora := 0.0
 var _falta := 0.0
 var _soltou := false
+var _acendeu := false
 ## Pediu mais um antes de acabar este: emenda no fim.
 var _mais := false
 
@@ -79,9 +83,9 @@ func fumar() -> void:
 	if fase != Fase.SENTADO and fase != Fase.SENTANDO:
 		return
 	_soltou = false
+	_acendeu = false
 	_mais = false
 	_ir_para(Fase.FUMANDO)
-	passeio.jogo.sons.tocar("fogo", 1.7, -8.0)
 
 
 func passar_o_tempo() -> void:
@@ -131,7 +135,16 @@ func avancar(dt: float) -> void:
 				j.rotation.y = _frente
 				fumar()
 		Fase.FUMANDO:
-			j.tragar(smoothstep(TRAGA.x, 0.7, _t) * (1.0 - smoothstep(TRAGA.y, 2.6, _t)))
+			j.tragar(smoothstep(TRAGA.x, 0.6, _t) * (1.0 - smoothstep(TRAGA.y, 3.6, _t)), {
+				"isqueiro": smoothstep(0.15, 0.75, _t) * (1.0 - smoothstep(1.8, 2.3, _t)),
+				"chama": smoothstep(CHAMA.x, CHAMA.x + 0.08, _t) * (1.0 - smoothstep(CHAMA.y - 0.08, CHAMA.y, _t)),
+				"acesa": smoothstep(PEGA, PEGA + 0.3, _t),
+				"queimou": smoothstep(PEGA, FUMADA, _t) * 0.8,
+				"sopra": smoothstep(3.3, SOLTA, _t) * (1.0 - smoothstep(4.5, 5.2, _t)),
+			})
+			if _t > CHAMA.x and not _acendeu:
+				_acendeu = true
+				passeio.jogo.sons.tocar("fogo", 1.7, -8.0)
 			if _t > SOLTA and not _soltou:
 				_soltou = true
 				passeio.jogo.sons.tocar("baforada", 1.2, -4.0)

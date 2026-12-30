@@ -1577,6 +1577,20 @@ func _testar_noite(passeio: Passeio) -> void:
 	jogo.set_process(true)
 
 
+func _esperar_fumada(b: Banquinho, ate: float) -> void:
+	for i in 1200:
+		if b.fase == Banquinho.Fase.FUMANDO and b._t >= ate:
+			return
+		await process_frame
+
+
+## O meio do baseado cai nos dedos, longe do pulso, onde o osso nasce.
+func _na_ponta_dos_dedos(corpo: Boneco) -> bool:
+	var mao: Transform3D = corpo._esqueleto.global_transform * corpo._esqueleto.get_bone_global_pose(corpo._ossos["Fist.R"])
+	var onde := mao.affine_inverse() * (corpo._baseado.global_transform * Vector3(0, 0, Boneco.FILTRO))
+	return onde.distance_to(Boneco.ENTRE_OS_DEDOS) < 0.02
+
+
 func _testar_banquinho(passeio: Passeio) -> void:
 	var c := jogo.clima
 	var j := jogo.jogador
@@ -1605,11 +1619,17 @@ func _testar_banquinho(passeio: Passeio) -> void:
 	await foto("banco_antes")
 	tecla(KEY_F, true)
 	tecla(KEY_F, false)
-	await esperar(2.2)
+	await _esperar_fumada(b, 1.5)
+	var corpo := j._corpo
+	verificar("ele acende com o isqueiro na ponta do baseado", corpo._isqueiro.visible and corpo._fogo.visible and corpo._fogo.global_position.distance_to(corpo._brasa.global_position) < 0.2)
+	await foto("banco_acendendo")
+	await _esperar_fumada(b, 2.7)
+	verificar("o baseado fica entre os dedos e encosta na boca", corpo._baseado.global_position.distance_to(corpo.boca()) < 0.05 and _na_ponta_dos_dedos(corpo) and not corpo._isqueiro.visible)
 	verificar("sentado ele fuma e não sai andando", b.fase == Banquinho.Fase.FUMANDO and j.plano().distance_to(meio) < 0.05 and j._corpo._baseado.visible and passeio.ocupado())
 	verificar("as opções já aparecem enquanto ele fuma", passeio._passar.visible and passeio._acao.text.begins_with("Fumar mais um") and passeio._assento.text.begins_with("Levantar"))
 	await foto("banco_tragando")
-	await esperar(2.3)
+	await _esperar_fumada(b, 4.3)
+	verificar("com a mão no joelho ele continua entre os dedos", _na_ponta_dos_dedos(corpo))
 	await foto("banco_fumaca")
 	await esperar(4.0)
 	verificar("só fumar não muda a hora do dia", b.esperando() and c.parte() == Clima.Parte.MANHA and c.hora < 5.0 + 12.0)

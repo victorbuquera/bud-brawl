@@ -36,8 +36,16 @@ const PONTA := Vector2(0.27, 0.46)
 const QUADRIL_NO_BANCO := 0.82
 const PE_SENTADO := Vector3(0.27, 0.05, 0.62)
 const MAO_NO_JOELHO := Vector3(0.36, 1.0, 0.5)
-## A boca, vista da cabeça em repouso.
-const BOCA := Vector3(0, 2.35, 0.58)
+## A boca, no desenho do corpo: o repouso do osso da cabeça é torto e a poria
+## fora do lugar.
+const BOCA := Vector3(0, 2.36, 0.54)
+## O osso da mão nasce no pulso: +y são os dedos, +z o polegar e, na direita,
+## +x as costas da mão. O baseado passa entre os dedos, com a brasa para fora.
+const ENTRE_OS_DEDOS := Vector3(0.0, 0.3, 0.02)
+const FILTRO := 0.2
+const BASEADO := 0.52
+## A ponta da chama do isqueiro, vista da mão esquerda.
+const CHAMA := Vector3(0, 0.24, 0.5)
 
 ## Segundos entre uma remada e outra.
 const REMADA := 1.05
@@ -108,8 +116,14 @@ var _olhou := 0.0
 var _estende := 0.0
 var _come := 0.0
 var _riso := 0.0
-var _baseado := MeshInstance3D.new()
+var _baseado := Node3D.new()
+var _papel := MeshInstance3D.new()
 var _brasa := MeshInstance3D.new()
+var _isqueiro := MeshInstance3D.new()
+var _fogo := MeshInstance3D.new()
+## A fumada, de 0 a 1: isqueiro na altura da brasa, chama, brasa acesa, quanto
+## do papel já queimou e a cabeça para trás na hora de soltar a fumaça.
+var fumada := { "isqueiro": 0.0, "chama": 0.0, "acesa": 1.0, "queimou": 0.25, "sopra": 0.0 }
 
 
 func montar(material: Material) -> void:
@@ -364,31 +378,45 @@ func _guardar(dt: float) -> void:
 ## Sem sombra nem peso: um cone de papel com a brasa na ponta, em +z.
 func _enrolar() -> void:
 	var m := Malha.new()
-	m.vara(Vector3.ZERO, Vector3(0, 0, 0.52), 0.045, 0.08, 7, Color("fff4ec"))
-	_baseado.mesh = m.pronta()
+	m.vara(Vector3.ZERO, Vector3(0, 0, FILTRO * 0.6), 0.04, 0.048, 7, Color("e8c48a"))
+	m.vara(Vector3(0, 0, FILTRO * 0.6), Vector3(0, 0, BASEADO), 0.048, 0.08, 7, Color("fff4ec"))
+	_papel.mesh = m.pronta()
 	m = Malha.new()
 	m.bola(Vector3.ZERO, Vector3(0.09, 0.09, 0.07), 7, 5, Color("ff7a2f"))
 	_brasa.mesh = m.pronta()
-	_brasa.position.z = 0.55
-	for no: MeshInstance3D in [_baseado, _brasa]:
+	m = Malha.new()
+	m.caixa(Vector3(0, 0.24, 0.15), Vector3(0.11, 0.15, 0.3), Color("3fa9e8"))
+	m.caixa(Vector3(0, 0.24, 0.33), Vector3(0.12, 0.16, 0.07), Color("c9d3dc"))
+	_isqueiro.mesh = m.pronta()
+	m = Malha.new()
+	m.bola(Vector3(0, 0, 0.07), Vector3(0.06, 0.06, 0.12), 7, 5, Color("ff9a2f"))
+	m.bola(Vector3(0, 0, 0.05), Vector3(0.066, 0.066, 0.06), 7, 5, Color("ffe27a"))
+	_fogo.mesh = m.pronta()
+	_fogo.position = CHAMA - Vector3(0, 0, 0.13)
+	for no: MeshInstance3D in [_papel, _brasa, _isqueiro, _fogo]:
 		no.material_override = Malha.material()
 		no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_baseado.add_child(_papel)
 	_baseado.add_child(_brasa)
 	_baseado.hide()
 	_esqueleto.add_child(_baseado)
+	_isqueiro.add_child(_fogo)
+	_isqueiro.hide()
+	_esqueleto.add_child(_isqueiro)
 
 
 func sentar(sim: bool, ja := false) -> void:
 	sentado = sim
 	tragada = 0.0
+	fumada.isqueiro = 0.0
+	fumada.sopra = 0.0
 	if ja:
 		_no_banco = float(sim)
 		_baseado.visible = sim
 
 
 func _boca() -> Vector3:
-	var cabeca: int = _ossos["Head"]
-	return _esqueleto.get_bone_global_pose(cabeca) * _esqueleto.get_bone_global_rest(cabeca).affine_inverse() * BOCA
+	return _esqueleto.get_bone_global_pose(_ossos["Head"]) * _pele.get_bind_pose(_vinculo(_pele, "Head")) * BOCA
 
 
 func boca() -> Vector3:
@@ -405,24 +433,68 @@ func _sentar(dt: float) -> void:
 	var bacia: int = _ossos["Body_2"]
 	var desce := _esqueleto.get_bone_global_pose(_ossos["UpperLeg.L"]).origin.y - QUADRIL_NO_BANCO
 	_esqueleto.set_bone_pose_position(bacia, _esqueleto.get_bone_pose_position(bacia) + _para_o_osso(bacia, Vector3(0, -desce * peso, 0)))
+	if fumada.sopra > 0.0:
+		for osso: String in ["Neck", "Head"]:
+			_girar(_ossos[osso], Basis(Vector3.RIGHT, -0.17 * fumada.sopra) * _esqueleto.get_bone_global_pose(_ossos[osso]).basis.orthonormalized())
+	var boca_agora := _boca()
+	# Virado para o lado de fora, senão a câmera de cima só veria a ponta; na
+	# hora de acender vai mais para a frente, ao alcance da outra mão.
+	var rumo := Basis(Vector3.UP, lerpf(-0.75, -0.3, fumada.isqueiro)) * Vector3.BACK
+	var ponta := boca_agora + rumo * _comprido()
 	for lado: String in ["R", "L"]:
 		var s := Vector3(1.0 if lado == "L" else -1.0, 1, 1)
 		_levar_pe(lado, PE_SENTADO * s, peso)
 		if lado == "R" and _guarda < 1.0:
 			continue
 		var alvo := MAO_NO_JOELHO * s
+		var jeito := Basis()
 		if lado == "R":
-			alvo = alvo.lerp(_boca() + Vector3(-0.3, -0.24, 0.14), tragada)
-		alvo = _na_conversa(lado, alvo)
+			var na_boca := _mao_assim(rumo, Vector3(0.15, 1, 0))
+			alvo = _na_conversa(lado, alvo).lerp(boca_agora - na_boca * (ENTRE_OS_DEDOS - Vector3(FILTRO, 0, 0)), tragada)
+			if fuma:
+				jeito = _mao_assim(Vector3(-0.7, 0.62, 0.3), Vector3(0.1, -0.2, 1)).slerp(na_boca, tragada)
+		else:
+			alvo = _na_conversa(lado, alvo)
+			if fumada.isqueiro > 0.0:
+				jeito = _mao_assim(Vector3(-0.2, 0, -1), Vector3(-1, 0, 0.2))
+				alvo = alvo.lerp(ponta - Vector3(0, 0.03, 0) - jeito * CHAMA, fumada.isqueiro)
 		var mao := _esqueleto.get_bone_global_pose(_ossos["Fist." + lado]).origin
 		_levar_mao(mao.lerp(alvo, peso), peso, lado)
-	var pega := _esqueleto.get_bone_global_pose(_ossos["Fist.R"]).origin + Vector3(-0.02, 0.1, 0.1)
-	# Virado para o lado de fora, senão a câmera de cima só veria a ponta.
-	var na_boca := Transform3D(Basis(Vector3.UP, -0.75), _boca())
-	_baseado.transform = Transform3D(Basis(Vector3.UP, -1.1) * Basis(Vector3.RIGHT, -0.5), pega).interpolate_with(na_boca, smoothstep(0.75, 1.0, tragada))
-	_brasa.scale = Vector3.ONE * (1.0 + 0.6 * smoothstep(0.9, 1.0, tragada))
+		if (lado == "R" and fuma) or (lado == "L" and fumada.isqueiro > 0.0):
+			var gira := peso if lado == "R" else peso * smoothstep(0.0, 0.6, fumada.isqueiro)
+			var punho := _esqueleto.get_bone_global_pose(_ossos["Fist." + lado]).basis.orthonormalized()
+			_girar(_ossos["Fist." + lado], punho.slerp(jeito, gira))
+	_segurar()
 	_conviver(dt)
 	_cochilar(dt)
+
+
+## O quanto o baseado ainda tem, da boca à brasa.
+func _comprido() -> float:
+	return BASEADO * (1.0 - 0.5 * fumada.queimou)
+
+
+## A mão com as costas para `costas` e os dedos o mais perto que der de `dedos`.
+func _mao_assim(costas: Vector3, dedos: Vector3) -> Basis:
+	var x := costas.normalized()
+	var y := dedos.slide(x).normalized()
+	return Basis(x, y, x.cross(y))
+
+
+## O baseado e o isqueiro são presos às mãos, nunca ao pulso.
+func _segurar() -> void:
+	var direita := _esqueleto.get_bone_global_pose(_ossos["Fist.R"]).orthonormalized()
+	_baseado.transform = direita * Transform3D(Basis(Vector3.UP, PI * 0.5), ENTRE_OS_DEDOS - Vector3(FILTRO, 0, 0))
+	_papel.scale.z = _comprido() / BASEADO
+	_brasa.position.z = _comprido() + 0.03
+	_brasa.visible = fumada.acesa > 0.0
+	_brasa.scale = Vector3.ONE * maxf(0.01, fumada.acesa * (0.9 + 0.3 * smoothstep(0.9, 1.0, tragada)))
+	_isqueiro.visible = _baseado.visible and fumada.isqueiro > 0.02
+	_isqueiro.transform = _esqueleto.get_bone_global_pose(_ossos["Fist.L"]).orthonormalized()
+	_isqueiro.scale = Vector3.ONE * smoothstep(0.0, 0.25, fumada.isqueiro)
+	_fogo.visible = fumada.chama > 0.0
+	var treme := 1.0 + 0.16 * sin(_respira * 31.0) + 0.1 * sin(_respira * 47.0)
+	_fogo.scale = Vector3(1, 1, treme) * maxf(0.01, fumada.chama)
 
 
 ## Dá algo para as mãos: "croche" ou "skate", com o objeto no colo.
