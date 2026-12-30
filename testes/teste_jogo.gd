@@ -2563,6 +2563,70 @@ func _testar_loja_na_pausa() -> void:
 	jogo.reiniciar()
 
 
+## O Android pode encerrar o jogo em segundo plano: abrir o arquivo de novo faz o
+## papel do jogo reaberto, e `jogo.progresso` segue como quem só foi e voltou.
+func _testar_fechar_no_meio() -> void:
+	const ARQUIVO := "user://teste_progresso.cfg"
+	DirAccess.remove_absolute(ARQUIVO)
+	var p := Progresso.new(ARQUIVO)
+	p.plantar(0, Progresso.Flor.CASA)
+	jogo.progresso = p
+	jogo.reiniciar()
+	jogo.pausa_ao_sair = true
+	jogo.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	verificar("sair antes de a partida andar não conta partida", not Progresso.new(ARQUIVO).ja_saiu())
+	jogo.continuar()
+	jogo.horda.soltar_ouro(Vector2.ZERO, 200)
+	jogo.horda.soltar_gema(Vector2.ZERO, 5)
+	await esperar(0.5)
+	jogo._tempo = 30.0
+	jogo.entregas.feitas = 2
+	jogo.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	jogo.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	var juntou: int = jogo.horda.ouro()
+	var colheita := roundi(jogo.horda.experiencia() * Predio.PARTE_DA_COLHEITA + 2 * Predio.COLHEITA_POR_ENTREGA)
+	verificar("ir para segundo plano não paga nada na hora", p.ouro == 0 and jogo.pausado)
+	var salvo := FileAccess.get_file_as_string(ARQUIVO)
+	var volta := Progresso.new(ARQUIVO)
+	verificar("o ouro sobrevive ao fechamento", juntou >= 200 and volta.ouro == juntou)
+	verificar("a colheita sobrevive ao fechamento", colheita > 0 and volta.predio.colheita == colheita)
+	verificar("a planta cresce o tempo jogado", is_equal_approx(volta.vasos[0].falta, 30.0))
+	volta = Progresso.new(ARQUIVO)
+	verificar("abrir outra vez não conta de novo", volta.ouro == juntou and volta.predio.colheita == colheita and is_equal_approx(volta.vasos[0].falta, 30.0))
+	# Daqui em diante o jogo não foi fechado: a pessoa voltou para a partida.
+	var f := FileAccess.open(ARQUIVO, FileAccess.WRITE)
+	f.store_string(salvo)
+	f.close()
+	jogo._abrir_loja_na_pausa()
+	verificar("a loja na pausa não repete o ouro anotado", Progresso.new(ARQUIVO).ouro == juntou)
+	p.comprar(Progresso.MELHORIAS[0])
+	jogo.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	volta = Progresso.new(ARQUIVO)
+	verificar("fechar com a loja da pausa aberta guarda compra e troco", volta.nivel("vida") == 1 and volta.ouro == juntou - 60 and is_equal_approx(volta.vasos[0].falta, 30.0))
+	await esperar(0.5)
+	jogo.tela.loja._sair()
+	jogo.continuar()
+	jogo.horda.soltar_ouro(jogo.jogador.plano(), 50)
+	await esperar(0.5)
+	jogo.opcoes.assign([{}])
+	jogo.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	juntou = jogo.horda.ouro()
+	verificar("fechar na escolha de carta também guarda", juntou >= 250 and Progresso.new(ARQUIVO).ouro == juntou - 60)
+	jogo.opcoes.clear()
+	jogo.pausar()
+	jogo.encerrar()
+	jogo.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	volta = Progresso.new(ARQUIVO)
+	verificar("ir, voltar e terminar conta uma vez só", p.ouro == juntou - 60 and volta.ouro == p.ouro and volta.predio.colheita == p.predio.colheita and volta.vasos[0].falta == p.vasos[0].falta)
+	jogo.passear()
+	jogo.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	verificar("sair no passeio não conta como partida", Progresso.new(ARQUIVO).vasos[0].falta == p.vasos[0].falta)
+	jogo.pausa_ao_sair = false
+	jogo.progresso = Progresso.new()
+	jogo.reiniciar()
+	DirAccess.remove_absolute(ARQUIVO)
+
+
 func _testar_sons() -> void:
 	# O mudo escolhido no jogo de verdade também vale aqui; não gravar por cima.
 	jogo.sons._ligar(true)
@@ -2918,6 +2982,7 @@ func _rodar() -> void:
 	await _testar_passeio()
 	await _testar_ouro_visivel()
 	await _testar_loja_na_pausa()
+	await _testar_fechar_no_meio()
 	await _testar_melhorias()
 	await _testar_tesoura()
 	await _testar_socorro()

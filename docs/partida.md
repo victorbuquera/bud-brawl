@@ -52,6 +52,8 @@ Shaders: `figura` (tudo que vem de `Malha.material()`, inclusive a horda), `onda
 
 A loja pode abrir com a partida pausada (`_abrir_loja_na_pausa()`): o ouro é depositado na hora, `_ouro_guardado` evita contar duas vezes e `_voltar_da_loja()` aplica as compras. Fora da pausa, sair da loja chama `reiniciar()`.
 
+Ao ir para segundo plano, `_notification()` pausa e `_anotar_partida()` grava os ganhos até ali, para o caso de o celular encerrar o jogo (veja "O que é gravado" em `loja-e-estufa.md`).
+
 **Ordem do quadro da partida** (`dt` limitado a 0,05):
 1. `_tempo`, `_protegido` e `fagulhas.avancar()`.
 2. `_andar()`: controle, esquiva, `jogador.avancar()` e `horda.afastar()` para sair dos obstáculos.
