@@ -39,7 +39,8 @@ const ARVORES: Array[Array] = [
 		] },
 		{ "nome": "Prensa", "nos": [
 			{ "chave": "prensa", "nome": "Mão pesada", "texto": "+4% de dano em tudo", "maximo": 8, "custo": 6, "pede": 0, "icone": preload("res://icones/dichavador.svg") },
-			{ "chave": "chapa", "nome": "Chapa quente", "texto": "Armas 4% mais rápidas", "maximo": 3, "custo": 18, "pede": 2, "icone": preload("res://icones/isqueiro.svg") },
+			{ "chave": "rosin", "nome": "Rosin", "texto": "A prensa faz rosin, que vale mais", "maximo": 1, "custo": 20, "pede": 2, "icone": preload("res://icones/rosin.svg") },
+			{ "chave": "chapa", "nome": "Chapa quente", "texto": "Armas 4% mais rápidas", "maximo": 3, "custo": 18, "pede": 1, "icone": preload("res://icones/isqueiro.svg") },
 			{ "chave": "ferramenta", "nome": "Ferramenta extra", "texto": "Começa com uma arma a mais", "maximo": 1, "custo": 70, "pede": 1, "icone": preload("res://icones/estilingue.svg") },
 		] },
 	],
@@ -82,8 +83,6 @@ const CHANCE_DA_VISTORIA := 0.35
 const LEVA := 0.25
 const LEVA_ATE := 6
 
-const FLORES_DA_PRENSA := 3
-const DANO_DA_PRENSA := 0.15
 const NO_SOL := 1.4
 ## Cochilar no sofá: vida a mais só na próxima partida.
 const VIDA_DO_COCHILO := 10

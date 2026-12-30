@@ -240,11 +240,11 @@ Na chuva, Vaso regado e Adubação valem mesmo sem o Regador, e o choque dobrado
 | 2º | Dona Cida; Ralado. Semente roxa; mais um vaso na sala fria (2); semente Geada |
 | Terraço | Anda 2% mais rápido (5); mais um vaso no sol (2). A festa paga 15% a mais (4); +1 de colheita por entrega (3) |
 
-- **Quem sai para a rua:** Bud; Dona Cida, com +30 de vida e passo 8% mais lento; Ralado, com -20 de vida e passo 12% mais rápido. Na cidade quem anda é sempre o Bud. A troca é no quartinho do 1º andar: tocar em quem está no sofá ou escolher na lista. O quarto começa pequeno; cada pessoa liberada abre um lado e traz os móveis dela.
+- **Quem sai para a rua:** Bud; Dona Cida, com +30 de vida e passo 8% mais lento; Ralado, com -20 de vida e passo 12% mais rápido. Na cidade quem anda é sempre o Bud. A troca é no quartinho do 1º andar: tocar na pessoa ou escolher na lista; a seta dourada mostra quem sai. Todos os liberados ficam juntos ali, conversando. O quarto começa pequeno; cada pessoa liberada abre um lado e traz os móveis dela.
 - **Vitrine:** vende sozinha durante a partida. Barato: 70% do preço, uma flor a cada 25 s. Justo: 100%, a cada 45 s. Caro: 160%, a cada 95 s.
 - **Vistoria:** 35% de chance por partida. Leva um quarto das flores à vista, no máximo 6. Com o estoque no alçapão não leva nada, mas nada se vende nem se entrega. Só a antena consertada avisa antes.
-- **Prensa:** gasta 3 flores e dá +15% de dano na próxima partida. A tela diz o que se ganhou.
-- **Sofá:** cochilar pula para o próximo pedaço do dia na cidade e dá +10 de vida na próxima partida. Não acumula.
+- **Prensa:** só faz produto para vender na vitrine, com o nome da planta usada. Haxixe: 3 flores, cada um vale 2,4 vezes a flor e demora 1,5 vez mais para vender. Rosin: libera em Melhorias (20 de colheita, com 2 níveis de Mão pesada), 5 flores, vale 5 vezes a flor e demora o dobro. O minigame dá de 1 a 3 estrelas, e cada estrela é uma unidade; errar tudo ainda rende 1. No haxixe, tocar no ritmo da peneira; no rosin, segurar e soltar para ficar na faixa dourada. Sair antes de começar não gasta flor; parar no meio gasta. A vistoria também leva extrações.
+- **Sofá:** a turma toda dorme junto; cochilar pula para o próximo pedaço do dia na cidade e dá +10 de vida na próxima partida. Não acumula.
 - **Sala fria:** só nela nascem a Roxinha e a Geada, e só elas. **Terraço:** cresce 1,4 vez mais rápido.
 - **Poderes na entrega:** Roxinha, couro grosso e ímã. Geada, trava a horda a até 9 de distância por 4 s. Herança, vida, couro grosso e pé ligeiro.
 - **Festa:** um convidado por partida pede 3 flores de um tipo, de 1 ou 2 estrelas para cima. Paga bem mais e dá 8 de colheita.
@@ -259,3 +259,14 @@ Na chuva, Vaso regado e Adubação valem mesmo sem o Regador, e o choque dobrado
 - **Rodinha de violão:** ficar parado 8 s perto dela, no piquenique, dá +20 de vida máxima na próxima partida, uma vez por partida. O bônus some quando ela acaba.
 - **Hora do dia:** só existe na cidade: 50 s de manhã, 50 s de tarde e 70 s de noite, correndo sozinhos. Num banco, as opções aparecem logo que o Bud acende; sentar e fumar não muda a hora; já sentado, "Passar o tempo" pula para o próximo pedaço do dia, de graça e sem limite. Na partida não muda nada.
 - **Passos:** na partida há três pisos com som próprio (rua, calçada e grama); não muda nada no jogo.
+
+## Amigos da cidade: missões e segredos
+
+- **Quem são:** Seu Tonho (Dominó), Lila (Banca) e Jurema (Horta). Cada missão feita acende um dos quatro corações e abre assuntos novos. Depois de entregar uma, a próxima só vem após uma partida.
+- **Seu Tonho:** achar o duplo seis no Parquinho (40 de ouro); levar um pastel (50); dar um recado à Dona Cida (1 semente rara); aguentar 4 minutos numa partida (120 de ouro e 10 de colheita).
+- **Lila:** 3 gols no Campinho (50 de ouro); achar 3 páginas no Café, na Feira e no Pastel (70); uma pergunta ao Caio Gourmet (1 semente rara); 8 manobras de skate (120 de ouro e 10 de colheita).
+- **Jurema:** pescar 2 peixes, que ficam com o Bud (50 de ouro); entregar 3 Flores da casa (130); um recado ao Nando (1 semente rara); 3 entregas nas partidas (120 de ouro e 10 de colheita).
+- **Segredos:** são sete, e o jogo não avisa que existem. Cada um sai uma vez, com um presente, ao falar com a pessoa na hora certa:
+  - Seu Tonho: à noite, com 2 missões feitas (60 de ouro); com o estilingue guardado, com 3 (1 semente rara).
+  - Lila: à noite, com 1 (60 de ouro); na chuva, com 2 (12 de colheita); com as missões dos três completas (1 semente rara e 100 de ouro).
+  - Jurema: na chuva, com 1 (1 semente rara); à noite, com 3 (77 de ouro).

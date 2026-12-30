@@ -74,6 +74,13 @@ Quase nada aqui tem `_process()`: quem não é chamado por `avancar()` fica para
 5. Ícone SVG novo precisa de `mipmaps/generate=true` no `.import`.
 6. Teste em `_testar_passeio()` ou numa função como `_testar_skate_shop()`; o caminho livre até `LUGARES` já é conferido.
 
+**Amigo novo com missões e segredos** (exemplo: Seu Tonho, em `scripts/amigos.gd`)
+1. Um item no fim de `Amigos.GENTE`: chave, nome, ícone, lugar, modelo, cores, `papos`, `missoes` e `segredos`. O resto (vizinho, mapa, corações, painel, gravação) sai da lista. `Passeio.TURMA` é 10: cabem até 6 amigos.
+2. Enfeite da cabeça em `Amigos.enfeite()`; o que se procura na rua, em `Amigos.achado()`.
+3. Tipo de missão novo: uma chamada de `passeio.anotar("tipo")` onde a coisa acontece. Se for na partida, em `Progresso.fechar_partida()`.
+4. Segredo novo: `quando` precisa ser algo que `Passeio._em_volta()` devolve. Só entram no fim da lista: o índice é gravado.
+5. `_testar_amigos()` percorre todas as missões e segredos da lista.
+
 **Pessoa nova no piquenique:** `Piquenique.Gente`, `NOMES`, `LUGARES`, `assunto()` e `tem_novidade()`; o `Fumante` e o giro dele em `_chamar_a_turma()`; e o `range(3)` de `Mapinha._draw()`. `larica` e `dicas`, no progresso, têm tamanho fixo de dois.
 
 **Figurante novo** (exemplo: `ciclista.gd`)
