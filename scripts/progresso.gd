@@ -85,6 +85,9 @@ var predio := { "andares": 1, "colheita": 0, "arvore": {}, "vitrine": [-1, -1, -
 	"nome_loja": Predio.NOME_DA_LOJA, "nome_cachorro": Predio.NOME_DO_CACHORRO }
 ## Cada vaso: { flor, falta, regado, estrelas, sala }; flor -1 é vaso vazio.
 var vasos: Array[Dictionary] = []
+## A partida em andamento, anotada quando o jogo vai para segundo plano:
+## { ganho, segundos, colhido, entregas }. Só é paga se o jogo for fechado antes do fim.
+var _em_andamento := {}
 ## Vazio não grava nada: os testes não podem mexer no progresso de verdade.
 var _arquivo := ""
 
@@ -95,6 +98,7 @@ func _init(arquivo := "") -> void:
 	if predio.codigo.size() != Predio.PISTAS.size():
 		predio.codigo = range(Predio.PISTAS.size()).map(func(_i: int) -> int: return randi_range(1, 9))
 	_completar_vasos()
+	_pagar_interrompida()
 
 
 func nivel(chave: String) -> int:
@@ -326,6 +330,7 @@ func colher(i: int) -> bool:
 ## As plantas crescem com o tempo jogado, não com o relógio do aparelho.
 ## Devolve a parte da colheita que ficou guardada para as árvores do prédio.
 func fechar_partida(ganho: int, segundos: float, colhido := 0, entregas := 0) -> int:
+	_em_andamento = {}
 	marcos.partida = true
 	ouro += ganho
 	var guardou := roundi((colhido * Predio.PARTE_DA_COLHEITA + entregas * (Predio.COLHEITA_POR_ENTREGA + arvore("fama"))) * (1.0 + 0.1 * arvore("guardado")))
@@ -366,6 +371,19 @@ func fechar_partida(ganho: int, segundos: float, colhido := 0, entregas := 0) ->
 		cidade.duelo = "ganhou" if segundos >= alvo_do_duelo() else "perdeu"
 	gravar()
 	return guardou
+
+
+## Cada anotação troca a anterior, com os mesmos números que iriam para `fechar_partida()`.
+func anotar_partida(ganho: int, segundos: float, colhido: int, entregas: int) -> void:
+	_em_andamento = { "ganho": ganho, "segundos": segundos, "colhido": colhido, "entregas": entregas }
+	gravar()
+
+
+## Anotação ainda no arquivo ao abrir: o aparelho encerrou o jogo no meio da partida.
+func _pagar_interrompida() -> void:
+	if not _em_andamento.is_empty():
+		var a := _em_andamento
+		fechar_partida(maxi(0, int(a.get("ganho", 0))), maxf(0.0, float(a.get("segundos", 0.0))), maxi(0, int(a.get("colhido", 0))), maxi(0, int(a.get("entregas", 0))))
 
 
 func arvore(chave: String) -> int:
@@ -916,8 +934,11 @@ func _tirar_flores(flor: int, numero: int, desde := 1) -> void:
 		numero -= vao
 
 
+## Ouro da partida que já vai para a loja; sai da anotação para não contar duas vezes.
 func guardar(ganho: int) -> void:
 	ouro += ganho
+	if not _em_andamento.is_empty():
+		_em_andamento.ganho = 0
 	gravar()
 
 
@@ -1011,6 +1032,8 @@ func gravar() -> void:
 	c.set_value("estufa", "marcos", marcos)
 	c.set_value("cidade", "vizinhos", cidade)
 	c.set_value("predio", "dados", predio)
+	if not _em_andamento.is_empty():
+		c.set_value("partida", "em_andamento", _em_andamento)
 	var erro := c.save(_arquivo)
 	if erro != OK:
 		push_error("Não deu para gravar o progresso: %s" % error_string(erro))
@@ -1021,6 +1044,7 @@ func _ler() -> void:
 	if _arquivo == "" or c.load(_arquivo) != OK:
 		return
 	ouro = maxi(0, int(c.get_value("loja", "ouro", 0)))
+	_em_andamento = c.get_value("partida", "em_andamento", {})
 	var lidos: Dictionary = c.get_value("loja", "niveis", {})
 	for m in MELHORIAS:
 		if lidos.has(m.chave):

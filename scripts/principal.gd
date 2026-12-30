@@ -752,6 +752,13 @@ func _notification(aviso: int) -> void:
 			pausar()
 	elif pausa_ao_sair and (aviso == NOTIFICATION_APPLICATION_FOCUS_OUT or aviso == NOTIFICATION_APPLICATION_PAUSED):
 		pausar()
+		_anotar_partida()
+
+
+## O celular pode encerrar o jogo em segundo plano sem avisar de novo.
+func _anotar_partida() -> void:
+	if _tempo > 0.0 and not (acabou or passeando or modo_teste or medindo):
+		progresso.anotar_partida(ouro_na_mao(), _tempo, horda.experiencia(), entregas.feitas)
 
 
 func recomecar() -> void:

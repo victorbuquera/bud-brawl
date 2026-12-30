@@ -67,8 +67,11 @@ Um `ConfigFile` em `user://progresso.cfg` (`Progresso.ARQUIVO`):
 | `estufa` / `hibridas`, `marcos` | iguais | Número da flor; nome do marco |
 | `cidade` / `vizinhos` | `cidade` | Dicionário pelo nome do campo |
 | `predio` / `dados` | `predio` | Dicionário pelo nome do campo |
+| `partida` / `em_andamento` | `_em_andamento` | `{ ganho, segundos, colhido, entregas }`; só existe com uma partida no meio |
 
-**Quando grava.** Toda função que muda algo chama `gravar()`, que reescreve o arquivo inteiro na hora. Durante a partida, o ouro só entra em `fechar_partida()` ou ao abrir a loja pela pausa: fechar o jogo no meio perde o ouro daquela partida.
+**Quando grava.** Toda função que muda algo chama `gravar()`, que reescreve o arquivo inteiro na hora. Durante a partida, o ouro só entra em `fechar_partida()` ou ao abrir a loja pela pausa.
+
+**Jogo encerrado no meio da partida.** Quando o jogo sai da frente, `Principal._anotar_partida()` chama `progresso.anotar_partida()`, que grava os números da partida sem pagar nada. Quem volta e termina recebe por `fechar_partida()`, que apaga a anotação. Se o arquivo ainda tem a anotação ao abrir, o celular encerrou o jogo: `_pagar_interrompida()` chama `fechar_partida()` com ela, uma vez só. A partida conta como encerrada e não continua de onde parou. `guardar()` zera o ouro anotado, porque ele acabou de ser depositado. Perde-se só o que veio depois da última saída.
 
 **Sem arquivo.** Com `_arquivo == ""`, `gravar()` e `_ler()` não fazem nada. É assim nos testes e com `--medir`.
 
@@ -191,6 +194,7 @@ São gravados pelo nome: a `chave` das melhorias, a `chave` da árvore do prédi
 - `_testar_loja()`: compra, plantio, ida e volta do arquivo, estrelas, melhorias na partida, móveis e tamanho da tela. Chama `_testar_cuidado()`, o minigame inteiro.
 - `_testar_cruzamento()`: liberação aos poucos, receitas, poderes das híbridas e progresso antigo.
 - `_testar_loja_na_pausa()`: compra no meio da partida e ouro sem pagar duas vezes.
+- `_testar_fechar_no_meio()`: o que fica quando o celular encerra o jogo, sem pagar duas vezes.
 - `_testar_aquario()`: bônus, peixário e aba do aquário.
 - As regras da cidade no progresso são testadas por `_testar_passeio()` e pelas funções que ela chama.
 - `testes/teste_predio.gd`: o prédio inteiro, tocando nos botões: andares, salas, árvores, segredos, nomes, pessoas e peças na cidade. Fotos em `user://capturas_predio`. Roda à parte: `-s testes/teste_predio.gd`.
