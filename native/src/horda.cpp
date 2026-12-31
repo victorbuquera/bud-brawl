@@ -191,6 +191,7 @@ void Horda::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("molhados"), &Horda::molhados);
 	ClassDB::bind_method(D_METHOD("protegidos"), &Horda::protegidos);
 	ClassDB::bind_method(D_METHOD("definir_fator_dano", "fator"), &Horda::definir_fator_dano);
+	ClassDB::bind_method(D_METHOD("definir_ima", "fator"), &Horda::definir_ima);
 	ClassDB::bind_method(D_METHOD("definir_vista", "lado"), &Horda::definir_vista);
 	ClassDB::bind_method(D_METHOD("definir_chuva", "sim"), &Horda::definir_chuva);
 	ClassDB::bind_method(D_METHOD("raio", "centro", "alcance", "saltos", "dano"), &Horda::raio);

@@ -675,6 +675,8 @@ func batizar(loja: String, cachorro: String) -> void:
 
 
 func pode_escalar(quem: int) -> bool:
+	if Predio.TURMA[quem].has("so_mora"):
+		return false
 	return Predio.TURMA[quem].chave == "" or arvore(Predio.TURMA[quem].chave) > 0
 
 
@@ -753,6 +755,37 @@ func missao_pronta(quem: int) -> bool:
 func novidade_do_amigo(quem: int) -> bool:
 	var a := amigo(quem)
 	return missao_pronta(quem) or (not a.aceita and not a.descansa and a.feitas < Amigos.GENTE[quem].missoes.size())
+
+
+## O nível do ímã que puxa o ouro de mais longe: quantos já vieram em prêmios.
+func ima() -> int:
+	var nivel := 0
+	for quem in Amigos.GENTE.size():
+		for i: int in amigo(quem).feitas:
+			nivel += Amigos.GENTE[quem].missoes[i].premio.get("ima", 0)
+	return nivel
+
+
+## O nível do Bolador, também ganho em prêmios de missão.
+func bolador() -> int:
+	var nivel := 0
+	for quem in Amigos.GENTE.size():
+		for i: int in amigo(quem).feitas:
+			nivel += Amigos.GENTE[quem].missoes[i].premio.get("bolador", 0)
+	return nivel
+
+
+## Põe ou tira um poder do plano. Cheio, só tira.
+func planejar(chave: String) -> bool:
+	var plano: Array = cidade.celular.plano
+	if chave in plano:
+		plano.erase(chave)
+	elif plano.size() >= Bolador.CABEM or not Bolador.poderes().has(chave):
+		return false
+	else:
+		plano.append(chave)
+	gravar()
+	return true
 
 
 func aceitar_missao(quem: int) -> bool:
@@ -860,7 +893,7 @@ func ouvir_segredo(quem: int, em_volta: Array) -> Dictionary:
 	var g := Amigos.GENTE[quem]
 	for i in g.segredos.size():
 		var s: Dictionary = g.segredos[i]
-		var chegou: bool = s.quando in em_volta or (s.quando == "todos" and range(Amigos.GENTE.size()).all(func(q: int) -> bool: return amigo(q).feitas >= Amigos.GENTE[q].missoes.size()))
+		var chegou: bool = s.quando in em_volta or (s.quando == "todos" and range(Amigos.GENTE.size()).all(func(q: int) -> bool: return Amigos.GENTE[q].has("morador") or amigo(q).feitas >= Amigos.GENTE[q].missoes.size()))
 		if i not in a.segredos and a.feitas >= s.desde and chegou:
 			a.segredos.append(i)
 			_premiar(s.premio)
@@ -1336,6 +1369,10 @@ func _ler_predio(c: ConfigFile) -> void:
 			for n: Dictionary in galho.nos:
 				if niveis_lidos.has(n.chave):
 					predio.arvore[n.chave] = clampi(int(niveis_lidos[n.chave]), 0, n.maximo)
+	# Some da árvore e vira colheita na mesma gravação: não devolve duas vezes.
+	for chave: String in Predio.DEVOLVE:
+		if int(niveis_lidos.get(chave, 0)) > 0:
+			predio.colheita += Predio.DEVOLVE[chave]
 	for tipo in predio.extratos.size():
 		var lidos: Variant = predio.extratos[tipo]
 		predio.extratos[tipo] = range(FLORES.size()).map(func(flor: int) -> int: return maxi(0, int(lidos[flor])) if lidos is Array and flor < lidos.size() else 0)

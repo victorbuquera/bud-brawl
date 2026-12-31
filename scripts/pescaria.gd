@@ -23,6 +23,12 @@ const PEIXES: Array[Dictionary] = [
 	{ "nome": "Carpa Colorida", "raro": 1, "forca": 2, "isca": 1, "ouro": 0, "cor": "fff1e0", "tempo": [5.0, 5.0, 5.0, 0.0, 5.0], "noite": true, "dica": "Só de noite." },
 	{ "nome": "Tilápia Gigante", "raro": 2, "forca": 4, "isca": 2, "ouro": 0, "cor": "7fb0c9", "tempo": [0.4, 0.4, 0.4, 0.0, 0.4], "dica": "Todo mundo jura que existe. Ninguém tem foto." },
 ]
+## O que o ímã do Tião tira do fundo, na ordem em que vem. Não brigam: enroscam.
+const METAIS: Array[Dictionary] = [
+	{ "nome": "Ferradura", "forca": 0, "conta": "Dizem que dá sorte. Para o cavalo, não deu." },
+	{ "nome": "Panela velha", "forca": 1, "conta": "Ainda tem feijão. Melhor não mexer." },
+	{ "nome": "Placa do ônibus 420", "forca": 1, "conta": "O Seu Tonho procura isto faz anos." },
+]
 ## Como aparecem na coleção: comuns, raros e lendários.
 const ORDEM: Array[int] = [0, 1, 3, 9, 2, 10, 4, 5, 6, 7, 11, 8, 12]
 const RARIDADES: Array[String] = ["", "Raro", "Lendário"]
@@ -58,6 +64,8 @@ const COMECO := 0.3
 
 var fase := Fase.PRONTO
 var peixe := -1
+## Na ponta da linha vai o ímã do Tião, não a isca.
+var de_ima := false
 var pegou := false
 var segurando := false
 var puxado := 0.0
@@ -126,10 +134,6 @@ func _init(dono: Passeio) -> void:
 	var m := Malha.new()
 	m.vara(Vector3.ZERO, Vector3(0, 0, 1), 0.012, 0.012, 3, Color("fff4ec"))
 	_linha.mesh = m.pronta()
-	m = Malha.new()
-	m.bola(Vector3(0, 0.04, 0), Vector3(0.13, 0.13, 0.13), 8, 5, Color("e8505b"))
-	m.bola(Vector3(0, 0.11, 0), Vector3(0.09, 0.09, 0.09), 8, 5, Color("fff4ec"))
-	_boia.mesh = m.pronta()
 	_cena.hide()
 	passeio.add_child(_cena)
 
@@ -157,7 +161,73 @@ static func desenhar_peixe(m: Malha, dados: Dictionary) -> void:
 		m.bola(lado * 0.1 + Vector3(0, 0.05, 0.26), Vector3(0.035, 0.05, 0.05), 6, 4, Color("2b1d1a"))
 
 
+static func desenhar_metal(m: Malha, qual: int) -> void:
+	var ferro := Color("8d95a6")
+	match qual:
+		0:
+			for i in 9:
+				var a := lerpf(-0.75, 3.9, i / 9.0)
+				var b := lerpf(-0.75, 3.9, (i + 1) / 9.0)
+				m.vara(Vector3(cos(a) * 0.25, 0, sin(a) * 0.3), Vector3(cos(b) * 0.25, 0, sin(b) * 0.3), 0.065, 0.065, 6, ferro)
+		1:
+			m.vara(Vector3(0, -0.2, 0), Vector3(0, 0.12, 0), 0.24, 0.3, 14, ferro)
+			m.vara(Vector3(0, 0.12, 0), Vector3(0, 0.16, 0), 0.33, 0.33, 14, ferro.lightened(0.3))
+			m.vara(Vector3(0, 0.161, 0), Vector3(0, 0.17, 0), 0.27, 0.27, 14, Color("4a3428"))
+			m.vara(Vector3(0.28, 0.06, 0), Vector3(0.75, 0.1, 0), 0.05, 0.06, 6, Color("5b3a29"))
+		2:
+			m.caixa(Vector3.ZERO, Vector3(0.78, 0.06, 0.46), Color("2f7d4a"))
+			for lado: float in [-1.0, 1.0]:
+				m.caixa(Vector3(0, lado * 0.035, 0), Vector3(0.68, 0.01, 0.36), Color("fff4ec"))
+				var y := lado * 0.045
+				# 4, 2 e 0, em barrinhas.
+				for b: Array in [[-0.27, -0.06, 0.04, 0.14], [-0.15, 0.0, 0.04, 0.26], [-0.21, 0.0, 0.14, 0.04],
+						[0.0, -0.11, 0.14, 0.04], [0.05, -0.06, 0.04, 0.12], [0.0, 0.0, 0.14, 0.04], [-0.05, 0.06, 0.04, 0.12], [0.0, 0.11, 0.14, 0.04],
+						[0.16, 0.0, 0.04, 0.26], [0.26, 0.0, 0.04, 0.26], [0.21, -0.11, 0.1, 0.04], [0.21, 0.11, 0.1, 0.04]]:
+					m.caixa(Vector3(b[0] * lado, y, b[1]), Vector3(b[2], 0.01, b[3]), Color("2b2636"))
+
+
+## O ímã em U, preso na linha, com as pontas claras para baixo.
+static func desenhar_ima(m: Malha) -> void:
+	for i in 6:
+		var a := PI * i / 6.0
+		var b := PI * (i + 1) / 6.0
+		m.vara(Vector3(cos(a) * 0.17, 0.1 + sin(a) * 0.17, 0), Vector3(cos(b) * 0.17, 0.1 + sin(b) * 0.17, 0), 0.065, 0.065, 6, Color("e8505b"))
+	for lado: float in [-1.0, 1.0]:
+		m.vara(Vector3(lado * 0.17, 0.1, 0), Vector3(lado * 0.17, -0.02, 0), 0.065, 0.065, 6, Color("e8505b"))
+		m.vara(Vector3(lado * 0.17, -0.02, 0), Vector3(lado * 0.17, -0.12, 0), 0.066, 0.066, 6, Color("eef2f7"))
+
+
+## Enquanto a missão do Tião não acaba, dá para lançar o ímã.
+func tem_ima() -> bool:
+	var p := passeio.jogo.progresso
+	return range(Amigos.GENTE.size()).any(func(q: int) -> bool: return p.missao(q).get("tipo") == "metal" and not p.missao_pronta(q))
+
+
+func pode_lancar() -> bool:
+	return de_ima or passeio.jogo.progresso.pode_pescar()
+
+
+## O que está na linha agora: peixe ou metal.
+func _dados() -> Dictionary:
+	return METAIS[peixe] if de_ima else PEIXES[peixe]
+
+
+func _por_na_linha() -> void:
+	var m := Malha.new()
+	if de_ima:
+		desenhar_ima(m)
+	else:
+		m.bola(Vector3(0, 0.04, 0), Vector3(0.13, 0.13, 0.13), 8, 5, Color("e8505b"))
+		m.bola(Vector3(0, 0.11, 0), Vector3(0.09, 0.09, 0.09), 8, 5, Color("fff4ec"))
+	_boia.mesh = m.pronta()
+	# De cima, o U só se entende deitado para a câmera.
+	_boia.rotation.x = -0.9 if de_ima else 0.0
+	_boia.scale = Vector3.ONE * (1.7 if de_ima else 1.0)
+
+
 func comecar() -> void:
+	de_ima = tem_ima()
+	_por_na_linha()
 	var j := passeio.jogo.jogador
 	var do_meio := (j.position - Passeio.LAGO).normalized()
 	j.rotation.y = atan2(-do_meio.x, -do_meio.z)
@@ -178,19 +248,31 @@ func terminar() -> void:
 	_cena.hide()
 
 
+## Com o ímã emprestado, ele entra na roda das iscas, depois da última.
 func trocar_isca() -> void:
-	passeio.jogo.progresso.trocar_isca()
+	var p := passeio.jogo.progresso
+	_bicho.hide()
+	if de_ima:
+		de_ima = false
+		if p.cidade.isca != 0:
+			p.trocar_isca()
+	else:
+		var antes: int = p.cidade.isca
+		p.trocar_isca()
+		if tem_ima() and p.cidade.isca <= antes:
+			de_ima = true
+	_por_na_linha()
 	passeio.jogo.sons.tocar("toque")
 	_ir(Fase.PRONTO)
 
 
 func lancar() -> void:
 	var p := passeio.jogo.progresso
-	if fase in [Fase.ESPERA, Fase.BRIGA] or not p.pode_pescar():
+	if fase in [Fase.ESPERA, Fase.BRIGA] or not pode_lancar():
 		return
 	_bicho.hide()
 	passeio.jogo.sons.tocar("esquiva", 1.3)
-	_espera = randf_range(1.4, 3.2) * [1.0, 0.8, 0.7][p.cidade.isca]
+	_espera = randf_range(1.4, 3.2) * (0.8 if de_ima else [1.0, 0.8, 0.7][p.cidade.isca])
 	_ir(Fase.ESPERA)
 
 
@@ -205,10 +287,16 @@ static func chances(vara: int, isca: int, tempo: int, noite := false) -> Array[f
 
 func fisgar(qual := -1) -> void:
 	var p := passeio.jogo.progresso
-	if qual < 0:
+	if de_ima:
+		qual = 0
+		for q in Amigos.GENTE.size():
+			if p.missao(q).get("tipo") == "metal":
+				qual = clampi(p.andamento(q), 0, METAIS.size() - 1)
+	elif qual < 0:
 		qual = RandomNumberGenerator.new().rand_weighted(PackedFloat32Array(chances(p.cidade.vara, p.cidade.isca, passeio.jogo.clima.tipo, passeio.jogo.clima.noite)))
 	peixe = qual
-	p.gastar_isca()
+	if not de_ima:
+		p.gastar_isca()
 	puxado = COMECO
 	tensao = 0.0
 	brava = false
@@ -219,7 +307,7 @@ func fisgar(qual := -1) -> void:
 
 
 func _brigar(dt: float) -> void:
-	var dados := PEIXES[peixe]
+	var dados := _dados()
 	var dureza: int = dados.forca - passeio.jogo.progresso.cidade.vara
 	_troca -= dt
 	if _troca <= 0.0:
@@ -241,14 +329,32 @@ func _brigar(dt: float) -> void:
 	if brava and fmod(_idade, 0.2) < dt:
 		passeio.jogo.fagulhas.estourar(_boia.position, 4, Fagulhas.BRILHO, 2.2, 0.1, 0.4)
 	if tensao >= 1.0:
-		_acabar(false, "A linha arrebentou!", "Solte quando o peixe brigar.")
+		_acabar(false, "O ímã soltou!" if de_ima else "A linha arrebentou!", "Solte quando ele enroscar." if de_ima else "Solte quando o peixe brigar.")
 	elif puxado <= 0.0:
-		_acabar(false, "Escapou!", "Segure para puxar quando ele cansar.")
+		_acabar(false, "Afundou de novo!" if de_ima else "Escapou!", "Segure para puxar." if de_ima else "Segure para puxar quando ele cansar.")
 	elif puxado >= 1.0:
 		_ganhar()
 
 
+func _ganhar_metal() -> void:
+	var dados := METAIS[peixe]
+	var m := Malha.new()
+	desenhar_metal(m, peixe)
+	_bicho.mesh = m.pronta()
+	_bicho.show()
+	passeio.jogo.festejar(20)
+	_acabar(true, dados.nome + "!", dados.conta)
+	passeio.jogo.sons.tocar("achou")
+	passeio.anotar("metal")
+	if not tem_ima():
+		_ordem.text = dados.conta + "\nLeve as peças para o Tião!"
+		_escrever_botoes()
+
+
 func _ganhar() -> void:
+	if de_ima:
+		_ganhar_metal()
+		return
 	var dados := PEIXES[peixe]
 	var p := passeio.jogo.progresso
 	var novo: bool = p.pegar_peixe(peixe)
@@ -269,7 +375,7 @@ func _acabar(deu: bool, titulo: String, texto: String) -> void:
 		passeio.jogo.sons.tocar("arrebentou")
 	_ir(Fase.FIM)
 	_titulo.text = titulo
-	if not passeio.jogo.progresso.pode_pescar():
+	if not pode_lancar():
 		texto += "\nO lago sossegou. Volte depois de uma partida."
 	_ordem.text = texto
 
@@ -284,28 +390,36 @@ func _escrever() -> void:
 	var pc := not OS.has_feature("mobile")
 	match fase:
 		Fase.PRONTO:
-			_titulo.text = VARAS[p.cidade.vara]
-			_ordem.text = "Segure para puxar.\nSolte quando o peixe brigar!" if p.pode_pescar() else "O lago sossegou.\nVolte depois de uma partida."
-			if p.pode_pescar() and passeio.jogo.clima.tipo == Clima.Tipo.CHUVA:
+			_titulo.text = "Ímã do Tião" if de_ima else VARAS[p.cidade.vara]
+			_ordem.text = "Segure para puxar.\nSolte quando enroscar!" if de_ima else "Segure para puxar.\nSolte quando o peixe brigar!" if p.pode_pescar() else "O lago sossegou.\nVolte depois de uma partida."
+			if de_ima:
+				pass
+			elif p.pode_pescar() and passeio.jogo.clima.tipo == Clima.Tipo.CHUVA:
 				_ordem.text = "Está chovendo: hora dos raros!\nSolte quando o peixe brigar."
 			elif p.pode_pescar() and passeio.jogo.clima.noite:
 				_ordem.text = "De noite aparece a carpa colorida.\nSolte quando o peixe brigar."
 		Fase.ESPERA:
 			_titulo.text = "Esperando..."
-			_ordem.text = "Fique de olho na boia."
+			_ordem.text = "O ímã está descendo." if de_ima else "Fique de olho na boia."
 		Fase.BRIGA:
 			_titulo.text = "SOLTE!" if brava else "Segure!"
-			_ordem.text = "Ele está brigando." if brava else "Puxe enquanto ele cansa." + ("  [Espaço]" if pc else "")
+			_ordem.text = ("Enroscou no fundo." if de_ima else "Ele está brigando.") if brava else ("Grudou! Puxe para cima." if de_ima else "Puxe enquanto ele cansa.") + ("  [Espaço]" if pc else "")
 	_titulo.add_theme_color_override("font_color", Tela.PERIGO if fase == Fase.BRIGA and brava else Tela.OURO)
+	_escrever_botoes()
+
+
+func _escrever_botoes() -> void:
+	var p := passeio.jogo.progresso
+	var pc := not OS.has_feature("mobile")
 	var parado := fase in [Fase.PRONTO, Fase.FIM]
 	_isca.visible = parado
 	_lancar.visible = parado
 	_colecao.visible = parado
 	_colecao.text = "%d/%d" % [p.cidade.peixes.size(), PEIXES.size()]
-	_lancar.disabled = not p.pode_pescar()
+	_lancar.disabled = not pode_lancar() or (de_ima and not tem_ima())
 	_lancar.text = ("Lançar" if fase == Fase.PRONTO else "De novo") + ("  [Espaço]" if pc else "")
-	_isca.icon = ICONES_ISCA[p.cidade.isca]
-	_isca.text = ISCAS[p.cidade.isca] if p.cidade.isca == 0 else "%s x%d" % [ISCAS[p.cidade.isca], p.cidade.iscas[p.cidade.isca]]
+	_isca.icon = preload("res://icones/ima.svg") if de_ima else ICONES_ISCA[p.cidade.isca]
+	_isca.text = "Ímã" if de_ima else ISCAS[p.cidade.isca] if p.cidade.isca == 0 else "%s x%d" % [ISCAS[p.cidade.isca], p.cidade.iscas[p.cidade.isca]]
 
 
 func _input(evento: InputEvent) -> void:
@@ -372,8 +486,9 @@ func _mover_cena() -> void:
 	_boia.position = fim
 	if _bicho.visible:
 		_bicho.position = ponta + Vector3(0, -0.55, 0)
-		_bicho.rotation = Vector3(-PI / 2 + 0.2, _idade * 1.5, 0.15 * sin(_idade * 14.0))
-		_bicho.scale = Vector3.ONE * (0.9 + 0.22 * PEIXES[peixe].forca)
+		# O peixe se debate; o ferro só balança, de frente para a câmera.
+		_bicho.rotation = Vector3(0.6, 0.25 * sin(_idade * 1.8), 0.12 * sin(_idade * 2.6)) if de_ima else Vector3(-PI / 2 + 0.2, _idade * 1.5, 0.15 * sin(_idade * 14.0))
+		_bicho.scale = Vector3.ONE * (1.25 if de_ima else 0.9 + 0.22 * PEIXES[peixe].forca)
 		fim = _bicho.position + Vector3(0, 0.4, 0)
 	if _linha.visible and ponta.distance_to(fim) > 0.05:
 		_linha.transform = Transform3D(Basis.looking_at(fim - ponta, Vector3.UP if absf((fim - ponta).normalized().y) < 0.98 else Vector3.RIGHT, true).scaled_local(Vector3(1, 1, ponta.distance_to(fim))), ponta)
@@ -386,7 +501,7 @@ func _draw() -> void:
 	var x := (size.x - largo) * 0.5
 	var fonte := get_theme_default_font()
 	var quase := not brava and _troca < AVISO
-	for linha: Array in [["Peixe", puxado, Tela.VERDE, 190.0], ["Linha", tensao, Tela.VERDE.lerp(Tela.PERIGO, clampf(tensao * 1.3, 0.0, 1.0)), 138.0]]:
+	for linha: Array in [["Ferro" if de_ima else "Peixe", puxado, Tela.VERDE, 190.0], ["Linha", tensao, Tela.VERDE.lerp(Tela.PERIGO, clampf(tensao * 1.3, 0.0, 1.0)), 138.0]]:
 		var r := Rect2(x, size.y - linha[3], largo, 30)
 		draw_style_box(Tela.caixa(Color("1b1230"), Tela.PERIGO if brava else Tela.OURO if quase else Color("7a5cb5"), 3, 14), r.grow(4))
 		if linha[1] > 0.02:

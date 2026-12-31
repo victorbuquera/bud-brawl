@@ -24,7 +24,7 @@ const MAXIMO_DE_ARMAS := 6
 const BONUS: Array[Dictionary] = [
 	{ "chave": "couro", "titulo": "Casca grossa", "texto": "+15 de vida máxima,\ne já vem cheia.", "icone": preload("res://icones/coracao.svg") },
 	{ "chave": "cafe", "titulo": "Café coado", "texto": "Todas as armas ficam\n6% mais rápidas.", "icone": preload("res://icones/cafe.svg") },
-	{ "chave": "adubo", "titulo": "Adubo especial", "texto": "+8% de dano em tudo.\nCheiro incluso.", "icone": preload("res://icones/flor.svg") },
+	{ "chave": "adubo", "titulo": "Adubo especial", "texto": "+8% de dano em tudo.", "icone": preload("res://icones/flor.svg") },
 	{ "chave": "molas", "titulo": "Molas no pé", "texto": "A esquiva recarrega\n10% mais rápido.", "icone": preload("res://icones/esquiva.svg") },
 ]
 const BONUS_MAXIMO := 5
@@ -59,6 +59,8 @@ const RAIO_DO_CERCO := 8.5
 const PRIMEIRO_CHEFE := 60.0
 const ENTRE_CHEFES := 90.0
 const ENTRE_IMAS := 50.0
+## De quantas vezes mais longe o ouro vem, por nível do Ímã de Pescador.
+const IMA_POR_NIVEL: Array[float] = [1.0, 1.3]
 const PRIMEIRO_PODER := 20.0
 const ENTRE_PODERES := 35.0
 const DURA_INDICA := 12.0
@@ -478,6 +480,7 @@ func _aplicar_melhorias() -> void:
 	jogador.recarga_total = recarga * (1.0 - progresso.do_aquario("esquiva")) * (1.0 - 0.1 * bonus.get("molas", 0))
 	horda.definir_fator_dano(1.0 + 0.05 * progresso.nivel("dano") + progresso.do_aquario("dano") + 0.08 * bonus.get("adubo", 0) \
 		+ 0.04 * progresso.arvore("prensa"))
+	horda.definir_ima(IMA_POR_NIVEL[mini(progresso.ima(), IMA_POR_NIVEL.size() - 1)])
 
 
 func ganhar_bonus(chave: String) -> void:
@@ -1004,26 +1007,26 @@ func trocar_cartas() -> void:
 ## garante uma evolução de arma, se houver alguma que não estava em `fora`.
 func _montar_opcoes(fora := [], com_evolucao := false) -> Array[Dictionary]:
 	var lista: Array[Dictionary] = []
+	var planejados := Bolador.tipos(progresso.cidade.celular.plano)
 	for a in armas:
 		var texto := a.proxima_evolucao()
 		if texto != "":
-			lista.append({ "titulo": a.nome(), "texto": texto.get_slice("\n", 1), "numeros": a.melhora(), "premio": a.bonus_maximo() if a.nivel + 1 == a.maximo() else "", "jeito": a.jeito(a.nivel + 1), "icone": a.icone(), "nivel": a.nivel, "maximo": a.maximo(), "nova": false, "dica": Combos.dica_de_fusao(a.get_script()), "climas": clima.que_ajudam(a.get_script()), "aplicar": evoluir_arma.bind(a) })
+			lista.append({ "titulo": a.nome(), "texto": texto.get_slice("\n", 1), "numeros": a.melhora(), "ganhos": a.ganhos(), "fusoes": Combos.contas_de_fusao(a.get_script()), "premio": a.bonus_maximo() if a.nivel + 1 == a.maximo() else "", "jeito": a.jeito(a.nivel + 1), "icone": a.icone(), "nivel": a.nivel, "maximo": a.maximo(), "nova": false, "climas": clima.que_ajudam(a.get_script()), "aplicar": evoluir_arma.bind(a) })
 	for tipo in (por_achar if cabe_arma() else []):
 		var nova: Arma = tipo.new()
-		var dicas := PackedStringArray()
+		var pares: Array[Dictionary] = []
 		for combo in Combos.que_completam(tipo, armas):
-			dicas.append("Combo: %s" % combo.nome)
-		var dica := "\n".join(dicas) if not dicas.is_empty() else Combos.dica_de_fusao(tipo)
-		lista.append({ "titulo": nova.nome(), "texto": nova.apresentacao(), "icone": nova.icone(), "nivel": -1, "maximo": nova.maximo(), "nova": true, "dica": dica, "climas": clima.que_ajudam(tipo), "aplicar": ganhar_arma.bind(tipo) })
+			pares.append({ "nome": combo.nome, "com": Combos.icone_de(combo.armas[1 - combo.armas.find(tipo)]) })
+		lista.append({ "titulo": nova.nome(), "texto": nova.apresentacao(), "icone": nova.icone(), "nivel": -1, "maximo": nova.maximo(), "nova": true, "combos": pares, "fusoes": Combos.contas_de_fusao(tipo), "climas": clima.que_ajudam(tipo), "aplicar": ganhar_arma.bind(tipo), "plano": tipo in planejados })
 		nova.free()
 	if jogador.chinelo < Jogador.CHINELO_MAXIMO:
-		lista.append({ "titulo": "Chinelo", "icone": preload("res://icones/chinelo.svg"), "nivel": jogador.chinelo - 1, "maximo": Jogador.CHINELO_MAXIMO - 1, "nova": false, "dica": "", "texto": "Anda 8% mais rápido.\nDe meia, claro.", "aplicar": func() -> void: jogador.chinelo += 1 })
+		lista.append({ "titulo": "Chinelo", "icone": preload("res://icones/chinelo.svg"), "nivel": jogador.chinelo - 1, "maximo": Jogador.CHINELO_MAXIMO - 1, "nova": false, "etiqueta": "BÔNUS %d DE %d" % [jogador.chinelo + 1, Jogador.CHINELO_MAXIMO], "texto": "Anda 8% mais rápido.", "aplicar": func() -> void: jogador.chinelo += 1 })
 	for b in BONUS:
 		var atual: int = bonus.get(b.chave, 0)
 		# Sem esquiva, a carta que a recarrega não faz nada.
 		if atual < BONUS_MAXIMO and (b.chave != "molas" or jogador.cabem > 0):
-			lista.append({ "titulo": b.titulo, "texto": b.texto, "icone": b.icone, "nivel": atual - 1, "maximo": BONUS_MAXIMO - 1, "nova": false, "etiqueta": "BÔNUS %d" % (atual + 1), "dica": "", "aplicar": ganhar_bonus.bind(b.chave) })
-	lista.shuffle()
+			lista.append({ "titulo": b.titulo, "texto": b.texto, "icone": b.icone, "nivel": atual - 1, "maximo": BONUS_MAXIMO - 1, "nova": false, "etiqueta": "BÔNUS %d DE %d" % [atual + 1, BONUS_MAXIMO], "aplicar": ganhar_bonus.bind(b.chave) })
+	Bolador.embaralhar(lista, Bolador.PESO[mini(progresso.bolador(), Bolador.PESO.size() - 1)])
 	_cartas_possiveis = lista.size()
 	var novas := lista.filter(func(o: Dictionary) -> bool: return o.titulo not in fora)
 	var saem := (novas + lista.filter(func(o: Dictionary) -> bool: return o.titulo in fora)).slice(0, 3)
@@ -1033,6 +1036,15 @@ func _montar_opcoes(fora := [], com_evolucao := false) -> Array[Dictionary]:
 		if not evolucoes.is_empty():
 			saem[-1] = evolucoes[0]
 	return saem
+
+
+## O que está no plano e ainda não veio. Com as mãos cheias, não falta nada.
+func _falta_do_plano() -> Array[Script]:
+	var faltam: Array[Script] = []
+	if cabe_arma():
+		faltam.assign(Bolador.tipos(progresso.cidade.celular.plano).filter(func(t: Script) -> bool:
+			return t in por_achar or (t == Folha and not tem(Folha))))
+	return faltam
 
 
 func evoluir_armas() -> void:
@@ -1343,7 +1355,7 @@ func _atualizar_textos() -> void:
 		return
 	_proximo_texto = Time.get_ticks_msec() / 1000.0 + 0.2
 	tela.placar(nivel, abates(), horda.ouro(), int(_tempo))
-	tela.mostrar_armas(armas, armas.filter(func(a: Arma) -> bool: return clima.ajuda(a) > 1.0))
+	tela.mostrar_armas(armas, armas.filter(func(a: Arma) -> bool: return clima.ajuda(a) > 1.0), _falta_do_plano())
 	var poderes := { preload("res://icones/indica.svg"): resistente, preload("res://icones/sativa.svg"): ligeiro, preload("res://icones/baseado.svg"): invencivel, preload("res://icones/bau.svg"): desafio.resta, preload("res://icones/boca_seca.svg"): especiais.sede }
 	if clima.tipo != Clima.Tipo.NADA:
 		poderes[clima.icone()] = clima.resta

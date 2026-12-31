@@ -14,7 +14,7 @@ Corre, nacho!" },
 ]
 const JEITOS := {
 	1: "resina: quem é cortado fica grudento e lento.",
-	3: "as folhas abrem e fecham a roda.",
+	3: "a roda abre e fecha: corta longe e perto.",
 }
 ## Segundos que a resina segura.
 const GRUDE := 1.3

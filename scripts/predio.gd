@@ -46,9 +46,7 @@ const ARVORES: Array[Array] = [
 	],
 	[
 		{ "nome": "Gente nova", "nos": [
-			{ "chave": "cida", "nome": "Dona Cida", "texto": "Joga com o globo do bingo e mais vida", "maximo": 1, "custo": 90, "pede": 0, "icone": preload("res://icones/bingo.svg") },
-			{ "chave": "ralado", "nome": "Ralado", "texto": "Joga o skate, que vai e volta", "maximo": 1, "custo": 180, "pede": 1, "icone": preload("res://icones/bumerangue.svg") },
-			{ "chave": "seda", "nome": "Seda", "texto": "Corta com um fininho afiado", "maximo": 1, "custo": 320, "pede": 1, "icone": preload("res://icones/fininho.svg") },
+			{ "chave": "seda", "nome": "Seda", "texto": "Corta com um fininho afiado", "maximo": 1, "custo": 320, "pede": 0, "icone": preload("res://icones/fininho.svg") },
 		] },
 		{ "nome": "Sementes", "nos": [
 			{ "chave": "roxa", "nome": "Semente roxa", "texto": "Só nasce na sala fria", "maximo": 1, "custo": 60, "pede": 0, "icone": preload("res://icones/roxa.svg") },
@@ -123,12 +121,18 @@ const LETRAS := 18
 const NOME_DA_LOJA := "Dispensário do Bud"
 const NOME_DO_CACHORRO := "Caramelo"
 
-## Quem sai para a rua. A chave é a da árvore; o Bud já vem com o prédio.
+## Quem deixou de sair para a rua, e a colheita que volta para quem já tinha
+## liberado. Os dois continuam morando na cidade.
+const DEVOLVE := { "cida": 90, "ralado": 180 }
+
+## Quem sai para a rua. A chave é a da árvore; o Bud já vem com o prédio. O
+## progresso guarda a posição, por isso quem saiu continua na lista, com
+## `so_mora`: dali também vem a roupa dos dois na cidade.
 static var TURMA: Array[Dictionary] = [
 	{ "chave": "", "nome": "Bud", "texto": "Estilingue na mão e chinelo no pé.", "vida": 0, "passo": 1.0, "arma": Estilingue },
-	{ "chave": "cida", "nome": "Dona Cida", "texto": "Globo do Bingo: bolinhas que quicam de um em um.\n+30 de vida, passo 8% mais lento.", "vida": 30, "passo": 0.92, "arma": Bingo,
+	{ "chave": "cida", "so_mora": true, "nome": "Dona Cida", "texto": "Globo do Bingo: bolinhas que quicam de um em um.\n+30 de vida, passo 8% mais lento.", "vida": 30, "passo": 0.92, "arma": Bingo,
 		"modelo": preload("res://modelos/personagem/freguesa.gltf"), "cores": { "Skin": "c98660", "Pants": "7a5cb5", "Shirt": "ffb3c7", "Detail": "e8505b", "Belt": "5b3a29", "Face": Vizinho.OLHOS, "Hair": "e4e0ea" } },
-	{ "chave": "ralado", "nome": "Ralado", "texto": "Skate Bumerangue: atropela na ida e na volta.\nPasso 12% mais rápido, -20 de vida.", "vida": -20, "passo": 1.12, "arma": Shape,
+	{ "chave": "ralado", "so_mora": true, "nome": "Ralado", "texto": "Skate Bumerangue: atropela na ida e na volta.\nPasso 12% mais rápido, -20 de vida.", "vida": -20, "passo": 1.12, "arma": Shape,
 		"modelo": preload("res://modelos/personagem/ciclista.gltf"), "cores": { "Skin": "c98660", "Pants": "6b6f55", "Shirt": "ff7a2f", "Detail": "ffd23f", "Belt": "2b2636", "Face": Vizinho.OLHOS, "Hair": "d9b25a" } },
 	{ "chave": "seda", "nome": "Seda", "texto": "Fininho: três cortes em sequência e golpes especiais.\n+10 de vida, passo 6% mais rápido.", "vida": 10, "passo": 1.06, "arma": Fininho,
 		"modelo": preload("res://modelos/personagem/casual.gltf"), "cores": { "Skin": "c98660", "Pants": "2a2e3a", "Shirt": "4c586e", "Belt": "1d2028", "Face": Vizinho.OLHOS, "Hair": "2b2636" },

@@ -533,7 +533,8 @@ func _mostrar_quarto() -> void:
 	_mostrar_pista(0)
 	_lista.add_child(_faixa("Quem sai para a rua?\nToque na pessoa ou escolha aqui.", false))
 	for quem in Predio.TURMA.size():
-		_lista.add_child(_pessoa(quem))
+		if not Predio.TURMA[quem].has("so_mora"):
+			_lista.add_child(_pessoa(quem))
 
 
 func _acordar() -> void:

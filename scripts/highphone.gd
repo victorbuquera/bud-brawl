@@ -3,7 +3,7 @@ extends Control
 ## O Highphone, o celular do Bud: aparelho, tela inicial e aplicativos. Só abre
 ## na cidade. O que se escolhe nele fica em `Progresso.cidade.celular`.
 
-enum App { INICIO, MISSOES, COLECAO, MENSAGENS, PERSONALIZAR }
+enum App { INICIO, MISSOES, COLECAO, MENSAGENS, PERSONALIZAR, BOLADOR }
 
 ## Na ordem de `App`, sem o INICIO. A grade da tela inicial tem lugar para mais.
 const APPS: Array[Dictionary] = [
@@ -11,6 +11,7 @@ const APPS: Array[Dictionary] = [
 	{ "nome": "Coleção", "icone": preload("res://icones/peixe.svg"), "cor": Color("1f8f86") },
 	{ "nome": "Mensagens", "icone": preload("res://icones/mensagem.svg"), "cor": Color("3f9e3b") },
 	{ "nome": "Personalizar", "icone": preload("res://icones/pintura.svg"), "cor": Color("d0508f") },
+	{ "nome": "Bolador", "icone": preload("res://icones/lapis.svg"), "cor": Color("3a6fd0") },
 ]
 ## O progresso guarda a posição destas duas listas: novo entra no fim.
 ## `preso` começa bloqueado, até entrar em `celular.livres`.
@@ -39,11 +40,17 @@ const CORPO := Color("8e5bd6")
 const CORPO_ESCURO := Color("5f3a9c")
 const CLARO := Color("d9cdf2")
 const SOBE_EM := 0.22
+## Segurar o dedo num poder do Bolador por este tempo abre a ficha dele. Se o
+## dedo andar mais que `TREMOR`, é rolagem.
+const SEGURA := 0.4
+const TREMOR := 14.0
 
 var passeio: Passeio
 var app := App.INICIO
 ## Com quem se está trocando mensagens, ou -1 na lista.
 var conversa := -1
+## O poder com a ficha aberta no Bolador, ou vazio no plano.
+var ficha := ""
 var _aparelho := Control.new()
 var _papel := Papel.new()
 var _dentro := MarginContainer.new()
@@ -52,13 +59,14 @@ var _inicio: Button
 
 
 static func conferir(lido: Variant) -> Dictionary:
-	var c := { "toque": 0, "fundo": 0, "livres": [], "lidas": {} }
+	var c := { "toque": 0, "fundo": 0, "livres": [], "lidas": {}, "plano": [] }
 	if not lido is Dictionary:
 		return c
 	for chave: String in c:
 		if typeof(lido.get(chave)) == typeof(c[chave]):
 			c[chave] = lido[chave]
 	c.livres = c.livres.filter(func(n: Variant) -> bool: return n is String)
+	c.plano = Bolador.conferir(c.plano)
 	for quem: Variant in c.lidas.keys():
 		if not c.lidas[quem] is int:
 			c.lidas.erase(quem)
@@ -133,6 +141,8 @@ func voltar() -> void:
 		fechar()
 	elif conversa >= 0:
 		_ir(App.MENSAGENS)
+	elif ficha != "":
+		_ir(App.BOLADOR)
 	else:
 		_ir(App.INICIO)
 
@@ -145,6 +155,7 @@ func soar() -> void:
 func _ir(para: App, com_som := true) -> void:
 	app = para
 	conversa = -1
+	ficha = ""
 	if com_som:
 		passeio.jogo.sons.tocar("toque")
 	_refazer()
@@ -234,6 +245,11 @@ func _refazer() -> void:
 				_montar_contatos(p, lista)
 		App.PERSONALIZAR:
 			_montar_personalizar(p, lista)
+		App.BOLADOR:
+			if ficha != "":
+				_montar_ficha(p, lista)
+			else:
+				_montar_bolador(p, lista)
 
 
 func _montar_inicio(p: Progresso) -> void:
@@ -411,6 +427,187 @@ func _descer(rolo: ScrollContainer) -> void:
 		rolo.scroll_vertical = int(rolo.get_v_scroll_bar().max_value)
 
 
+## O plano em cima, o que ele fecha no meio e, embaixo, todos os poderes.
+func _montar_bolador(p: Progresso, lista: Control) -> void:
+	var plano: Array = p.cidade.celular.plano
+	var todos := Bolador.poderes()
+	var principal: Script = p.quem_vai().arma
+	var cima := _quadro(lista, Color("1b1230"), Color("7a5cb5"))
+	var coluna := VBoxContainer.new()
+	coluna.add_theme_constant_override("separation", 8)
+	cima.add_child(coluna)
+	var fila := HBoxContainer.new()
+	fila.alignment = BoxContainer.ALIGNMENT_CENTER
+	fila.add_theme_constant_override("separation", 8)
+	coluna.add_child(fila)
+	# A arma do personagem já vem com ele: não é escolha, só entra na conta dos combos.
+	for i in Bolador.CABEM:
+		fila.add_child(_vaga(Combos.icone_de(todos[plano[i]][0]), todos[plano[i]][1]) if i < plano.size() else _vaga(null, Color("6b5a94")))
+	var nivel := mini(p.bolador(), Bolador.PESO.size() - 1)
+	var ajuda := roundi((Bolador.PESO[nivel] - 1.0) * 100.0)
+	coluna.add_child(_texto("Na horda, o que está no plano brilha." + (" E sai com %d%% mais chance." % ajuda if ajuda > 0 else ""), 16, CLARO))
+	var contas: Array[Array] = []
+	for c in Bolador.combos(plano, principal):
+		contas.append([Combos.icone_de(c.armas[0]), Combos.icone_de(c.armas[1]), c.nome, Color.WHITE])
+	for f in Bolador.fusoes(plano):
+		var vira: Arma = f.vira.new()
+		contas.append([Combos.icone_de(f.armas[0]), Combos.icone_de(f.armas[1]), "Fusão: " + vira.nome(), Tela.OURO])
+		vira.free()
+	lista.add_child(Loja._rotulo("Combos do plano", 20, Tela.OURO))
+	if contas.is_empty():
+		lista.add_child(_texto("Marque dois que combinem para ver aqui." if plano.size() > 1 else "Marque os poderes que você quer achar.", 16, CLARO))
+	for conta in contas:
+		var linha := HBoxContainer.new()
+		linha.add_theme_constant_override("separation", 6)
+		linha.add_child(Tela._imagem(conta[0], 34))
+		linha.add_child(Tela._imagem(conta[1], 34))
+		linha.add_child(Loja._rotulo(conta[2], 18, conta[3]))
+		lista.add_child(linha)
+	lista.add_child(Loja._rotulo("Toque: põe ou tira. Segure: detalhes.", 18, Color.WHITE))
+	var grade := GridContainer.new()
+	grade.columns = 4
+	grade.add_theme_constant_override("h_separation", 6)
+	grade.add_theme_constant_override("v_separation", 8)
+	lista.add_child(grade)
+	for chave: String in todos:
+		grade.add_child(_poder(p, chave, todos[chave], chave in plano))
+
+
+func _vaga(desenho: Texture2D, cor: Color) -> Control:
+	var q := PanelContainer.new()
+	q.mouse_filter = Control.MOUSE_FILTER_PASS
+	q.custom_minimum_size = Vector2(68, 68)
+	q.add_theme_stylebox_override("panel", Tela.caixa(Color("33254f") if desenho else Color("241a3a"), cor, 3, 13, 6))
+	if desenho:
+		q.add_child(Tela._imagem(desenho, 50))
+	return q
+
+
+func _poder(p: Progresso, chave: String, dados: Array, dentro: bool) -> Control:
+	var coluna := VBoxContainer.new()
+	coluna.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	coluna.add_theme_constant_override("separation", 2)
+	coluna.mouse_filter = Control.MOUSE_FILTER_PASS
+	var arma: Arma = dados[0].new()
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_filter = Control.MOUSE_FILTER_PASS
+	b.custom_minimum_size = Vector2(72, 72)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	b.icon = arma.icone()
+	b.expand_icon = true
+	b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var cor: Color = dados[1]
+	for estado: String in ["normal", "hover", "pressed", "disabled"]:
+		b.add_theme_stylebox_override(estado, Tela.caixa(Color("5b3f9a") if dentro else Color("2a1f45"), cor if dentro or estado == "hover" else cor.darkened(0.45), 4 if dentro else 2, 16, 10))
+	# Sem a compra na loja, a Quantum Board não aparece na partida.
+	var falta_comprar := chave == "quantum" and p.nivel("quantum") == 0
+	b.disabled = not dentro and (falta_comprar or p.cidade.celular.plano.size() >= Bolador.CABEM)
+	b.modulate = Color.WHITE if dentro else Color(1, 1, 1, 0.55 if b.disabled else 0.85)
+	# Desligado também abre a ficha: por isso não é `disabled`, só não entra no plano.
+	var trava := b.disabled
+	b.disabled = false
+	var dedo := { "de": Vector2.ZERO, "rola": false, "vez": 0 }
+	b.gui_input.connect(func(evento: InputEvent) -> void:
+		if evento is InputEventMouseButton and evento.pressed:
+			dedo.de = evento.position
+			dedo.rola = false
+		elif evento is InputEventMouseMotion and evento.position.distance_to(dedo.de) > TREMOR:
+			dedo.rola = true)
+	b.button_up.connect(func() -> void: dedo.vez += 1)
+	b.button_down.connect(func() -> void:
+		var vez: int = dedo.vez
+		await get_tree().create_timer(SEGURA).timeout
+		# Quem soltou, rolou ou já saiu desta página não abre nada.
+		if is_instance_valid(b) and dedo.vez == vez and not dedo.rola:
+			ficha = chave
+			passeio.jogo.sons.tocar("toque")
+			_refazer())
+	b.pressed.connect(func() -> void:
+		if not dedo.rola and not trava and p.planejar(chave):
+			passeio.jogo.sons.tocar("toque", 0.85 if dentro else 1.15)
+			_refazer_no_lugar())
+	coluna.add_child(b)
+	var nome := Loja._rotulo("Só da loja" if falta_comprar else "Sementes" if chave == "sementes" else arma.nome().get_slice(" ", 0), 15, Color.WHITE if dentro else CLARO)
+	nome.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	coluna.add_child(nome)
+	arma.free()
+	return coluna
+
+
+## Tudo de um poder: o que faz, quando rende mais e com quem combina. Em verde,
+## o combo que já está garantido pelo plano ou pela arma do personagem.
+func _montar_ficha(p: Progresso, lista: Control) -> void:
+	var tipo: Script = Bolador.poderes()[ficha][0]
+	var cor: Color = Bolador.poderes()[ficha][1]
+	var plano: Array = p.cidade.celular.plano
+	var arma: Arma = tipo.new()
+	var alto := HBoxContainer.new()
+	alto.add_theme_constant_override("separation", 14)
+	_quadro(lista, Color("1b1230"), cor).add_child(alto)
+	alto.add_child(Tela._imagem(arma.icone(), 92))
+	var textos := VBoxContainer.new()
+	textos.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	textos.alignment = BoxContainer.ALIGNMENT_CENTER
+	alto.add_child(textos)
+	textos.add_child(_texto(arma.nome(), 24, cor))
+	textos.add_child(_texto(arma.apresentacao(), 18, Color.WHITE))
+	if arma.bonus_maximo() != "":
+		textos.add_child(_texto("No máximo: " + arma.bonus_maximo(), 16, Tela.OURO))
+	arma.free()
+	var climas := passeio.jogo.clima.que_ajudam(tipo)
+	if not climas.is_empty():
+		var tempo := HBoxContainer.new()
+		tempo.add_theme_constant_override("separation", 6)
+		lista.add_child(tempo)
+		tempo.add_child(Loja._rotulo("Melhor", 17, CLARO))
+		for c in climas:
+			tempo.add_child(Tela._imagem(Clima.icone_de(c), 28))
+			tempo.add_child(Loja._rotulo(Clima.QUANDO[c], 17, Tela.AZUL))
+	lista.add_child(Loja._rotulo("Combina com", 20, Tela.OURO))
+	var na_mao := Bolador.tipos(plano) + [p.quem_vai().arma]
+	for c in Combos.lista():
+		if tipo in c.armas:
+			var outra: Script = c.armas[1 - c.armas.find(tipo)]
+			# Arma de outro personagem não entra nesta partida.
+			if outra in [Bingo, Shape, Fininho] and outra != p.quem_vai().arma:
+				continue
+			_combina(lista, outra, c.nome, Bolador.EFEITOS.get(c.nome, ""), outra in na_mao)
+	for f in Combos.fusoes():
+		if tipo in f.armas:
+			var outra: Script = f.armas[1 - f.armas.find(tipo)]
+			var vira: Arma = f.vira.new()
+			_combina(lista, outra, "Fusão: " + vira.nome(), "Os dois no nível máximo viram um só.", outra in na_mao)
+			vira.free()
+	var dentro := ficha in plano
+	var falta_comprar := ficha == "quantum" and p.nivel("quantum") == 0
+	var cheio := plano.size() >= Bolador.CABEM and not dentro
+	var b := Loja._botao("Tirar do plano" if dentro else "Só com a compra na loja" if falta_comprar else "Plano cheio: tire um antes" if cheio else "Pôr no plano", func() -> void:
+		if p.planejar(ficha):
+			_ir(App.BOLADOR))
+	b.disabled = not dentro and (cheio or falta_comprar)
+	if not dentro and not b.disabled:
+		Passeio._verde(b)
+	b.custom_minimum_size.y = 60
+	_pagina.add_child(b)
+
+
+func _combina(lista: Control, com: Script, nome: String, efeito: String, garantido: bool) -> void:
+	var linha := HBoxContainer.new()
+	linha.add_theme_constant_override("separation", 10)
+	_quadro(lista, Color("24483e") if garantido else Color("3a2b5e"), Tela.VERDE if garantido else Color("5b4488")).add_child(linha)
+	linha.add_child(Tela._imagem(Combos.icone_de(com), 46))
+	var textos := VBoxContainer.new()
+	textos.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	textos.add_theme_constant_override("separation", 0)
+	linha.add_child(textos)
+	var outra: Arma = com.new()
+	textos.add_child(_texto(outra.nome() + ("  (no plano)" if garantido else ""), 18, Color.WHITE))
+	outra.free()
+	textos.add_child(_texto(nome, 16, Tela.OURO))
+	textos.add_child(_texto(efeito, 16, CLARO))
+
+
 func _montar_personalizar(p: Progresso, lista: Control) -> void:
 	lista.add_child(Loja._rotulo("Toque de mensagem", 20, Color.WHITE))
 	for i in TOQUES.size():
@@ -467,7 +664,7 @@ func _refazer_no_lugar() -> void:
 	var onde := (_pagina.get_child(1) as ScrollContainer).scroll_vertical
 	_refazer()
 	await get_tree().process_frame
-	if app == App.PERSONALIZAR and _pagina.get_child_count() > 1:
+	if app in [App.PERSONALIZAR, App.BOLADOR] and _pagina.get_child_count() > 1:
 		(_pagina.get_child(1) as ScrollContainer).scroll_vertical = onde
 
 

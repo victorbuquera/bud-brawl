@@ -7,8 +7,12 @@ var nivel := 0
 var maximo := 0
 ## Mostra a próxima bolinha em destaque, como prévia da evolução.
 var previa := false
+## Só o ícone e as bolinhas, para quem já tem um fundo próprio.
+var sem_caixa := false
 ## Borda e seta azuis: o clima está ajudando esta arma.
 var em_alta := false
+## Está no plano do Bolador e ainda não veio: só a silhueta, tracejada.
+var falta := false
 
 
 func _init(novo_icone: Texture2D, novo_nivel: int, novo_maximo: int, lado: float, com_previa := false) -> void:
@@ -24,8 +28,15 @@ func _init(novo_icone: Texture2D, novo_nivel: int, novo_maximo: int, lado: float
 
 func _draw() -> void:
 	var lado := custom_minimum_size.x
+	if falta:
+		draw_style_box(Tela.caixa(Color("2a1d42", 0.55), Color.TRANSPARENT, 0, int(lado * 0.2)), Rect2(0, 0, lado, lado))
+		for canto: Array in [[Vector2(3, 3), Vector2(lado - 3, 3)], [Vector2(lado - 3, 3), Vector2(lado - 3, lado - 3)], [Vector2(lado - 3, lado - 3), Vector2(3, lado - 3)], [Vector2(3, lado - 3), Vector2(3, 3)]]:
+			draw_dashed_line(canto[0], canto[1], Color(Tela.OURO, 0.8), 2.5, lado * 0.13)
+		draw_texture_rect(icone, Rect2(lado * 0.17, lado * 0.17, lado * 0.66, lado * 0.66), false, Color(1, 1, 1, 0.42))
+		return
 	var cheia := nivel >= maximo and not previa
-	draw_style_box(Tela.caixa(Color("1f3f5e" if em_alta else "2a1d42", 0.92), Tela.AZUL if em_alta else Tela.OURO if cheia else Color("7a5cb5"), 3, int(lado * 0.2)), Rect2(0, 0, lado, lado))
+	if not sem_caixa:
+		draw_style_box(Tela.caixa(Color("1f3f5e" if em_alta else "2a1d42", 0.92), Tela.AZUL if em_alta else Tela.OURO if cheia else Color("7a5cb5"), 3, int(lado * 0.2)), Rect2(0, 0, lado, lado))
 	var bolinhas := maximo > 0
 	var margem := lado * 0.1
 	var desenho := lado - margem * 2.0 - (lado * 0.1 if bolinhas else 0.0)

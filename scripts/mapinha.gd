@@ -67,6 +67,10 @@ func _draw() -> void:
 		if not passeio.vizinhos[i].visible:
 			continue
 		_marcar(area, passeio.vizinhos[i].position, passeio.vizinhos[i].icone, passeio.tem_novidade(i))
+	for i in passeio.moradores.size():
+		var quem := Passeio.MORADORES + i
+		if passeio.moradores.values()[i].visible and passeio.amigo_de(quem) >= 0:
+			_marcar(area, passeio.moradores.values()[i].position, Amigos.GENTE[passeio.amigo_de(quem)].icone, passeio.tem_novidade(quem))
 	_marcar(area, Passeio.LAGO, preload("res://icones/peixe.svg"), false)
 	_marcar(area, Bairro.meio_da_quadra(18), preload("res://icones/violao.svg"), passeio.piquenique.evento != Piquenique.Evento.NADA or range(3).any(passeio.piquenique.tem_novidade))
 	_marcar_ronda(area)

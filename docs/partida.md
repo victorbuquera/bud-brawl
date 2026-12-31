@@ -10,7 +10,7 @@ A partida é o jogo de ação: o Bud anda por uma arena de quadras, a horda corr
 | `principal.gd` | Classe `Principal`: relógio, modos, vida, nível, cartas, itens, eventos, câmera | A cena |
 | `jogador.gd` | Posição, velocidade, esquiva, pulo e skate do Bud | `Principal.jogador` |
 | `boneco.gd` | Corpo do Bud: malha repintada, mistura de animações, mãos e pés por conta | `Jogador`; a `Vitrine` da loja usa outro |
-| `controle.gd` | Toque, mouse e teclado viram `direcao`, `mira`, `atirando`, `esquivar`, `gesto`. O tranco do dedo só prende o rumo no skate da cidade; com o Seda (`com_ataque`) ele pede o avanço e o rumo continua o do dedo. O dedo no botão de ataque atravessa `soltar()` | `Principal._andar()` |
+| `controle.gd` | Toque, mouse e teclado viram `direcao`, `mira`, `atirando`, `esquivar`, `gesto`. No skate da cidade, o primeiro dedo só guia e o tranco é do segundo (ou do botão esquerdo); com o Seda (`com_ataque`), o próprio dedo que guia pede o avanço. O tranco nunca muda o rumo. O dedo no botão de ataque atravessa `soltar()` | `Principal._andar()` |
 | `clima.gd` | Climas da partida e, por `passear()`, o clima e a hora da cidade | `Principal._process()`; `Passeio` |
 | `desafio.gd` | Baú trancado: ficar na zona até abrir | `Principal._process()` |
 | `entregas.gd` | Buscar o pedido e levar ao cliente; paga ouro e, com flor da estufa, dá poder | `Principal._process()` |
@@ -84,7 +84,7 @@ Posições são `Vector2(x, z)`, com estas exceções: `especiais()` e `tirar_qu
 | Povoar | `definir_alvo`, `definir_anel`, `definir_vida`, `definir_pressa`, `cercar`, `soltar_chefe`, `soltar_especial` |
 | Rodar e medir | `avancar`, `tempo_usec` |
 | Ferir | `atirar`, `explodir`, `golpear_cone`, `raio` (devolve os pontos), `enfumacar` (lento), `enredar` (preso), `entontecer` (tonto), `molhar`, `definir_folha`, `definir_fator_dano` |
-| Mover e ambiente | `empurrar` (sem dano), `definir_chuva`, `apagar_fogo_em` (consome um tiro de fogo) |
+| Mover e ambiente | `definir_ima` (de quanto mais longe vem o ouro; as gemas não mudam), `empurrar` (sem dano), `definir_chuva`, `apagar_fogo_em` (consome um tiro de fogo) |
 | Procurar | `mais_proximo` (ponto ou nulo), `posicoes`, `afastar` (tira um círculo de dentro dos obstáculos) |
 | Chão | `soltar_ouro`, `soltar_gema`, `atrair_gemas`, `gastar_ouro` |
 | Ler uma vez e esvaziar | `tirar_golpes`, `tirar_mortes`, `tirar_queda_do_chefe`, `tirar_quedas_especiais`, `tirar_frituras`, `tirar_vencidos`, `tirar_olhares` |
@@ -134,7 +134,7 @@ Um quarto salgadinho comum é mais caro: `TIPOS_COMUNS` **e** `TIPOS` sobem 1, o
 2. Use `bonus.get("chave", 0)` onde ela vale: `vida_maxima()`, `_aplicar_melhorias()` (velocidade, esquiva, dano) ou o ritmo das armas em `_process()`. Se tem efeito na hora, trate em `ganhar_bonus()`.
 3. `REGRAS.md` e um teste perto de "os bônus valem na hora", em `_testar_loja()`.
 
-Carta que não é bônus, como o Chinelo, entra direto em `_montar_opcoes()`; `Tela._cartao()` exige `titulo`, `texto`, `icone`, `nivel`, `maximo`, `nova` e `dica`, e `escolher()` exige `aplicar`. Carta de arma leva também `climas`, a lista de `clima.que_ajudam()`. Ela precisa de um limite, de ser zerada em `reiniciar()` (como `jogador.chinelo`) e de ser posta no máximo em `_testar_cartas()`, antes de "tudo no máximo não oferece cartão".
+Carta que não é bônus, como o Chinelo, entra direto em `_montar_opcoes()`; `Tela._cartao()` exige `titulo`, `texto`, `icone`, `nivel`, `maximo` e `nova`, e `escolher()` exige `aplicar`. Com `etiqueta`, a carta é azul, de bônus. Carta de arma leva também `climas` (`clima.que_ajudam()`) e `fusoes` (`Combos.contas_de_fusao()`); a de evolução, `ganhos`, `jeito` e `premio`; a de arma nova, `combos`. Ela precisa de um limite, de ser zerada em `reiniciar()` (como `jogador.chinelo`) e de ser posta no máximo em `_testar_cartas()`, antes de "tudo no máximo não oferece cartão".
 
 **Evento novo no relógio**
 - Simples (siga o ímã): constantes de início e intervalo, um `_proximo_...` em `Principal` ajustado em `reiniciar()`, e o `if _tempo >= ...` em `_cuidar_dos_eventos()`.

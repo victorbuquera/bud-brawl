@@ -96,6 +96,8 @@ public:
 	int molhar(float px, float pz, float dx, float dz, float alcance, float meia_abertura, float dano, float recuo);
 	int molhados() const;
 	void definir_fator_dano(float f) { fator_dano = f; }
+	// De quantas vezes mais longe o ouro vem até o jogador; a experiência fica como está.
+	void definir_ima(float f) { ima = f; }
 	// Até onde a Paranoia fica para os lados: em pé, a tela é estreita e ela atiraria escondida.
 	void definir_vista(float lado_da_tela) { vista = lado_da_tela; }
 	void definir_chuva(bool sim) { chuva = sim; }
@@ -184,6 +186,7 @@ private:
 	std::vector<Obstaculo> obstaculos;
 	std::vector<std::vector<uint8_t>> obstaculos_da_celula;
 	int total_experiencia = 0, total_ouro = 0;
+	float ima = 1;
 	int indice_chefe = -1;
 	float vida_chefe = 0;
 	std::vector<uint8_t> tipo;

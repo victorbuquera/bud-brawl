@@ -8,7 +8,7 @@ A tela é tudo o que é 2D por cima da partida: placar, armas, poderes, avisos, 
 |---|---|---|
 | `tela.gd` | Classe `Tela`: tema, placar, cartas, fim, pausa, painel de teste. Cria `Marcas` e `Loja`. Tem os ajudantes `caixa()`, `_texto()`, `_botao()`, `_imagem()`, `_solta()` | `Principal.tela` |
 | `marcas.gd` | O que se desenha preso ao mundo: vida em cima do Bud, números de dano, ouro ganho, seta da entrega | `Tela.marcas`; `Principal` atualiza a cada quadro |
-| `casa.gd` | Quadradinho com ícone e uma bolinha por nível | `Tela` (armas e cartas) e `Loja` |
+| `casa.gd` | Quadradinho com ícone e uma bolinha por nível; com `falta`, a silhueta tracejada do que está no plano do Bolador | `Tela` (armas e cartas) e `Loja` |
 | `botao_esquiva.gd` | Botão redondo com anel de recarga; só desenha, não recebe toque | `Tela`, `Passeio`, `Cesta` |
 | `menu_som.gd` | Volume de música, efeitos e passos, e o liga e desliga | `Principal.menu_som` |
 | `titulo.gd` | Tela de título: logo (`icones/logo.svg`), Bud e Caramelo na frente da loja, fumaça e os botões Jogar, Opções e Jogos salvos | `Principal.na_abertura`, só até apertar Jogar |
@@ -64,6 +64,8 @@ A `Tela` não decide nada: emite sinais que `Principal._ready()` liga.
 5. `_atualizar_textos()` apaga aviso vencido e, cinco vezes por segundo, chama `placar()`, `mostrar_armas()`, `mostrar_poderes()` e `numeros()`.
 
 Com cartas, pausa, loja ou fim, `Principal._process()` sai antes disso e a tela fica como estava. Os nós de som continuam rodando.
+
+A carta (`_cartao()`) tem a cor do tipo (`_cor_da_carta()`: ouro para arma nova e nível máximo, verde para melhoria, azul para bônus), uma frase só (`_frase_da_carta()`), os ganhos em fichas (`_ficha_de_ganho()`) e, no pé, clima, combo e fusão em ícones (`_pe_da_carta()`). Deitado, ela usa `LARGURA_DEITADO`.
 
 `reiniciar()` limpa `marcas`, esconde a barra do chefe e fecha cartas e fim. Volumes e mudo não são da partida: ficam em `user://opcoes.cfg`, gravados por `Sons.guardar_opcoes()`.
 

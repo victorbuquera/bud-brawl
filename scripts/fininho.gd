@@ -12,8 +12,8 @@ const NIVEIS: Array[Dictionary] = [
 ]
 const JEITOS := {
 	1: "o avanço que atravessa a horda: no PC é o terceiro golpe, no celular um tranco do dedo.",
-	2: "botão do Redemoinho, um corte em toda a volta.",
-	3: "botão da Queda da Brasa, um salto que finca o fininho no chão.",
+	2: "Redemoinho, um botão que corta em toda a volta.",
+	3: "Queda da Brasa, um botão para pular e fincar a espada no chão.",
 }
 const CABO := Color8(38, 30, 30)
 const PITEIRA := Color8(214, 176, 116)

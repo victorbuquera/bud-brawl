@@ -8,12 +8,12 @@ Todos em `scripts/`. "Lê" quer dizer: consulta a outra arma ou o jogo para apli
 
 | Arquivo | O que tem de particular | Quem cria ou chama |
 |---|---|---|
-| `arma.gd` | Classe base `Arma`: textos da carta, `melhora()`, `jeito()`, `tem_jeito()`, `no_maximo()`, `estourar()` e o voo do aparelho (`acompanhar()`, `boiar()`, `inclinar()`) | Todas as armas |
+| `arma.gd` | Classe base `Arma`: textos da carta, `ganhos()`, `melhora()`, `jeito()`, `tem_jeito()`, `no_maximo()`, `estourar()` e o voo do aparelho (`acompanhar()`, `boiar()`, `inclinar()`) | Todas as armas |
 | `rastro.gd` | Marcas no chão: broto, brasa, farelo. `preparar()`, `deixar()`, `vivas()` e `envelhecer()`; o efeito na horda fica na arma | Estilingue, Isqueiro, Dichavador |
-| `combos.gd` | `lista()` (nomes e pares), `fusoes()`, `dica_de_fusao()`, `que_completam()`. Só texto e tabela: nenhum efeito mora aqui | `principal.gd` |
+| `combos.gd` | `lista()` (nomes e pares), `fusoes()`, `contas_de_fusao()` (ícones da carta), `que_completam()`. Só texto e tabela: nenhum efeito mora aqui | `principal.gd` |
 | `estilingue.gd` | Única que depende do clique: sem `jogo.tiro_automatico`, atira só com `controle.atirando`. Vira o personagem com `jogador.mirar()`. `semente()` é a malha do tiro `SEMENTE` | `reiniciar()`, sempre a primeira de `armas` |
-| `bingo.gd` | Arma principal da Dona Cida. Reserva `MAXIMO` de bolinhas; lê a Gambiarra (Bola elétrica) | `reiniciar()`, por `Predio.TURMA` |
-| `shape.gd` | Arma principal do Ralado: vai e volta; lê o Isqueiro (Skate em brasa) | `reiniciar()`, por `Predio.TURMA` |
+| `bingo.gd` | Guardada: era a arma principal da Dona Cida, que não joga mais. Reserva `MAXIMO` de bolinhas; lê a Gambiarra (Bola elétrica) | `reiniciar()`, por `Predio.TURMA` |
+| `shape.gd` | Guardada: era a arma principal do Ralado, que não joga mais. vai e volta; lê o Isqueiro (Skate em brasa) | `reiniciar()`, por `Predio.TURMA` |
 | `fininho.gd` | Arma principal do Seda: combo, avanço (`Jogador.arrancar()`), dois especiais com botão na tela (`pedir()`, ligados em `principal._cuidar_dos_golpes()`) e Mil Cortes; lê Isqueiro e Ventilador. O golpe largo e o Redemoinho são armados com `_armar()` e só ferem quando a lâmina chega; um gesto novo cancela o que estava armado. `TAMANHOS` é o comprimento da espada por nível; `_descansar()` faz o sopro de quem está parado. `malha()` também vai nas costas do boneco (`Boneco._vestir_de_seda()`); ela é desenhada por código, com o corte da lâmina em `_fatia()` e o gume para -x (o modelo `seda_espada.glb` ficou sem uso). `Boneco._embainhar()` a põe nas costas, de cabo e gume para cima, e `Boneco._por_na_mao()` vira o gume para o lado do corte | `reiniciar()`, por `Predio.TURMA` |
 | `golpes_de_espada.gd` | As poses do Seda em cada golpe (cabo, lâmina, tronco, pernas). Golpe novo: um `Tipo` e uma pose aqui, chamado por `Fininho._gesto()`; `Boneco._esgrimir()` aplica e é quem passa a espada das costas para a mão. A espera entre golpes é `CABO_EM_GUARDA` e `LAMINA_EM_GUARDA`: a lâmina sempre sai para a frente da mão, nunca para trás. `Boneco._virar_o_gume()` põe o gume na frente do corte e, nos golpes de `GUME_A_FRENTE`, para a frente e para baixo. `Boneco._acima_do_chao()` não deixa a ponta entrar no chão, menos no `FINCA`. Golpe que segura o jogo com `congelar()` precisa ferir no quadro do impacto, não no começo | `boneco.gd` |
 | `poses_de_espada.gd` | Os dois cortes e o avanço do Seda em corpo inteiro: tabelas geradas a partir da Universal Animation Library 2, da Quaternius (CC0). Quando há tabela para o `Tipo`, `Boneco._mover_o_corpo()` usa ela no lugar da pose de `golpes_de_espada.gd`; `Boneco._emendar()` suaviza a passagem entre golpes | `boneco.gd` |
@@ -53,7 +53,7 @@ Também importam: `item_arma.gd` (a arma no chão), `clima.gd` (`_ajuda`), `espe
 - **Só se for ao chão como `ItemArma`:** `malha_item()`. Hoje só a Folha vai, mas várias armas usam a mesma malha no próprio aparelho.
 - **Só se deixar algo ligado na horda:** `desequipar()`.
 - **Só se não tiver cinco níveis:** `maximo()`, que conta a partir de zero.
-- **Não refazer:** `melhora()` lê `NIVEIS` e escreve os ganhos da carta. Nome de cada chave: `CONTAGENS`, `MEDIDAS` e `ESPERAS`.
+- **Não refazer:** `ganhos()` lê `NIVEIS` e monta as fichas da carta; `melhora()` é a mesma lista em texto, para o baú. Nome de cada chave: `CONTAGENS`, `MEDIDAS` e `ESPERAS`; desenho: `ICONE_DO_GANHO`.
 
 ### O tempo
 Em `_process()`, com a partida rodando, a ordem é: fagulhas, personagem, itens, eventos, entregas, clima, socorro, desafio, especiais, poderes, **armas**, `horda.avancar()`, números na tela e cartas.
@@ -63,7 +63,7 @@ Cada arma recebe `avancar(dt)` com o tempo do quadro multiplicado por `jogador.p
 Na pausa, na loja e na escolha de carta, `avancar()` não é chamado. Por isso regra de arma não vai em `_process()`.
 
 ### Os jeitos novos
-A constante `JEITOS` de uma arma diz o comportamento que ela ganha e em que nível, contando do zero: 1 é o nível 2, 3 é o nível 4. O texto sai na carta e no baú como "Jeito novo". O efeito pergunta `tem_jeito(nível)`; numa fusão a resposta é sempre sim, para ela não perder o que a Folha já fazia. Hoje têm jeitos o Estilingue, a Folha, o Isqueiro, o Dichavador e a Tesoura.
+A constante `JEITOS` de uma arma diz o comportamento que ela ganha e em que nível, contando do zero: 1 é o nível 2, 3 é o nível 4. O texto sai na carta como "Novo" e no baú como "Jeito novo". O efeito pergunta `tem_jeito(nível)`; numa fusão a resposta é sempre sim, para ela não perder o que a Folha já fazia. Hoje têm jeitos o Estilingue, a Folha, o Isqueiro, o Dichavador e a Tesoura.
 
 Quem reage a quedas lê `jogo.quedas`, os pontos em que a horda caiu no quadro anterior.
 
@@ -131,7 +131,7 @@ A Folha é diferente: `definir_folha()` só descreve a forma. Depois das armas, 
 ### Fusão nova (siga `trituradora.gd`)
 1. Script com a tabela `FUSAO`. Se estender `Folha`, troque `_dados()` e, se quiser, `_rapidez_orbita()`, `_rapidez_giro()`, `_queima()` e `_cores()`.
 2. Refaça `nome()`, `icone()`, `descricao()` (só o nome), `maximo()` devolvendo zero, `proxima_evolucao()` vazio e `evoluir()` com `pass`.
-3. `combos.gd`: entrada em `fusoes()` e o texto em `dica_de_fusao()`, que é escrito à mão por arma.
+3. `combos.gd`: entrada em `fusoes()`. A carta monta a conta de ícones sozinha.
 4. `clima.gd`: linha própria em `_ajuda`. A busca é pelo script exato; a fusão não herda a ajuda das partes.
 5. Confira os combos das armas gastas (passo 5 da receita anterior) e o que mais depende delas:
    - Planta: se a fusão não estende a classe dela, some a fusão em `rega()`, em `especiais.gd`.
@@ -158,7 +158,7 @@ Como a arma nova das cartas, mas **fora** de `por_achar`: ela entra em `Predio.T
 - **Nó criado em `var` precisa de `add_child()` já no `_init()`.** Se ficar para `equipar()`, cada carta sorteada deixa um nó perdido na memória.
 - **`NIVEIS` e `maximo()` são independentes.** Com outro número de linhas, sem refazer `maximo()`, o bônus máximo e a fusão chegam no nível errado.
 - **Leia `NIVEIS[nivel]` a cada uso.** Os testes mudam `nivel` direto. Quem guarda algo por nível (Isqueiro, Folha) só se atualiza por `evoluir()` ou `definir_nivel()`.
-- **`melhora()` divide pelo valor do nível anterior** e lê todas as chaves nos dois níveis: nada de zero nem de chave faltando.
+- **`ganhos()` divide pelo valor do nível anterior** e lê todas as chaves nos dois níveis: nada de zero nem de chave faltando.
 - **Só existe uma lâmina de Folha na horda.** `horda.limpar()` não a apaga; quem apaga é `desequipar()`. Na fusão, as partes são desequipadas antes de a nova entrar: na ordem contrária, a nova ficaria sem corte.
 - **Limites da Folha:** o C++ guarda 8 pontas (`MAX_PONTAS`) e o talo gasta uma, então 7 é o máximo. Cada número de pontas precisa de uma entrada em `ANGULOS`. Mais folhas pedem `MAXIMO_DE_FOLHAS` e, acima de 4, `MAX_FOLHAS` no C++.
 - **`jogo.tem(Folha)` é verdadeiro com qualquer fusão da Folha,** porque elas a estendem. Para a original, compare `get_script()`, como em `_conferir_fusoes()`.
