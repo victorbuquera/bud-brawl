@@ -8,6 +8,8 @@ const PONTOS_POR_METRO := 8
 ## Metros que aparecem no minimapa.
 const JANELA := 46.0
 const LADO := 132.0
+## O pé do minimapa é do relógio: marcas e letreiro ficam acima dele.
+const RELOGIO := 18.0
 const NOME_A := 7.0
 
 var passeio: Passeio
@@ -82,15 +84,13 @@ func _draw() -> void:
 		draw_colored_polygon(PackedVector2Array([eu + frente * k, eu - frente * k * 0.7 + frente.orthogonal() * k * 0.75, eu - frente * k * 0.7 - frente.orthogonal() * k * 0.75]), par[1])
 	_escrever_ronda(area, fonte)
 	draw_rect(area.grow(2), Color("7a5cb5"), false, 4.0)
-	if not inteiro:
-		_escrever(fonte, Vector2(size.x * 0.5, size.y - 6), "Mapa" if OS.has_feature("mobile") else "Mapa  [M]", 14, Tela.OURO)
 
 
 ## O que a turma ou a antena contou: por que rua a polícia passa e daqui a quanto tempo.
 func _marcar_ronda(area: Rect2) -> void:
 	var v := passeio.viatura
 	if passeio.jogo.progresso.sabe_da_ronda(0):
-		var dentro := area.grow(-3)
+		var dentro := area.grow(-3).grow_individual(0, 0, 0, 0 if inteiro else -RELOGIO)
 		var por: Array = Viatura.RUAS[v.rua].por
 		for i in por.size() - 1:
 			var de := na_tela(por[i])
@@ -118,7 +118,7 @@ func _escrever_ronda(area: Rect2, fonte: Font) -> void:
 ## No minimapa, quem está fora do pedaço só aparece, na beira, se tiver novidade.
 func _marcar(area: Rect2, ponto: Vector3, icone: Texture2D, novidade: bool) -> void:
 	var r := 13.0 if inteiro else 10.0
-	var dentro := area.grow(-r - 2)
+	var dentro := area.grow(-r - 2).grow_individual(0, 0, 0, 0 if inteiro else -RELOGIO)
 	var p := na_tela(ponto)
 	if not inteiro and not novidade and not area.has_point(p):
 		return
