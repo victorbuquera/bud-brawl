@@ -19,6 +19,9 @@ const PULO_MAXIMO := 12.0
 const PULO_BAIXO := 1.15
 const PULO_ALTO := 6.0
 const CASA := 0.5
+## Na escolha de com quem falar, quanto estar na frente vale em distância.
+const PESO_DA_FRENTE := 0.7
+const COR_DO_ESCOLHIDO := Color("8fe36b")
 ## Daqui para cima, quem fala é a turma do piquenique.
 const TURMA := 10
 ## Depois dos de `Quem` vêm os de `Amigos.GENTE`.
@@ -863,16 +866,11 @@ func avancar(dt: float) -> void:
 	bola.avancar(dt, jogo.jogador.position)
 	quicada.avancar(dt, jogo.jogador.position)
 	var onde := jogo.jogador.position
-	_perto = -1
 	for i in vizinhos.size():
 		vizinhos[i].avancar(dt, onde, tem_novidade(i))
-		if vizinhos[i].visible and onde.distance_to(vizinhos[i].position) < Vizinho.ALCANCE:
-			_perto = i
-	for i in moradores.size():
-		var morador: Vizinho = moradores.values()[i]
-		morador.avancar(dt, onde, false)
-		if morador.visible and onde.distance_to(morador.position) < Vizinho.ALCANCE:
-			_perto = MORADORES + i
+	for quem: Vizinho in moradores.values():
+		quem.avancar(dt, onde, false)
+	_escolher_com_quem_falar()
 	if _perto < 0 and piquenique.perto_de() >= 0:
 		_perto = TURMA + piquenique.perto_de()
 	_lanche = ""
@@ -1030,10 +1028,12 @@ func _altura_de(r: Rect2) -> float:
 
 ## O dash que daria em alguma coisa vira pulo por cima dela, até o primeiro
 ## lugar do outro lado em que o Bud cabe. Sem lugar antes do fim do mapa, é um
-## dash comum. Caminho livre também.
+## dash comum. Caminho livre também. Parado, o pulo é no lugar.
 func saltar() -> void:
 	var de := jogo.jogador.plano()
 	var rumo := jogo.jogador._rumo_esquiva
+	if rumo == Vector2.ZERO:
+		return
 	var folga := Jogador.RAIO - 0.02
 	var paredes := _paredes()
 	for f: Figurante in figurantes + turma:
@@ -1055,6 +1055,31 @@ func saltar() -> void:
 				jogo.jogador.pular(d, altura)
 			return
 		d += 0.1
+
+
+## Com vários ao alcance, fala com o mais perto, contando a favor quem está na
+## frente do Bud. O nome do escolhido fica verde.
+func _escolher_com_quem_falar() -> void:
+	var onde := jogo.jogador.position
+	var frente := Vector3(sin(jogo.jogador.rotation.y), 0, cos(jogo.jogador.rotation.y))
+	var gente := {}
+	for i in vizinhos.size():
+		gente[i] = vizinhos[i]
+	for i in moradores.size():
+		gente[MORADORES + i] = moradores.values()[i]
+	_perto = -1
+	var melhor := INF
+	for quem: int in gente:
+		var v: Vizinho = gente[quem]
+		var ate := v.position - onde
+		if not v.visible or ate.length() >= Vizinho.ALCANCE:
+			continue
+		var nota := ate.length() - PESO_DA_FRENTE * frente.dot(ate.normalized())
+		if nota < melhor:
+			melhor = nota
+			_perto = quem
+	if _perto >= 0 and not ocupado():
+		gente[_perto]._placa.modulate = COR_DO_ESCOLHIDO
 
 
 ## Quem está no caminho deles é empurrado de leve, sem entrar em parede.

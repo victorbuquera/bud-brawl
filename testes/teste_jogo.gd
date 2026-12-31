@@ -518,11 +518,16 @@ func _testar_eventos_novos() -> void:
 	jogo.reiniciar()
 	jogo.set_process(false)
 	var antes := jogo.jogador.plano()
+	# Andando: parado, a esquiva é um pulo no lugar.
+	tecla(KEY_D, true)
+	Input.flush_buffered_events()
 	jogo.controle.esquivar = true
 	for i in 12:
 		jogo._process(1.0 / 60)
 		if i == 3:
 			jogo.morder(4)
+	tecla(KEY_D, false)
+	Input.flush_buffered_events()
 	verificar("a esquiva arranca sem levar mordida", jogo.jogador.plano().distance_to(antes) > 2.5 and jogo.vida == Principal.VIDA_MAXIMA)
 	antes = jogo.jogador.plano()
 	jogo.controle.esquivar = true
@@ -3443,6 +3448,17 @@ func _pular_de(passeio: Passeio, de: Vector2, rumo: Vector2, retrato := "") -> D
 
 func _testar_pulo(passeio: Passeio) -> void:
 	jogo.set_process(false)
+	var parado := jogo.jogador
+	parado.levantar()
+	parado.position = Vector3(0, 0, -4)
+	parado.direcao = Vector2.ZERO
+	parado.esquivar()
+	passeio.saltar()
+	var subiu := 0.0
+	while parado.pulando:
+		parado.avancar(1.0 / 60)
+		subiu = maxf(subiu, parado._corpo.position.y)
+	verificar("parado, o dash é um pulo no lugar", subiu > 0.8 and parado.plano() == Vector2(0, -4))
 	for f in passeio.figurantes:
 		f.position = Vector3(0, 0, -60)
 	# De cada lado livre de cada obstáculo do bairro, encostado nele.
@@ -3794,6 +3810,7 @@ func _testar_passeio() -> void:
 
 	await _testar_bairro(passeio)
 	await _testar_amigos(passeio)
+	_testar_bar(passeio)
 	p.cidade.pedido = { "flor": 0, "quantas": 2, "feito": false }
 	p.cidade.troca = { "quer": 0, "da": 2, "feita": false }
 	jogo.jogador.position = passeio.vizinhos[Passeio.Quem.CIDA].position + Vector3(0.3, 0, 1.6)
@@ -3887,6 +3904,44 @@ func _testar_passeio() -> void:
 
 
 ## As doze missões de ponta a ponta, os segredos e o que volta do arquivo.
+func _testar_bar(passeio: Passeio) -> void:
+	jogo.set_process(false)
+	var j := jogo.jogador
+	var antes := j.position
+	var um: Vizinho = passeio.vizinhos[0]
+	var outro: Vizinho = passeio.moradores.values()[0]
+	var lugares := [um.position, outro.position]
+	j.position = Vector3(0, 0, -4)
+	j.rotation.y = 0.0
+	um.show()
+	outro.show()
+	um.position = j.position + Vector3(0, 0, 0.8)
+	outro.position = j.position + Vector3(0, 0, -1.6)
+	passeio._escolher_com_quem_falar()
+	verificar("com dois ao alcance, fala com o mais perto", passeio._perto == 0)
+	j.rotation.y = PI
+	um.position = j.position + Vector3(0, 0, 1.0)
+	outro.position = j.position + Vector3(0, 0, -1.0)
+	passeio._escolher_com_quem_falar()
+	verificar("à mesma distância, fala com quem está na frente", passeio._perto == Passeio.MORADORES)
+	um.position = lugares[0]
+	outro.position = lugares[1]
+	j.position = antes
+	var equipe := passeio.bar.equipe
+	equipe.recomecar()
+	equipe._vai_para = EquipeDoBar.DE_UM_LADO.y
+	for i in 30:
+		equipe._cuidar_do_barman(1.0 / 60)
+		equipe.barman._tocador.advance(1.0 / 60)
+	verificar("o Beto anda dando passos", equipe.barman._tocador.current_animation == "Walk" and equipe.barman._tocador.current_animation_position > 0.3)
+	equipe._barman_espera = 9.0
+	for i in 90:
+		equipe._cuidar_do_barman(1.0 / 60)
+	verificar("parado no balcão, o Beto não fica andando no lugar", equipe.barman._tocador.current_animation == "Idle")
+	equipe.recomecar()
+	jogo.set_process(true)
+
+
 func _testar_amigos(passeio: Passeio) -> void:
 	const ARQUIVO := "user://teste_amigos.cfg"
 	DirAccess.remove_absolute(ARQUIVO)

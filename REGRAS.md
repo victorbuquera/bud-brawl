@@ -283,7 +283,7 @@ Na chuva, Vaso regado e Adubação valem mesmo sem o Regador, e o choque dobrado
 - **Desafio do baú:** aos 75 s e depois a cada 80 s. Ficar na zona 12 s, mais 4 s por baú já ganho, até 28 s. Sair por até 3 s não perde. Dá 30 de ouro e o baú.
 - **Baú:** sobe uma arma sorteada em um nível. Com tudo no máximo, dá 50 de ouro.
 - **Entregas:** a primeira aos 10 s, prazo de 40 s. Mais estrelas na flor dão mais ouro (1x, 1,5x, 2x) e poder mais longo (1x, 1,35x, 1,7x).
-- **Esquiva:** só existe com o Cadarço firme. 0,18 s sem levar mordida. Do nível 1 ao 5: recarrega em 5, 4,2, 3,4, 2,6 e 1,8 s, e arranca 60%, 70%, 80%, 90% e 100% da distância. Sem a melhoria, a carta Molas no pé não aparece. Na cidade o dash é sempre inteiro e recarrega em 3 s ou menos.
+- **Esquiva:** só existe com o Cadarço firme. 0,18 s sem levar mordida. Parado, vira um pulo no lugar, com 0,3 s sem levar mordida. Do nível 1 ao 5: recarrega em 5, 4,2, 3,4, 2,6 e 1,8 s, e arranca 60%, 70%, 80%, 90% e 100% da distância. Sem a melhoria, a carta Molas no pé não aparece. Na cidade o dash é sempre inteiro e recarrega em 3 s ou menos.
 
 ## Prédio do dispensário
 

@@ -8,6 +8,9 @@ const CHINELO_MAXIMO := 5
 const DURACAO_ESQUIVA := 0.18
 const RAPIDEZ_ESQUIVA := 21.0
 const RECARGA_ESQUIVA := 3.0
+## Parado, a esquiva é um pulo no mesmo lugar: quanto dura e quanto sobe.
+const DURACAO_PULO_PARADO := 0.3
+const ALTURA_PULO_PARADO := 1.2
 const PASSO_TENIS := 0.03
 ## Com o tênis no máximo: tantos segundos andando sem parar e ele embala.
 const DEMORA_A_EMBALAR := 3.0
@@ -123,7 +126,9 @@ func avancar(dt: float) -> void:
 	_no_chao.set_shader_parameter("piso", _sombra.position.y)
 	if skate.visible:
 		_posar_no_skate(dt)
-	scale = Vector3(1.0 - 0.2 * estica, 1.0 - 0.2 * estica, 1.0 + 0.4 * estica)
+	# No pulo parado não há arrancada para esticar o corpo.
+	var risco := estica if _rumo_esquiva != Vector2.ZERO else 0.0
+	scale = Vector3(1.0 - 0.2 * risco, 1.0 - 0.2 * risco, 1.0 + 0.4 * risco)
 	_mirando = maxf(0.0, _mirando - dt)
 	var frente := _mira if _mirando > 0.0 else Vector2.ZERO if na_pista and pista.voltando else embalo if skate.visible and embalo.length() > 0.4 else direcao
 	if frente.length_squared() > 0.001:
@@ -157,20 +162,30 @@ func parte_da_recarga() -> float:
 	return 1.0 if recarga <= 0.0 else ceilf(recarga / recarga_total) - recarga / recarga_total
 
 
-## Arrancada para onde está andando; parado, para onde olha.
+## Arrancada para onde está andando; parado, um pulo no lugar.
 func esquivar() -> bool:
 	if cabem == 0:
 		return false
 	if recarga > 0.0 and (esquivando > 0.0 or prontas() == 0):
 		return false
 	recarga += recarga_total * (skate.recarga() if skate.visible else 1.0)
+	_mirando = 0.0
+	var rolando := skate.visible and embalo.length() > 0.5
+	if direcao.length_squared() <= 0.01 and not rolando and not na_pista:
+		_rumo_esquiva = Vector2.ZERO
+		embalo = Vector2.ZERO
+		pulando = true
+		_altura = ALTURA_PULO_PARADO
+		_duracao = DURACAO_PULO_PARADO
+		_rapidez = 0.0
+		esquivando = _duracao
+		return true
 	_duracao = DURACAO_ESQUIVA
 	_rapidez = RAPIDEZ_ESQUIVA * arrancada
 	esquivando = _duracao
 	_rumo_esquiva = direcao.normalized() if direcao.length_squared() > 0.01 else Vector2(sin(rotation.y), cos(rotation.y))
 	if skate.visible:
 		embalo = _rumo_esquiva * maxf(embalo.length(), skate.rapidez() * 0.8)
-	_mirando = 0.0
 	rotation.y = atan2(_rumo_esquiva.x, _rumo_esquiva.y)
 	return true
 

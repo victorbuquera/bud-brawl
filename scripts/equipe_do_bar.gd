@@ -136,12 +136,14 @@ func _cuidar_do_barman(dt: float) -> void:
 		_vai_para = DE_UM_LADO.y
 		_de_costas = false
 	if absf(barman.position.x - _vai_para) > 0.02:
-		barman.correr(false)
 		_tocar(barman, "Walk")
-		barman.rotation.y = PI * 0.5 * signf(_vai_para - barman.position.x)
+		_virar(barman, PI * 0.5 * signf(_vai_para - barman.position.x), dt)
 		barman.position.x = move_toward(barman.position.x, _vai_para, PASSO * dt)
 		return
-	barman.rotation.y = PI if _de_costas else 0.0
+	# Chegou: para de dar passos.
+	if barman._tocador.current_animation == "Walk":
+		_tocar(barman, "Idle")
+	_virar(barman, PI if _de_costas else 0.0, dt)
 	_barman_espera -= dt
 	if _barman_espera > 0.0:
 		return
@@ -216,6 +218,11 @@ func _chegar() -> void:
 ## Quem está limpando a mesa, para as faíscas do pano.
 func limpando_em() -> Vector3:
 	return Bar.MESAS[_mesa] if _limpando and _mesa >= 0 and _rota.is_empty() and _pedido == "" else Vector3.INF
+
+
+## Vira aos poucos, sem pular de um lado para o outro.
+static func _virar(quem: Vizinho, rumo: float, dt: float) -> void:
+	quem.rotation.y = lerp_angle(quem.rotation.y, rumo, 1.0 - exp(-12.0 * dt))
 
 
 static func _tocar(quem: Vizinho, qual: String) -> void:

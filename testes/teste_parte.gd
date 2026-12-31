@@ -42,6 +42,7 @@ const PARTES := {
 	},
 	"cidade": {
 		"conversas": ["_testar_passeio"],
+		"bar": ["_testar_bar"],
 		"ruas": ["_testar_ruas"],
 		"amigos": ["_testar_amigos"],
 		"cachorro": ["_testar_cavar", "_testar_latido"],
@@ -132,6 +133,11 @@ func _ir_para_a_cidade() -> void:
 func _testar_bairro(passeio: Passeio) -> void:
 	passeio.viatura.falta = 9999.0
 	passeio.piquenique._espera = 9999.0
+
+
+func _testar_bar(passeio: Passeio) -> void:
+	if not _so_conversas:
+		super(passeio)
 
 
 func _testar_amigos(passeio: Passeio) -> void:
