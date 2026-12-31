@@ -358,6 +358,12 @@ func _obstaculo(chave: String) -> int:
 	return passeio._obstaculo_dos_moradores + passeio.moradores.keys().find(chave)
 
 
+## Se o lugar de `v` é debaixo do telhado.
+func coberto(v: Vizinho) -> bool:
+	var onde := v.position - MEIO
+	return v.visible and COBERTO.grow(0.6).has_point(Vector2(onde.x, onde.z))
+
+
 func _no_bar(chave: String) -> bool:
 	var v := _pessoa(chave)
 	var onde := v.position - MEIO
@@ -375,7 +381,7 @@ func abrigar() -> void:
 		if passeio.jogo.clima.temporal and v.visible:
 			passeio._por(v, MEIO + ABRIGO[chave], _obstaculo(chave))
 		# Sai correndo de onde estava, se não for do outro lado da cidade.
-		if v.visible and vinha != Moradores.FORA and vinha != v.position and vinha.distance_to(v.position) < CORRE_DE:
+		if passeio.jogo.clima.temporal and v.visible and vinha != Moradores.FORA and vinha != v.position and vinha.distance_to(v.position) < CORRE_DE:
 			_correndo.append({ "quem": v, "para": v.position })
 			v.position = vinha
 			v.correr(true)
@@ -389,7 +395,7 @@ func _mudar_o_tempo() -> void:
 	for chave: String in ABRIGO:
 		var v := _pessoa(chave)
 		_estava[chave] = v.position if v.visible else Moradores.FORA
-	passeio._seguir_rotina()
+	passeio._seguir_rotina(true)
 	var vento := passeio.jogo.clima.tipo == Clima.Tipo.VENTANIA
 	for no in _pecas:
 		no.visible = _temporal and vento and not passeio.jogo.progresso.cidade.pecas_catadas
