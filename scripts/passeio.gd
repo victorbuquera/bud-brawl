@@ -141,7 +141,7 @@ func _ready() -> void:
 	])
 	vizinhos[Quem.RALADO].na_cabeca(Vizinho.bone())
 	var lugares := LUGARES.duplicate()
-	for g in Amigos.GENTE:
+	for g in Amigos.GENTE.filter(func(a: Dictionary) -> bool: return not a.has("morador")):
 		vizinhos.append(Vizinho.new(g.nome, g.icone, g.modelo, g.cores))
 		vizinhos[-1].na_cabeca(Amigos.enfeite(g.chave))
 		lugares.append(g.lugar)
@@ -477,7 +477,7 @@ func trocar_skate() -> void:
 	jogo.sons.tocar("pouso" if j.skate.visible else "toque", 0.9)
 	if j.skate.visible and not _ensinou_gesto:
 		_ensinou_gesto = true
-		var como := "Dê um tranco com o dedo:" if OS.has_feature("mobile") else "Segure o mouse e puxe rápido:"
+		var como := "Puxe com o segundo dedo:" if OS.has_feature("mobile") else "Puxe com o botão esquerdo:"
 		avisar(como + "\ncima Ollie, baixo Shove-it,\nesquerda Kickflip,\ndireita Heelflip.", preload("res://icones/skate.svg"), 7.0)
 
 
@@ -882,8 +882,8 @@ func avancar(dt: float) -> void:
 	var onde := jogo.jogador.position
 	for i in vizinhos.size():
 		vizinhos[i].avancar(dt, onde, tem_novidade(i))
-	for quem: Vizinho in moradores.values():
-		quem.avancar(dt, onde, false)
+	for i in moradores.size():
+		moradores.values()[i].avancar(dt, onde, tem_novidade(MORADORES + i))
 	caminhada.avancar(dt, _com_quem_fala())
 	_escolher_com_quem_falar()
 	if _perto < 0 and piquenique.perto_de() >= 0:
@@ -898,34 +898,42 @@ func avancar(dt: float) -> void:
 	_no_banco = not jogo.jogador.pulando and not jogo.jogador.na_pista and not banquinho.perto_de(jogo.jogador.plano()).is_empty()
 	_mesa_perto = bar.mesa_perto(jogo.jogador.plano()) if not jogo.jogador.pulando and not jogo.jogador.na_pista else -1
 	_brinquedo = parquinho.perto_de(jogo.jogador.plano()) if not jogo.jogador.pulando else -1
-	_acao.visible = not ocupado() and (_perto >= 0 or _lanche != "" or na_porta or _no_lago or _na_quadra or _brinquedo >= 0)
-	if _acao.visible:
+	# Cada botão muda de visível uma vez só: escondido e mostrado no mesmo quadro,
+	# ele esquece o dedo que está em cima e o toque nunca vale.
+	var ver_acao := not ocupado() and (_perto >= 0 or _lanche != "" or na_porta or _no_lago or _na_quadra or _brinquedo >= 0)
+	if ver_acao:
 		var texto := "Falar com %s" % _nome_de(_perto) if _perto >= 0 else "Comprar %s por %d" % [Piquenique.LANCHES[_lanche].um, Progresso.PRECO_LANCHE] if _lanche != "" else "Pescar" if _no_lago else "Arremessar" if _na_quadra else Parquinho.CONVITES[_brinquedo] if _brinquedo >= 0 else "Entrar no dispensário"
 		_acao.text = texto if OS.has_feature("mobile") else texto + "  [E]"
 	var sentado := banquinho.esperando() and not jogo.menu_som.visible
-	_assento.visible = sentado or ((_no_banco or _mesa_perto >= 0) and not ocupado())
+	var ver_assento := sentado or ((_no_banco or _mesa_perto >= 0) and not ocupado())
 	_assento.text = ("Levantar" if sentado else "Sentar e fumar" if _no_banco else "Sentar à mesa") + ("" if OS.has_feature("mobile") else "  [F]")
-	_passar.visible = sentado
+	var ver_passar := sentado
 	if sentado:
-		_acao.visible = true
+		ver_acao = true
 		var no_pc := not OS.has_feature("mobile")
 		_acao.text = "Fumar mais um" + ("  [E]" if no_pc else "")
 		_passar.text = "Passar o tempo até " + Banquinho.ATE[(jogo.clima.parte() + 1) % 3] + ("  [T]" if no_pc else "")
 	# Com um vizinho falando no banco, a fala dele ocupa o lugar dos botões.
 	if banquinho.visita.falando():
-		for botao: Button in [_acao, _assento, _passar]:
-			botao.hide()
+		ver_acao = false
+		ver_assento = false
+		ver_passar = false
 	if parquinho.ativo() and not jogo.menu_som.visible:
 		var textos := parquinho.botoes()
+		ver_acao = textos[0] != ""
+		ver_assento = textos[1] != ""
 		for par: Array in [[_acao, textos[0], "  [E]"], [_assento, textos[1], "  [F]"]]:
-			par[0].visible = par[1] != ""
 			par[0].text = par[1] + ("" if OS.has_feature("mobile") else par[2])
 	if bar.sentado() and not jogo.menu_som.visible:
 		var no_pc := not OS.has_feature("mobile")
 		for par: Array in [[_acao, "Pedir um café por %d" % Progresso.PRECO_CAFE, "  [E]"], [_assento, "Levantar", "  [F]"], [_passar, "Pedir um pastel por %d" % Progresso.PRECO_LANCHE, "  [T]"]]:
-			par[0].visible = true
 			par[0].text = par[1] + (par[2] if no_pc else "")
-		_passar.visible = jogo.progresso.cidade.pastel == 0
+		ver_acao = true
+		ver_assento = true
+		ver_passar = jogo.progresso.cidade.pastel == 0
+	_acao.visible = ver_acao
+	_assento.visible = ver_assento
+	_passar.visible = ver_passar
 	_cuidar_do_celular(dt)
 	_mini.visible = not ocupado()
 	_setas.visible = not _mapa.visible and not celular.visible and not pescaria.visible and not cesta.visible and not banquinho.ativo() and not parquinho.ativo() and not bar.sentado()
@@ -1152,6 +1160,19 @@ func _com_quem_fala() -> Vizinho:
 	return vizinhos[falando] if falando >= 0 and falando < TURMA else null
 
 
+## A posição em `Amigos.GENTE` de quem fala, ou -1 se não tem missões.
+func amigo_de(quem: int) -> int:
+	if quem >= MORADORES:
+		var chave: String = moradores.keys()[quem - MORADORES]
+		return Amigos.GENTE.find_custom(func(g: Dictionary) -> bool: return g.chave == chave)
+	return quem - AMIGOS if quem >= AMIGOS and quem < TURMA else -1
+
+
+## O contrário: com quem falar para tratar com este amigo.
+func quem_e(amigo: int) -> int:
+	return MORADORES + moradores.keys().find(Amigos.GENTE[amigo].chave) if Amigos.GENTE[amigo].has("morador") else AMIGOS + amigo
+
+
 func _nome_de(quem: int) -> String:
 	if quem >= MORADORES:
 		return moradores.values()[quem - MORADORES].nome
@@ -1231,8 +1252,8 @@ func falar(quem: int) -> void:
 		if m.get("tipo") == "recado" and m.alvo == quem and not p.missao_pronta(i):
 			_na_vez = { "fala": m.resposta, "titulo": "Recado de %s" % Amigos.GENTE[i].nome }
 	p.anotar("recado", quem)
-	if quem >= AMIGOS and quem < TURMA:
-		var s := p.ouvir_segredo(quem - AMIGOS, _em_volta())
+	if amigo_de(quem) >= 0:
+		var s := p.ouvir_segredo(amigo_de(quem), _em_volta())
 		if not s.is_empty():
 			_na_vez = { "fala": s.fala, "titulo": "Segredo", "premio": Amigos.pagamento(s.premio) }
 			mostrar_ouro()
@@ -1251,7 +1272,7 @@ func calar() -> void:
 func tem_novidade(quem: int) -> bool:
 	var p := jogo.progresso
 	if quem >= AMIGOS:
-		return p.novidade_do_amigo(quem - AMIGOS)
+		return amigo_de(quem) >= 0 and p.novidade_do_amigo(amigo_de(quem))
 	match quem:
 		Quem.CIDA:
 			return p.pode_atender()
@@ -1264,14 +1285,14 @@ func tem_novidade(quem: int) -> bool:
 
 ## Cada conversa: fala, o que se dá e o que se recebe, e o botão do negócio.
 func _assunto(quem: int) -> Dictionary:
-	if quem >= MORADORES:
+	if quem >= MORADORES and amigo_de(quem) < 0:
 		var chave: String = moradores.keys()[quem - MORADORES]
 		return { "fala": Moradores.GENTE.filter(func(g: Dictionary) -> bool: return g.chave == chave)[0].fala }
-	if quem >= TURMA:
+	if quem >= TURMA and quem < MORADORES:
 		return piquenique.assunto(quem - TURMA)
 	var p := jogo.progresso
 	if quem >= AMIGOS:
-		return Amigos.assunto(quem - AMIGOS, p)
+		return Amigos.assunto(amigo_de(quem), p)
 	match quem:
 		Quem.CIDA:
 			var pedido: Dictionary = p.cidade.pedido
@@ -1450,7 +1471,7 @@ func _mostrar_papos(papos: Array) -> void:
 	fila.add_theme_constant_override("v_separation", 8)
 	for papo: Dictionary in papos:
 		var b := Loja._botao(papo.titulo, func() -> void:
-			jogo.progresso.ler_papo(falando - AMIGOS, papo.i)
+			jogo.progresso.ler_papo(amigo_de(falando), papo.i)
 			jogo.sons.tocar("toque")
 			_na_vez = { "fala": papo.fala, "titulo": papo.titulo }
 			_mostrar())
@@ -1470,7 +1491,7 @@ func _mostrar() -> void:
 	_painel.custom_minimum_size.x = minf(1040.0 if a.get("itens", []).size() > 1 else 560.0, get_viewport().get_visible_rect().size.x - 24.0)
 	Tela._esvaziar(_conversa)
 	var alto := HBoxContainer.new()
-	alto.add_child(Tela._imagem(vizinhos[falando].icone if falando < TURMA else preload("res://icones/coracao.svg") if falando >= MORADORES else preload("res://icones/baseado.svg"), 40))
+	alto.add_child(Tela._imagem(vizinhos[falando].icone if falando < TURMA else Amigos.GENTE[amigo_de(falando)].icone if amigo_de(falando) >= 0 else preload("res://icones/coracao.svg") if falando >= MORADORES else preload("res://icones/baseado.svg"), 40))
 	var nome := Loja._rotulo(_nome_de(falando), 27, Tela.OURO)
 	nome.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	alto.add_child(nome)
@@ -1541,8 +1562,8 @@ func _fechar_negocio(a: Dictionary) -> void:
 	jogo.sons.tocar(a.som)
 	_ouro.text = jogo.progresso.ouro_na_tela()
 	_montar_skate()
-	if falando < TURMA:
-		vizinhos[falando].comemorar()
+	if _com_quem_fala() != null:
+		_com_quem_fala().comemorar()
 	jogo.festejar(18)
 	_mostrar()
 
@@ -1572,7 +1593,15 @@ class Setas:
 			if passeio.vizinhos[i].visible and longe < perto and passeio.tem_novidade(i):
 				quem = i
 				perto = longe
-		if quem >= 0:
+		for i in passeio.moradores.size():
+			var v: Vizinho = passeio.moradores.values()[i]
+			var longe := v.position.distance_to(passeio.jogo.jogador.position)
+			if v.visible and longe < perto and passeio.tem_novidade(Passeio.MORADORES + i):
+				quem = Passeio.MORADORES + i
+				perto = longe
+		if quem >= Passeio.MORADORES:
+			_apontar(passeio.moradores.values()[quem - Passeio.MORADORES].position, Amigos.GENTE[passeio.amigo_de(quem)].icone)
+		elif quem >= 0:
 			_apontar(passeio.vizinhos[quem].position, passeio.vizinhos[quem].icone)
 
 	func _apontar(alvo: Vector3, icone: Texture2D) -> void:

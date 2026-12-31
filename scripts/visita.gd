@@ -66,6 +66,10 @@ var _t := 0.0
 var _saco: Array = []
 
 
+## Os testes zeram, para ninguém aparecer no meio.
+var chance := CHANCE
+
+
 func _init(de: Passeio) -> void:
 	passeio = de
 	_placa.font_size = 60
@@ -85,7 +89,7 @@ func falando() -> bool:
 
 ## A cada fumada acesa. `banco` é o meio do banco em que o Bud está.
 func sortear(banco: Vector3, de_lado: bool, frente: float) -> void:
-	if fase == Fase.NINGUEM and randf() < CHANCE:
+	if fase == Fase.NINGUEM and randf() < chance:
 		chamar(_tirar(banco), banco, de_lado, frente)
 
 

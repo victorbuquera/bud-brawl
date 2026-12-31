@@ -10,6 +10,7 @@ const PARTES := {
 		"controles": ["_testar_controles"],
 		"cartas": ["_testar_cartas"],
 		"troca": ["_testar_troca"],
+		"bolador": ["_testar_bolador"],
 		"horda": ["_testar_horda"],
 		"heroi": ["_testar_heroi_e_cidade", "_testar_animacoes"],
 		"entregas": ["_testar_novidades"],
@@ -137,7 +138,7 @@ func _testar_bairro(passeio: Passeio) -> void:
 
 func _testar_bar(passeio: Passeio) -> void:
 	if not _so_conversas:
-		super(passeio)
+		await super(passeio)
 
 
 func _testar_amigos(passeio: Passeio) -> void:

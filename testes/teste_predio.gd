@@ -233,27 +233,23 @@ func _testar_prensa() -> void:
 
 func _testar_turma(turma: Turma) -> void:
 	var v := loja._vitrine
-	verificar("os três estão juntos no quarto", turma.pessoas.all(func(b: Boneco) -> bool: return b.is_visible_in_tree()) and not v._bud.visible)
-	for quem in 3:
+	verificar("o Bud e o Seda estão juntos no quarto", turma.presentes() == [Turma.BUD, Turma.SEDA] and turma.presentes().all(func(q: int) -> bool: return turma.pessoas[q].is_visible_in_tree()) and not v._bud.visible)
+	for quem: int in turma.presentes():
 		verificar("tocar em %s acha a pessoa certa" % Predio.TURMA[quem].nome, turma.em(v._no_quadro(turma.to_global(turma.pessoas[quem].position + Vector3.UP)), v._no_quadro) == quem)
 	v.set_process(false)
 	turma.calar()
 	turma._monte.assign(range(Turma.CONVERSAS.size()))
 	var falaram := {}
 	var fora := 0
-	var comeu := {}
-	for i in 60 * 260:
+	for i in 60 * 90:
 		turma.avancar(1.0 / 60.0, v._no_quadro, v)
 		if turma._falando >= 0:
 			falaram[turma._texto.text] = turma._falando
 			if i % 20 == 0:
 				fora += int(not Rect2(Vector2.ZERO, v.size).encloses(turma._balao.get_rect()))
-		if turma._para >= 0 and turma._voo > Turma.VOO:
-			comeu[turma._para] = true
 	v.set_process(true)
-	verificar("todos conversam, sem repetir logo (%d falas)" % falaram.size(), [0, 1, 2].all(func(q: int) -> bool: return q in falaram.values()) and falaram.size() > 35)
+	verificar("todos conversam, sem repetir logo (%d falas)" % falaram.size(), turma.presentes().all(func(q: int) -> bool: return q in falaram.values()) and falaram.size() > 12)
 	verificar("o balão fica sempre dentro da vitrine", fora == 0)
-	verificar("o biscoito chega no Bud e no Ralado", comeu.has(0) and comeu.has(2))
 	turma.calar()
 
 
@@ -271,22 +267,18 @@ func _testar_primeiro() -> void:
 	await esperar(Vitrine.COCHILO + 0.3)
 	verificar("acordou e dá para cochilar de novo", not loja._vitrine.cochilando() and botao("Cochilar") != null)
 	var melhorias: Dictionary = p.predio.arvore.duplicate()
-	p.predio.arvore.erase("cida")
-	p.predio.arvore.erase("ralado")
+	p.predio.arvore.erase("seda")
 	loja._vitrine.tocou.emit(0)
-	var apertado := Salas.estado("quarto", p)
 	verificar("sem gente nova, tocar no sofá só avisa", p.predio.quem == 0 and loja._recado != "")
-	p.predio.arvore["cida"] = 1
-	loja._vitrine.tocou.emit(1)
-	verificar("quem se libera faz o quarto crescer", Salas.estado("quarto", p) != apertado)
+	p.predio.arvore["seda"] = 1
+	loja._vitrine.tocou.emit(Turma.SEDA)
 	var turma := loja._vitrine.turma
-	verificar("tocar em alguém troca quem sai", p.predio.quem == 1 and turma._quem_vai == 1 and turma.presentes() == [0, 1])
-	await ver(1, "quarto", "sofa_cida")
+	verificar("tocar em alguém troca quem sai", p.predio.quem == Turma.SEDA and turma._quem_vai == Turma.SEDA and turma.presentes() == [Turma.BUD, Turma.SEDA])
+	await ver(1, "quarto", "sofa_seda")
 	loja._vitrine.tocou.emit(0)
 	verificar("e volta para o Bud", p.predio.quem == 0 and turma._quem_vai == 0)
 	p.predio.arvore = melhorias.duplicate()
-	p.predio.arvore["cida"] = 1
-	p.predio.arvore["ralado"] = 1
+	p.predio.arvore["seda"] = 1
 	await ver(1, "quarto")
 	await _testar_turma(turma)
 	p.predio.arvore = melhorias
@@ -372,7 +364,8 @@ func _testar_nomes() -> void:
 func _testar_partida() -> void:
 	loja._aceita_em = 0
 	loja._sair()
-	for quem in Predio.TURMA.size():
+	verificar("a Dona Cida e o Ralado só moram na cidade", not p.escalar(1) and not p.escalar(2))
+	for quem: int in range(Predio.TURMA.size()).filter(p.pode_escalar):
 		p.escalar(quem)
 		jogo.reiniciar()
 		jogo.set_process(false)

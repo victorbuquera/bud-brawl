@@ -990,7 +990,7 @@ void HordaNucleo::avancar_gemas(float dt, float jogador_x, float jogador_z) {
 		Gema &g = chao[k];
 		const float dx = jogador_x - g.x, dz = jogador_z - g.z;
 		const float d = std::sqrt(dx * dx + dz * dz);
-		if (g.rapidez <= 0 && d < RAIO_ATRACAO)
+		if (g.rapidez <= 0 && d < RAIO_ATRACAO * (g.tipo == OURO ? ima : 1.0f))
 			g.rapidez = 6;
 		if (g.rapidez > 0)
 			g.rapidez += 26 * dt;

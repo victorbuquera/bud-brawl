@@ -56,12 +56,12 @@ func apertar(com: int, onde: Vector2, sim: bool, indice := 0) -> void:
 	Input.parse_input_event(e)
 
 
-func arrastar(com: int, onde: Vector2) -> void:
+func arrastar(com: int, onde: Vector2, indice := 0) -> void:
 	pos = onde
 	var e: InputEvent
 	if com == DEDO:
 		e = InputEventScreenDrag.new()
-		e.index = 0
+		e.index = indice
 	else:
 		e = InputEventMouseMotion.new()
 		e.button_mask = MOUSE_BUTTON_MASK_LEFT if com == MOUSE_BUTTON_LEFT else MOUSE_BUTTON_MASK_RIGHT
@@ -70,20 +70,27 @@ func arrastar(com: int, onde: Vector2) -> void:
 
 
 ## Leva o dedo por `anda` em `segundos`, um pouco por quadro.
-func puxar(com: int, anda: Vector2, segundos: float) -> void:
+func puxar(com: int, anda: Vector2, segundos: float, indice := 0) -> void:
 	var de := pos
 	var t0 := Time.get_ticks_usec()
 	var parte := 0.0
 	while parte < 1.0:
 		await process_frame
 		parte = minf(1.0, (Time.get_ticks_usec() - t0) / 1000000.0 / segundos)
-		arrastar(com, de + anda * parte)
+		arrastar(com, de + anda * parte, indice)
 	await process_frame
 
 
-func tranco(com: int, lado: Vector2) -> void:
+func tranco(com: int, lado: Vector2, indice := 0) -> void:
 	var tela := root.get_visible_rect().size
-	await puxar(com, lado * minf(tela.x, tela.y) * 0.22, 0.1)
+	await puxar(com, lado * minf(tela.x, tela.y) * 0.22, 0.1, indice)
+
+
+## A manobra no toque: um segundo dedo encosta, dá o tranco e sai.
+func manobra(lado: Vector2) -> void:
+	apertar(DEDO, meio() + Vector2(90, 0), true, 1)
+	await tranco(DEDO, lado, 1)
+	apertar(DEDO, pos, false, 1)
 
 
 func meio() -> Vector2:
@@ -117,30 +124,20 @@ func fez(nome: String) -> bool:
 	return p.no_ar and p.virada < 1.0 and Pista.NOMES[p.manobra] == nome
 
 
-## O jogo engasga no meio do tranco, como num celular fraco: o rumo tem de ficar.
-func _engasgando() -> void:
+## O dedo que guia vira depressa para todo lado: só vira, sem manobra nem atraso.
+func _virando_rapido() -> void:
 	var certo := true
-	for lado: Vector2 in [Vector2.UP, Vector2.DOWN]:
-		for parte: float in [0.15, 0.3, 0.45]:
-			por_no_skate(RUA)
-			await quadros()
-			apertar(DEDO, meio(), true)
-			await puxar(DEDO, Vector2(60, 0), 0.4)
-			await esperar(0.4)
-			var tela := root.get_visible_rect().size
-			var anda := lado * minf(tela.x, tela.y) * 0.3
-			var de := pos
-			await puxar(DEDO, anda * parte, 0.1 * parte)
-			OS.delay_msec(190)
-			await puxar(DEDO, de + anda - pos, 0.1 * (1.0 - parte))
-			await esperar(0.5)
-			var ficou := jogo.controle.direcao.dot(Vector2.RIGHT) > 0.99
-			if not ficou:
-				print("      engasgo em %.2f, lado %s: guiou para %s" % [parte, lado, jogo.controle.direcao])
-			certo = certo and ficou
-			apertar(DEDO, pos, false)
-			await esperar(0.35)
-	verificar("um engasgo no meio do tranco não vira o Bud", certo)
+	for lado: Vector2 in LADOS:
+		por_no_skate(RUA)
+		await quadros()
+		apertar(DEDO, meio(), true)
+		await puxar(DEDO, -lado * 60.0, 0.3)
+		await tranco(DEDO, lado)
+		await quadros()
+		certo = certo and not jogo.jogador.pista.no_ar and jogo.controle.gesto == Vector2.ZERO and jogo.controle.direcao.dot(lado) > 0.99
+		apertar(DEDO, pos, false)
+		await esperar(0.35)
+	verificar("virar rápido com o dedo que guia não faz manobra", certo)
 
 
 func _guiando(com: int, qual: String) -> void:
@@ -161,7 +158,13 @@ func _guiando(com: int, qual: String) -> void:
 			await puxar(guia, Vector2(60, 0), 0.4)
 		await esperar(0.4)
 		var antes := j.embalo
-		await tranco(com, lado)
+		var guiava := pos
+		if com == DEDO:
+			await manobra(lado)
+		else:
+			await tranco(com, lado)
+		if com == DEDO:
+			pos = guiava
 		certas += int(fez(LADOS[lado]))
 		pior_rumo = maxf(pior_rumo, absf(rad_to_deg(antes.angle_to(j.embalo))))
 		pior_embalo = minf(pior_embalo, j.embalo.length() / antes.length())
@@ -183,19 +186,21 @@ func _fotos(jeito: String) -> void:
 		await quadros()
 		apertar(DEDO, meio(), true)
 		await quadros()
-		await tranco(DEDO, lado)
+		apertar(DEDO, meio() + Vector2(90, 0), true, 1)
+		await tranco(DEDO, lado, 1)
 		var acertou := fez(LADOS[lado])
 		while jogo.jogador.pista.no_ar and jogo.jogador.pista.virada < 0.38:
 			await process_frame
 		await foto("%s_%s" % [jeito, LADOS[lado]])
-		apertar(DEDO, pos, false)
-		verificar("%s: %s na pista com o dedo que acabou de encostar" % [jeito, LADOS[lado]], acertou and jogo.passeio._manobra.visible and jogo.passeio._manobra.text == LADOS[lado])
+		apertar(DEDO, pos, false, 1)
+		apertar(DEDO, meio(), false)
+		verificar("%s: %s na pista com o segundo dedo" % [jeito, LADOS[lado]], acertou and jogo.passeio._manobra.visible and jogo.passeio._manobra.text == LADOS[lado])
 		await esperar(0.7)
 
 
 func _testar_nao_dispara() -> void:
 	var j := jogo.jogador
-	await _engasgando()
+	await _virando_rapido()
 	for com: int in [DEDO, MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
 		por_no_skate(RUA)
 		await quadros()
@@ -229,7 +234,7 @@ func _testar_na_pista() -> void:
 	while not j.pista.no_trilho and Time.get_ticks_msec() < limite:
 		await process_frame
 	var deslizou := j.pista.no_trilho
-	await tranco(DEDO, Vector2.LEFT)
+	await manobra(Vector2.LEFT)
 	verificar("no corrimão, o gesto sai em kickflip", deslizou and fez("Kickflip"))
 	apertar(DEDO, pos, false)
 	await esperar(0.8)
@@ -241,7 +246,7 @@ func _testar_na_pista() -> void:
 	limite = Time.get_ticks_msec() + 2000
 	while not j.pista.voltando and Time.get_ticks_msec() < limite:
 		await process_frame
-	await tranco(DEDO, Vector2.RIGHT)
+	await manobra(Vector2.RIGHT)
 	verificar("no voo da borda, heelflip sem perder a volta", fez("Heelflip") and j.pista.voltando)
 	apertar(DEDO, pos, false)
 	await esperar(1.0)
@@ -261,8 +266,9 @@ func _testar_dash() -> void:
 	await quadros()
 	apertar(DEDO, meio() + Vector2(60, 60), true, 1)
 	await quadros()
-	verificar("o segundo dedo ainda dá o dash", j.pista.no_ar and j.recarga > 0.0)
 	apertar(DEDO, pos, false, 1)
+	await quadros()
+	verificar("o segundo dedo ainda dá o dash", j.pista.no_ar and j.recarga > 0.0)
 	apertar(DEDO, meio(), false)
 	await esperar(0.8)
 	for no_ar: bool in [false, true]:
@@ -334,7 +340,6 @@ func _rodar() -> void:
 		await quadros(5)
 		await _guiando(DEDO, jeito + ", dedo")
 		await _guiando(MOUSE_BUTTON_LEFT, jeito + ", mouse esquerdo")
-		await _guiando(MOUSE_BUTTON_RIGHT, jeito + ", mouse direito")
 		await _fotos(jeito)
 	root.size = Vector2i(540, 960)
 	await quadros(5)

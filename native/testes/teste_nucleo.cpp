@@ -206,6 +206,20 @@ int main() {
 			h.avancar(1 / 60.f, 0, 0);
 		VERIFICAR(h.experiencia() == 701);
 	}
+	{
+		// O ímã puxa o ouro de mais longe, e só o ouro.
+		bud::HordaNucleo h;
+		h.configurar(10, 35);
+		h.soltar_gema(2.8f, 0, 1, bud::OURO);
+		h.soltar_gema(-2.8f, 0, 1);
+		for (int i = 0; i < 90; i++)
+			h.avancar(1 / 60.f, 0, 0);
+		VERIFICAR(h.ouro() == 0 && h.gemas() == 2);
+		h.definir_ima(1.3f);
+		for (int i = 0; i < 90; i++)
+			h.avancar(1 / 60.f, 0, 0);
+		VERIFICAR(h.ouro() == 1 && h.experiencia() == 0 && h.gemas() == 1);
+	}
 	for (float angulo : { 0.0f, 3.14159265f }) {
 		// Folha com a base deslocada: só acerta do lado para onde a ponta aponta.
 		bud::HordaNucleo h;

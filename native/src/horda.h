@@ -25,6 +25,7 @@ public:
 	int molhados() const { return nucleo.molhados(); }
 	int protegidos() const { return nucleo.protegidos(); }
 	void definir_fator_dano(float f) { nucleo.definir_fator_dano(f); }
+	void definir_ima(float f) { nucleo.definir_ima(f); }
 	void definir_vista(float lado) { nucleo.definir_vista(lado); }
 	void definir_chuva(bool sim) { nucleo.definir_chuva(sim); }
 	godot::PackedVector2Array raio(godot::Vector2 centro, float alcance, int saltos, float dano) { return pontos(nucleo.raio(centro.x, centro.y, alcance, saltos, dano)); }

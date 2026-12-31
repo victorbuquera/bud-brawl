@@ -25,7 +25,11 @@ const OURO := Color("ffd23f")
 const CLIMA := Color("9fdcff")
 const AZUL := Color("4fc3f7")
 const PERIGO := Color("ff4d5a")
+const LARANJA := Color("ffa63d")
 const LARGURA_CARTOES := 560.0
+## Deitado há largura sobrando: a carta estica e fica mais baixa.
+const LARGURA_DEITADO := 760.0
+const ALTURA_CARTAO := 134.0
 
 var marcas := Marcas.new()
 var _tema := Theme.new()
@@ -294,17 +298,21 @@ func placar(nivel: int, abates: int, ouro: int, segundos: int) -> void:
 
 
 ## `em_alta` são as armas que o clima está ajudando agora.
-func mostrar_armas(armas: Array[Arma], em_alta: Array[Arma] = []) -> void:
-	var agora := " ".join(armas.map(func(a: Arma) -> String: return a.descricao() + ("+" if a in em_alta else "")))
+func mostrar_armas(armas: Array[Arma], em_alta: Array[Arma] = [], faltam: Array[Script] = []) -> void:
+	var agora := " ".join(armas.map(func(a: Arma) -> String: return a.descricao() + ("+" if a in em_alta else ""))) + "|" + " ".join(faltam.map(func(t: Script) -> String: return t.resource_path))
 	if agora == _armas_vistas:
 		return
 	_armas_vistas = agora
 	_esvaziar(_armas)
 	var largura := get_viewport().get_visible_rect().size.x - 24.0
-	var lado := minf(54.0, floorf((largura + 5.0) / clampi(armas.size(), 1, 10) - 5.0))
+	var lado := minf(54.0, floorf((largura + 5.0) / clampi(armas.size() + faltam.size(), 1, 10) - 5.0))
 	for a in armas:
 		var casa := Casa.new(a.icone(), a.nivel, a.maximo(), lado)
 		casa.em_alta = a in em_alta
+		_armas.add_child(casa)
+	for tipo in faltam:
+		var casa := Casa.new(Combos.icone_de(tipo), 0, 0, lado)
+		casa.falta = true
 		_armas.add_child(casa)
 
 
@@ -445,75 +453,184 @@ func _pedir_troca() -> void:
 		troca_pedida.emit()
 
 
+## Cor da carta: arma nova, melhoria ou bônus.
+func _cor_da_carta(opcao: Dictionary) -> Color:
+	return OURO if opcao.nova or opcao.get("premio", "") != "" else AZUL if opcao.has("etiqueta") else VERDE
+
+
 func _cartao(i: int, opcao: Dictionary) -> Button:
-	var nova: bool = opcao.nova
-	var cor := OURO if nova else VERDE
+	var cor := _cor_da_carta(opcao)
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(0, 132)
+	b.custom_minimum_size = Vector2(0, ALTURA_CARTAO)
 	# Um clique que começou antes da espera não pode escolher ao soltar.
 	b.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
-	b.add_theme_stylebox_override("normal", caixa(FUNDO, cor.darkened(0.25), 3, 20))
-	b.add_theme_stylebox_override("hover", caixa(FUNDO.lightened(0.1), cor, 4, 20))
-	b.add_theme_stylebox_override("pressed", caixa(FUNDO.darkened(0.2), cor, 4, 20))
+	# A que está no plano do Bolador tem fundo dourado e brilha mais que as outras.
+	var plano: bool = opcao.get("plano", false)
+	var papel := Color("54401a") if plano else FUNDO
+	for estado: Array in [["normal", papel, cor if plano else cor.darkened(0.15)], ["hover", papel.lightened(0.1), cor], ["pressed", papel.darkened(0.2), cor]]:
+		var fundo := caixa(estado[1], estado[2], 5 if plano else 3, 20)
+		fundo.shadow_color = Color(cor, 0.6 if plano else 0.22)
+		fundo.shadow_size = 16 if plano else 7
+		b.add_theme_stylebox_override(estado[0], fundo)
 	b.pressed.connect(_escolher.bind(i))
 	var margem := _solta(MarginContainer.new())
 	margem.set_anchors_preset(Control.PRESET_FULL_RECT)
-	for lado: String in ["margin_left", "margin_right"]:
-		margem.add_theme_constant_override(lado, 16)
+	for par: Array in [["margin_left", 3], ["margin_top", 3], ["margin_bottom", 3], ["margin_right", 14]]:
+		margem.add_theme_constant_override(par[0], par[1])
 	b.add_child(margem)
 	var linha := _solta(HBoxContainer.new())
-	linha.add_theme_constant_override("separation", 16)
+	linha.add_theme_constant_override("separation", 14)
 	margem.add_child(linha)
-	linha.add_child(Casa.new(opcao.icone, opcao.nivel, opcao.maximo, 104, true))
+	linha.add_child(_lado_do_icone(opcao, cor))
 	var coluna := _solta(VBoxContainer.new())
 	coluna.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	coluna.alignment = BoxContainer.ALIGNMENT_CENTER
-	coluna.add_theme_constant_override("separation", 2)
+	coluna.add_theme_constant_override("separation", 7)
 	linha.add_child(coluna)
-	var etiqueta: String = opcao.etiqueta if opcao.has("etiqueta") else "ARMA NOVA" if nova else "NÍVEL %d" % (opcao.nivel + 2)
-	for par: Array in [[etiqueta, 14, cor], [opcao.titulo, 24, Color.WHITE], [opcao.get("numeros", ""), 17, VERDE], ["Jeito novo: " + opcao.jeito if opcao.get("jeito", "") != "" else "", 17, OURO], ["Bônus máximo: " + opcao.premio if opcao.get("premio", "") != "" else "", 17, OURO], [opcao.texto, 16, Color("d9cdf2")], [opcao.dica, 15, Color("ffa63d")]]:
-		if par[0] == "":
-			continue
+	coluna.add_child(_topo_da_carta(opcao, cor))
+	var frase := _frase_da_carta(opcao)
+	if frase != "":
 		var l := Label.new()
-		_texto(l, par[1])
-		l.text = par[0]
+		_texto(l, 18)
+		l.text = frase
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.add_theme_color_override("font_color", par[2])
-		l.add_theme_constant_override("line_spacing", 0)
+		l.add_theme_constant_override("line_spacing", -1)
+		l.add_theme_color_override("font_color", OURO if opcao.has("ganhos") else Color("efe6ff"))
 		coluna.add_child(l)
-	var climas: Array = opcao.get("climas", [])
-	if not climas.is_empty():
-		_por_climas(coluna, climas)
+	if not opcao.get("ganhos", []).is_empty():
+		var ganhos := _fileira()
+		for g: Dictionary in opcao.ganhos:
+			ganhos.add_child(_ficha_de_ganho(g))
+		coluna.add_child(ganhos)
+	var pe := _pe_da_carta(opcao)
+	if pe.get_child_count() > 0:
+		coluna.add_child(pe)
+	else:
+		pe.free()
 	# Botão não cresce com o que tem dentro.
-	coluna.minimum_size_changed.connect(func() -> void: b.custom_minimum_size.y = maxf(132, coluna.get_combined_minimum_size().y + 26))
+	coluna.minimum_size_changed.connect(func() -> void: b.custom_minimum_size.y = maxf(ALTURA_CARTAO, coluna.get_combined_minimum_size().y + 24))
 	return b
 
 
-## Na linha da etiqueta, à direita, para a carta não crescer.
-func _por_climas(coluna: VBoxContainer, climas: Array) -> void:
-	var etiqueta: Label = coluna.get_child(0)
-	etiqueta.autowrap_mode = TextServer.AUTOWRAP_OFF
-	etiqueta.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	coluna.remove_child(etiqueta)
-	var linha := _solta(HBoxContainer.new())
-	linha.add_theme_constant_override("separation", 5)
-	linha.add_child(etiqueta)
-	for qual: Clima.Tipo in climas:
-		var desenho := TextureRect.new()
-		desenho.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		desenho.texture = Clima.icone_de(qual)
-		desenho.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		desenho.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		desenho.custom_minimum_size = Vector2(24, 24)
-		linha.add_child(desenho)
-	var quando := Label.new()
-	_texto(quando, 14)
-	quando.text = "Mais rápida " + " e ".join(climas.map(func(c: Clima.Tipo) -> String: return Clima.QUANDO[c]))
-	quando.add_theme_color_override("font_color", CLIMA)
-	linha.add_child(quando)
-	coluna.add_child(linha)
-	coluna.move_child(linha, 0)
+## O ícone grande sobre a cor da carta, de cima a baixo.
+func _lado_do_icone(opcao: Dictionary, cor: Color) -> PanelContainer:
+	var lado: PanelContainer = _solta(PanelContainer.new())
+	var fundo := caixa(ESCURO.lerp(cor, 0.15), cor, 0, 0)
+	fundo.corner_radius_top_left = 17
+	fundo.corner_radius_bottom_left = 17
+	fundo.content_margin_left = 4
+	fundo.content_margin_right = 4
+	lado.add_theme_stylebox_override("panel", fundo)
+	var casa := Casa.new(opcao.icone, opcao.nivel, opcao.maximo, 116, true)
+	casa.sem_caixa = true
+	lado.add_child(casa)
+	return lado
+
+
+func _topo_da_carta(opcao: Dictionary, cor: Color) -> HBoxContainer:
+	var topo: HBoxContainer = _solta(HBoxContainer.new())
+	topo.add_theme_constant_override("separation", 8)
+	var nome := Label.new()
+	_texto(nome, 24)
+	nome.text = opcao.titulo
+	nome.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	topo.add_child(nome)
+	var etiqueta: String = opcao.etiqueta if opcao.has("etiqueta") else "NO SEU PLANO" if opcao.get("plano", false) else "ARMA NOVA" if opcao.nova else "NÍVEL MÁXIMO" if opcao.get("premio", "") != "" else "NÍVEL %d DE %d" % [opcao.nivel + 2, opcao.maximo + 1]
+	var selo: PanelContainer = _solta(PanelContainer.new())
+	var fundo := caixa(cor, cor, 0, 10)
+	fundo.content_margin_left = 9
+	fundo.content_margin_right = 9
+	fundo.content_margin_top = 1
+	fundo.content_margin_bottom = 2
+	selo.add_theme_stylebox_override("panel", fundo)
+	selo.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var escrito := Label.new()
+	_texto(escrito, 13)
+	escrito.add_theme_constant_override("outline_size", 0)
+	escrito.add_theme_color_override("font_color", ESCURO)
+	escrito.text = etiqueta
+	selo.add_child(escrito)
+	topo.add_child(selo)
+	return topo
+
+
+## Uma frase só: o que a carta traz de novo. Vazia quando ela só melhora números.
+func _frase_da_carta(opcao: Dictionary) -> String:
+	if not opcao.has("ganhos"):
+		return opcao.texto.replace("\n", " ")
+	if opcao.premio != "":
+		return "Novo: " + opcao.premio[0].to_lower() + opcao.premio.substr(1)
+	return "Novo: " + opcao.jeito if opcao.jeito != "" else ""
+
+
+func _fileira() -> HFlowContainer:
+	var f: HFlowContainer = _solta(HFlowContainer.new())
+	f.add_theme_constant_override("h_separation", 6)
+	f.add_theme_constant_override("v_separation", 6)
+	return f
+
+
+func _ficha_de_ganho(ganho: Dictionary) -> PanelContainer:
+	var ficha: PanelContainer = _solta(PanelContainer.new())
+	var fundo := caixa(ESCURO, ESCURO, 0, 9)
+	fundo.content_margin_left = 6
+	fundo.content_margin_right = 8
+	fundo.content_margin_top = 1
+	fundo.content_margin_bottom = 2
+	ficha.add_theme_stylebox_override("panel", fundo)
+	var dentro := _solta(HBoxContainer.new())
+	dentro.add_theme_constant_override("separation", 5)
+	dentro.add_child(_imagem(ganho.icone, 18))
+	for par: Array in [[ganho.nome, Color("d9cdf2")], [ganho.valor, VERDE]]:
+		if par[0] != "":
+			dentro.add_child(_palavra(par[0], 15, par[1]))
+	ficha.add_child(dentro)
+	return ficha
+
+
+func _palavra(texto: String, tamanho: int, cor: Color) -> Label:
+	var l := Label.new()
+	_texto(l, tamanho)
+	l.add_theme_constant_override("outline_size", 4)
+	l.text = texto
+	l.add_theme_color_override("font_color", cor)
+	return l
+
+
+## Clima, combo e fusão, em ícones.
+func _pe_da_carta(opcao: Dictionary) -> HFlowContainer:
+	var pe := _fileira()
+	pe.add_theme_constant_override("h_separation", 14)
+	var climas: Array = opcao.get("climas", [])
+	if not climas.is_empty():
+		var c := _grupo(pe)
+		for qual: Clima.Tipo in climas:
+			c.add_child(_imagem(Clima.icone_de(qual), 22))
+		c.add_child(_palavra("Melhor " + " e ".join(climas.map(func(q: Clima.Tipo) -> String: return Clima.QUANDO[q])), 14, CLIMA))
+	for combo: Dictionary in opcao.get("combos", []):
+		var c := _grupo(pe)
+		c.add_child(_palavra("Combo com", 14, LARANJA))
+		c.add_child(_imagem(combo.com, 26))
+	var fusoes: Array = opcao.get("fusoes", [])
+	if not fusoes.is_empty():
+		var c := _grupo(pe)
+		c.add_child(_palavra("Os 2 no máximo:", 14, LARANJA))
+		for k in fusoes.size():
+			if k > 0:
+				c.add_child(_palavra(" ou", 14, LARANJA))
+			c.add_child(_palavra("+", 18, Color.WHITE))
+			c.add_child(_imagem(fusoes[k].com, 28))
+			c.add_child(_palavra("=", 18, Color.WHITE))
+			c.add_child(_imagem(fusoes[k].vira, 28))
+	return pe
+
+
+func _grupo(pai: Control) -> HBoxContainer:
+	var g: HBoxContainer = _solta(HBoxContainer.new())
+	g.add_theme_constant_override("separation", 4)
+	pai.add_child(g)
+	return g
 
 
 func fechar_escolha() -> void:
@@ -686,7 +803,7 @@ func _ajustar_margens() -> void:
 	loja.folga_do_topo(int(topo) + 4)
 	for lado: String in ["margin_left", "margin_right", "margin_bottom"]:
 		_margem.add_theme_constant_override(lado, 12)
-	_cartoes.custom_minimum_size.x = minf(LARGURA_CARTOES, tela.x - 32)
+	_cartoes.custom_minimum_size.x = minf(LARGURA_DEITADO if tela.x > tela.y else LARGURA_CARTOES, tela.x - 32)
 	# No PC deitado, a barra do chefe de ponta a ponta ficaria longa demais para ler.
 	_linha_chefe.custom_minimum_size.x = minf(700, tela.x - 24)
 	_linha_chefe.size_flags_horizontal = Control.SIZE_SHRINK_CENTER

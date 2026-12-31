@@ -3,7 +3,8 @@ extends Node
 ## Celular: deslizar o dedo anda. PC: WASD ou setas andam, o mouse mira e o
 ## botão esquerdo atira. Espaço, Shift, o botão da tela ou um segundo dedo
 ## esquivam. O botão direito imita o dedo, para testar o toque no PC.
-## Em cima do skate, um tranco do dedo ou do mouse apertado vira manobra.
+## Em cima do skate, um dedo só guia; o tranco de um segundo dedo (no PC, do
+## botão esquerdo) vira manobra, e o toque dele sem tranco é o dash.
 
 const ZONA_MORTA := 6.0
 const CURSO := 46.0
@@ -16,8 +17,6 @@ const TRANCO := 0.15
 const TRANCO_TEMPO := 0.15
 ## O gesto espera isto por uma chance, como o fim de outra manobra.
 const GESTO_VALE := 0.35
-## Depois do tranco o rumo fica preso até o dedo sossegar, ou no máximo isto.
-const RUMO_PRESO := 0.35
 ## Quadro mais longo que isto é engasgo do jogo, e não tempo do dedo.
 const QUADRO_LONGO := 0.04
 
@@ -59,9 +58,10 @@ var _onde := Vector2.ZERO
 ## Por onde o dedo passou há pouco: quando, onde e para que lado guiava.
 var _rastro: Array[Dictionary] = []
 var _armado := true
-var _rumo_antes := Vector2.ZERO
-var _preso_ate := 0.0
-var _correndo_desde := -1.0
+## O segundo dedo do skate: onde encostou e se já deu o tranco.
+var _dedo_manobra := SEM_DEDO
+var _manobra_de := Vector2.ZERO
+var _deu_tranco := false
 ## O relógio do gesto, que não conta os engasgos.
 var _relogio := 0.0
 var _ultimo_quadro := 0.0
@@ -76,6 +76,12 @@ func _input(evento: InputEvent) -> void:
 	if evento is InputEventScreenTouch or evento is InputEventScreenDrag:
 		if evento.index == _puxando:
 			_anotar(evento.position)
+	# O segundo dedo do skate que sai sem ter saído do lugar era um toque: dash.
+	if evento is InputEventScreenTouch and not evento.pressed and evento.index == _dedo_manobra:
+		var parado: bool = evento.position.distance_to(_manobra_de) < _tranco() * 0.35
+		esquivar = esquivar or (not _deu_tranco and parado and not evento.canceled)
+		_dedo_manobra = SEM_DEDO
+		_puxando = SEM_DEDO
 	# Soltar o dedo em cima de um botão da tela não chega ao _unhandled_input.
 	if evento is InputEventScreenTouch and not evento.pressed:
 		if evento.index == _dedo_ataque:
@@ -106,6 +112,13 @@ func _unhandled_input(evento: InputEvent) -> void:
 		if evento.pressed and not area_esquiva.has_point(evento.position):
 			_livres[evento.index] = true
 		var outro_dedo: bool = _dedo != SEM_DEDO and evento.index != _dedo
+		# No skate, o segundo dedo solto espera: tranco é manobra, toque é dash.
+		if evento.pressed and outro_dedo and gestos and not com_ataque and _livres.has(evento.index) and _puxando == SEM_DEDO:
+			_dedo_manobra = evento.index
+			_manobra_de = evento.position
+			_deu_tranco = false
+			_puxar(evento.index, evento.position)
+			return
 		# Com o Seda, um segundo dedo solto não esquiva: só o botão.
 		if evento.pressed and ((outro_dedo and not com_ataque) or area_esquiva.has_point(evento.position)):
 			esquivar = true
@@ -114,7 +127,7 @@ func _unhandled_input(evento: InputEvent) -> void:
 	elif evento is InputEventScreenDrag:
 		# Um dedo que ficou apoiado durante a escolha volta a mandar ao se mexer.
 		# O do botão de ataque, não: ele continua cortando.
-		if _dedo == SEM_DEDO and evento.index != _dedo_ataque:
+		if _dedo == SEM_DEDO and evento.index != _dedo_ataque and evento.index != _dedo_manobra:
 			_apertar(evento.index, evento.position, true)
 		_mover(evento.index, evento.position)
 	elif evento is InputEventMouse and not _veio_do_toque(evento):
@@ -196,6 +209,7 @@ func soltar() -> void:
 	gestos = false
 	gesto = Vector2.ZERO
 	_puxando = SEM_DEDO
+	_dedo_manobra = SEM_DEDO
 
 
 func _notification(aviso: int) -> void:
@@ -210,7 +224,8 @@ func _apertar(dedo: int, posicao: Vector2, apertado: bool) -> void:
 		_dedo = dedo
 		_ancora = posicao
 		_arrasto = Vector2.ZERO
-		if _livres.has(dedo):
+		# Só com o Seda o dedo que guia também dá o tranco.
+		if _livres.has(dedo) and com_ataque:
 			_puxar(dedo, posicao)
 	elif not apertado and dedo == _dedo:
 		_dedo = SEM_DEDO
@@ -237,7 +252,6 @@ func _puxar(dedo: int, posicao: Vector2) -> void:
 	_puxando = dedo
 	_rastro.clear()
 	_armado = true
-	_correndo_desde = -1.0
 	_anotar(posicao)
 
 
@@ -255,7 +269,7 @@ func _anotar(posicao: Vector2) -> void:
 	var agora := _agora()
 	while not _rastro.is_empty() and agora - _rastro[0].quando > TRANCO_TEMPO:
 		_rastro.pop_front()
-	_rastro.append({ "quando": agora, "onde": posicao, "guiava": _arrasto })
+	_rastro.append({ "quando": agora, "onde": posicao })
 	var andou: Vector2 = posicao - _rastro[0].onde
 	if not _armado or andou.length() < _tranco():
 		return
@@ -263,8 +277,7 @@ func _anotar(posicao: Vector2) -> void:
 	gesto_rumo = andou.normalized()
 	_gesto_ate = agora + GESTO_VALE
 	_armado = false
-	_rumo_antes = _rastro[0].guiava
-	_preso_ate = agora + RUMO_PRESO
+	_deu_tranco = true
 
 
 ## Tudo o que o dedo percorreu nos últimos segundos, indo e voltando.
@@ -277,45 +290,20 @@ func _percorreu(segundos: float) -> float:
 	return soma
 
 
-## O mesmo dedo guia e dá o tranco: enquanto ele corre, vale o rumo de antes.
+## O tranco pede a manobra (ou, com o Seda, o avanço) e nunca mexe no rumo: ele
+## é sempre o do dedo que guia, para dar para virar e fugir de repente.
 func _guiar() -> Vector2:
-	var agora := _agora()
-	if gesto != Vector2.ZERO and agora > _gesto_ate:
+	if gesto != Vector2.ZERO and _agora() > _gesto_ate:
 		gesto = Vector2.ZERO
 	if _puxando == SEM_DEDO:
 		return _arrasto
 	# Dedo parado não manda evento, mas também conta tempo.
 	_anotar(_onde)
-	if com_ataque:
-		# Na partida o tranco só pede o avanço: o rumo é sempre o do dedo, para
-		# dar para fugir de repente.
-		if not _armado and _percorreu(0.1) < _tranco() * 0.15:
-			_armado = true
-			_rastro.clear()
-			_anotar(_onde)
-		return _arrasto
-	if not _armado:
-		var sossegou := _percorreu(0.1) < _tranco() * 0.15
-		if not sossegou and agora < _preso_ate:
-			return _rumo_antes
-		if _preso_ate > 0.0 and _puxando == _dedo:
-			# Daqui em diante, onde o dedo parou é o rumo que ele já tinha.
-			_arrasto = _rumo_antes
-			_ancora = _onde - _rumo_antes * CURSO
-		_preso_ate = 0.0
-		if sossegou:
-			_armado = true
-			_rastro.clear()
-			_anotar(_onde)
-		return _arrasto
-	# Rápido demais para ser guia: espera um instante para ver se vira tranco.
-	if _percorreu(0.08) < _tranco() * 0.35:
-		_correndo_desde = -1.0
-		return _arrasto
-	if _correndo_desde < 0.0:
-		_correndo_desde = agora
-		_rumo_antes = _rastro[0].guiava
-	return _rumo_antes if agora - _correndo_desde < TRANCO_TEMPO else _arrasto
+	if not _armado and _percorreu(0.1) < _tranco() * 0.15:
+		_armado = true
+		_rastro.clear()
+		_anotar(_onde)
+	return _arrasto
 
 
 static func _veio_do_toque(evento: InputEvent) -> bool:

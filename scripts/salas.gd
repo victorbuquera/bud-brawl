@@ -27,7 +27,6 @@ const OBJETOS := {
 	"troco": ["vitrine", Vector3(3.9, 0, 2.0), -0.15], "guardado": ["alcapao", Vector3(3.5, 0, -0.6), -0.2], "fundo": ["alcapao", Vector3(3.3, 0, 1.9), -0.3],
 	"raiz": ["quente", Vector3(3.6, 0, 2.0), 0.0], "calor": ["quente", Vector3(-1.2, 0, 1.7), 0.0], "cha": ["quarto", Vector3(3.0, 0, 0.4), 0.0],
 	"prensa": ["prensa", Vector3(0, 0, -0.6), 0.0], "rosin": ["prensa", Vector3(5.6, 1.19, 0.3), -0.3], "chapa": ["prensa", Vector3(4.2, 0, 0.3), -0.2], "ferramenta": ["prensa", Vector3(-4.3, 3.7, -2.75), 0.0],
-	"cida": ["bancada", Vector3(-4.4, 0, 0.0), 0.25], "ralado": ["bancada", Vector3(4.4, 0, 0.0), -0.25],
 	"seda": ["bancada", Vector3(0, 0, -0.4), 0.0],
 	"roxa": ["fria", Vector3(-5.1, 0, -0.3), 0.0], "geada": ["fria", Vector3(5.0, 0, -0.3), 0.0],
 	"vento": ["sol", Vector3(0, 1.3, -2.7), 0.0], "convite": ["festa", Vector3(0, 5.1, -1.6), 0.0], "fama": ["festa", Vector3(4.6, 0, -0.9), -0.3],
@@ -624,12 +623,6 @@ static func objeto(chave: String, nivel: int) -> ArrayMesh:
 			m.caixa(Vector3(0, -0.4, 0), Vector3(0.16, 1.1, 0.12), MADEIRA.darkened(0.2))
 			m.caixa(Vector3(0, 0.25, 0), Vector3(0.75, 0.32, 0.24), METAL)
 			m.transformacao = Transform3D.IDENTITY
-		"cida":
-			_emprestar(m, Bingo.new(), Transform3D(Basis.from_scale(Vector3.ONE * 1.9), Vector3(0, 1.75, 0)))
-			_retrato(m, Vector3(0, 4.5, -2.7), Color("e4e0ea"), Color("ffb3c7"))
-		"ralado":
-			_emprestar(m, Shape.new(), Transform3D(Basis(Vector3.RIGHT, 1.2).scaled(Vector3.ONE * 1.35), Vector3(0, 1.8, 0)))
-			_retrato(m, Vector3(0, 4.5, -2.7), Color("8e5bd6"), Color("ff7a2f"))
 		"seda":
 			_emprestar(m, Fininho.new(), Transform3D(Basis(Vector3.BACK, 0.35).scaled(Vector3.ONE * 1.6), Vector3(0.4, 0.6, 0)))
 			_retrato(m, Vector3(0, 4.5, -2.7), Color("2b2636"), Color("2f6f6a"))

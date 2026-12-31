@@ -35,6 +35,12 @@ const CONVERSAS: Array[Array] = [
 	[[RALADO, "Bora fazer um campeonato?"], [CIDA, "De bingo?"], [BUD, "De cochilo. Já tô ganhando.", "riso"]],
 	[[CIDA, "Biscoito saindo! Pega, Bud!", "biscoito", BUD], [RALADO, "E eu?"], [CIDA, "Calma que tem pra todos!", "biscoito", RALADO]],
 	[[BUD, "Vocês ouviram latido?"], [RALADO, "É a caixa de som."], [CIDA, "Caixa de som não late, meu bem."]],
+	[[BUD, "Por que você nunca senta?"], [SEDA, "Quem senta, relaxa."], [BUD, "Essa é a ideia, Seda.", "riso"]],
+	[[BUD, "Essa espada corta mesmo?"], [SEDA, "Ontem cortou o silêncio."], [BUD, "Profundo. Ou tô com fome."]],
+	[[SEDA, "Ouvi passos lá fora."], [BUD, "É o Caramelo."], [SEDA, "Ele treina em segredo."]],
+	[[BUD, "Você dorme de máscara?"], [SEDA, "Eu não durmo."], [BUD, "Você roncou ontem.", "riso"]],
+	[[SEDA, "A horda volta hoje."], [BUD, "Dá tempo de um cochilo?"], [SEDA, "Sempre dá."]],
+	[[BUD, "Bora trocar de arma um dia?"], [SEDA, "Um estilingue pede paciência."], [BUD, "E eu achando que pedia semente.", "riso"]],
 ]
 const OLAS: Array[Array] = [["Fala!", "Tô de boa aqui.", "Opa, me chamou?"], ["Oi, meu bem!", "Já comeu hoje?", "Cuidado com meu novelo!"], ["Salve!", "Suave?", "Olha essa rodinha!"], ["Fala!", "Salve!", "Opa, me chamou?"]]
 const BORA: Array[String] = ["Bora, deixa comigo!", "Vou pegar meu globo!", "Partiu rua!", "Bora, deixa comigo!"]

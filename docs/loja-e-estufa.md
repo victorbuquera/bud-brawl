@@ -19,7 +19,7 @@ O dispensário é a tela entre as partidas: melhorias permanentes, estufa (plant
 | `cuidado.gd` | Minigame: regar, podar, pragas; dá de 1 a 3 estrelas | `Loja._cuidar()` |
 | `extracao.gd` | Haxixe e rosin: tabela, códigos, desenho dos produtos e a prensa animada | `Vitrine` cria (`prensa`); tabela usada por `Loja`, `Progresso` e `Salas` |
 | `prensagem.gd` | Minigame da prensa: peneirar no ritmo ou segurar na faixa; dá de 1 a 3 estrelas | `Loja` (`_prensagem`) |
-| `turma.gd` | Bud, Dona Cida e Ralado juntos no quartinho, conversando | `Vitrine` cria (`turma`) |
+| `turma.gd` | Bud e Seda juntos no quartinho, conversando. Toda dupla que pode ficar ali precisa de conversa em `CONVERSAS`, senão `_sortear()` dá erro. As falas e os cantos da Dona Cida e do Ralado estão guardados | `Vitrine` cria (`turma`) |
 | `planta.gd` | Desenho de folhas, flores e pés de cada espécie | `Vitrine`, `Cuidado`, ruas e várias armas |
 | `aquario.gd` | Desenho 2D animado dos peixes que moram na loja | `Loja` |
 | `peixario.gd` | Lista da coleção e `desenhar()`, o peixe em 2D | `Loja` e `Passeio` |
@@ -180,10 +180,11 @@ São gravados pelo nome: a `chave` das melhorias, a `chave` da árvore do prédi
 3. `salas.gd`: lugar em `OBJETOS` e um ramo em `objeto()`. Todo nível precisa acrescentar peças: `testes/teste_predio.gd` confere. Se o objeto já é outra coisa da sala, use `SEM_OBJETO`.
 4. `REGRAS.md`.
 
-### Pessoa nova para sair na rua (modelo: Dona Cida)
+### Pessoa nova para sair na rua (modelo: Seda)
 1. Arma principal inédita, fora de `por_achar` (receita em `armas.md`).
 2. `predio.gd`: linha no fim de `TURMA` e a melhoria que a libera em `ARVORES`, com a mesma `chave`.
-3. `salas.gd`: a arma num pedestal, em `objeto()`. `loja.gd`: ícone em `_pessoa()`, que aparece na lista do quartinho.
+3. `salas.gd`: a arma num pedestal, em `objeto()`. `loja.gd`: ícone em `_pessoa()`, que aparece na lista do quartinho. `turma.gd`: lugar, cor e conversas.
+4. Para alguém deixar de sair: `so_mora` na linha de `TURMA` (não apague a linha, o progresso guarda a posição) e o preço em `Predio.DEVOLVE`.
 
 ### Campo novo no progresso (modelo: `dicas`)
 1. Declare em `cidade` (ou `predio`) com um padrão do tipo definitivo. Quem já joga recebe esse padrão; não é preciso mudar `gravar()`.

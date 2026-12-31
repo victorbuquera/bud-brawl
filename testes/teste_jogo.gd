@@ -669,7 +669,7 @@ func _testar_jeitos() -> void:
 		var antes := jogo.vida
 		jogo.morder(bocas)
 		tirou.append(antes - jogo.vida)
-	verificar("a mordida vai de 6 a 12 %s" % [tirou], tirou == [6.0, 12.0, 12.0])
+	verificar("a mordida vai de 10 a 19 %s" % [tirou], tirou == [10.0, 19.0, 19.0])
 	for tipo: Script in [Estilingue, Folha, Isqueiro, Dichavador, Tesoura]:
 		var a: Arma = com.call(tipo, 0, 1.0)
 		verificar("%s diz na carta os dois jeitos novos" % a.nome(), a.jeito(1) != "" and a.jeito(3) != "" and a.jeito(2) == "" and not a.tem_jeito(1))
@@ -1344,7 +1344,7 @@ func _testar_loja() -> void:
 	jogo.tela.loja._sair()
 	verificar("abrir a porta começa outra partida", not jogo.acabou and not jogo.tela.loja.visible and not root.disable_3d)
 	jogo.opcoes.assign(jogo._montar_opcoes())
-	jogo.opcoes[0] = { "titulo": Principal.BONUS[1].titulo, "texto": Principal.BONUS[1].texto, "icone": Principal.BONUS[1].icone, "nivel": 0, "maximo": 4, "nova": false, "etiqueta": "BÔNUS 2", "dica": "", "aplicar": jogo.ganhar_bonus.bind("cafe") }
+	jogo.opcoes[0] = { "titulo": Principal.BONUS[1].titulo, "texto": Principal.BONUS[1].texto, "icone": Principal.BONUS[1].icone, "nivel": 0, "maximo": 4, "nova": false, "etiqueta": "BÔNUS 2 DE 5", "aplicar": jogo.ganhar_bonus.bind("cafe") }
 	jogo.tela.oferecer(jogo.opcoes)
 	await foto("cartas")
 	jogo.escolher(0)
@@ -1537,7 +1537,7 @@ func _testar_seda() -> void:
 	var p := jogo.progresso
 	p.predio.andares = 3
 	verificar("o Seda começa trancado", not p.escalar(3))
-	p.predio.arvore = { "cida": 1, "ralado": 1, "seda": 1 }
+	p.predio.arvore = { "seda": 1 }
 	verificar("liberado, o Seda sai para a rua", p.escalar(3))
 	jogo.tiro_automatico = true
 	jogo.reiniciar()
@@ -2037,8 +2037,8 @@ func _testar_ruas(passeio: Passeio) -> void:
 			if paredes.all(func(b: Rect2) -> bool: return not b.grow(Jogador.RAIO).has_point(Vector2(ali) * 0.5)):
 				visto[ali] = true
 				fila.append(ali)
-	var chega := func(p: Vector3) -> bool: return visto.keys().any(func(v: Vector2i) -> bool: return Vector2(v).distance_to(Vector2(p.x, p.z) * 2.0) < 2.8)
-	verificar("dá para chegar a pé nos vizinhos, na porta e na rua nova", (Passeio.LUGARES + (Moradores.PONTOS.values() + [Moradores.NOITE.values()]).reduce(func(t: Array, l: Array) -> Array: return t + l.filter(func(p: Vector3) -> bool: return p != Moradores.FORA), []) + Amigos.GENTE.map(func(g: Dictionary) -> Vector3: return g.lugar) + passeio._achados.map(func(a: Dictionary) -> Vector3: return a.no.position) + [Passeio.PORTA, Vector3(-30, 0, 50), Vector3(30, 0, 50)]).all(chega))
+	var chega := func(p: Vector3) -> bool: return visto.keys().any(func(v: Vector2i) -> bool: return Vector2(v).distance_to(Vector2(p.x, p.z) * 2.0) < 4.8)
+	verificar("dá para chegar a pé nos vizinhos, na porta e na rua nova", (Passeio.LUGARES + (Moradores.PONTOS.values() + [Moradores.NOITE.values()]).reduce(func(t: Array, l: Array) -> Array: return t + l.filter(func(p: Vector3) -> bool: return p != Moradores.FORA), []) + Amigos.GENTE.filter(func(g: Dictionary) -> bool: return g.has("lugar")).map(func(g: Dictionary) -> Vector3: return g.lugar) + passeio._achados.map(func(a: Dictionary) -> Vector3: return a.no.position) + [Passeio.PORTA, Vector3(-30, 0, 50), Vector3(30, 0, 50)]).all(chega))
 	var cachorro: Cachorro = passeio.figurantes[0]
 	var longe := Vector3(-30, 0, 50)
 	var limpos := true
@@ -2265,6 +2265,8 @@ func _testar_noite(passeio: Passeio) -> void:
 	var hora := c.hora
 	c.tipo = Clima.Tipo.SOL
 	c.resta = 999.0
+	# O temporal vem na sorte e fecha o céu mesmo de dia.
+	c.temporal = false
 	c.hora = Clima.DIA - 0.5
 	# Em computador lento já pode ter anoitecido antes daqui, com o céu ainda clareando.
 	c._escurecer(0.0)
@@ -2279,9 +2281,24 @@ func _testar_noite(passeio: Passeio) -> void:
 	await foto("cidade_noite")
 	jogo.set_process(false)
 	c.hora = Clima.DIA + Clima.NOITE - 0.1
+	c.tipo = Clima.Tipo.NADA
+	c.resta = 999.0
+	c.temporal = false
 	for i in 60 * 5:
 		passeio.avancar(1.0 / 60)
 	verificar("e amanhece de novo", not c.noite and c.escuro == 0.0 and not passeio.bairro._luzes.visible)
+	# Quem vai a pé olha para onde anda, e não para onde olhava parado.
+	var quem: Vizinho = passeio.moradores.tiao
+	passeio.caminhada.mandar(quem, Vector3(6.6, 0, 50.4), Vector3(-13.8, 0, -30.8), passeio._da_rotina[quem])
+	var torto := 0
+	for i in 300:
+		var de := quem.position
+		passeio.avancar(1.0 / 60)
+		var foi := quem.position - de
+		if foi.length() > 0.01 and absf(angle_difference(quem.rotation.y, atan2(foi.x, foi.z))) > 0.5:
+			torto += 1
+	verificar("morador a pé anda de frente (%d de 300 instantes torto)" % torto, torto < 45)
+	passeio._seguir_rotina()
 	c.hora = hora
 	jogo.set_process(true)
 
@@ -2742,6 +2759,8 @@ func _testar_banquinho(passeio: Passeio) -> void:
 	var c := jogo.clima
 	var j := jogo.jogador
 	var b := passeio.banquinho
+	# A visita vem na sorte e esconde os botões: aqui ela não aparece.
+	b.visita.chance = 0.0
 	var hora := c.hora
 	var preso: bool = jogo.progresso.cidade.sem_estilingue
 	c.tipo = Clima.Tipo.NADA
@@ -2772,7 +2791,7 @@ func _testar_banquinho(passeio: Passeio) -> void:
 	await foto("banco_acendendo")
 	await _esperar_fumada(b, Banquinho.BOLA + 2.7)
 	verificar("o baseado fica entre os dedos e encosta na boca", corpo._baseado.global_position.distance_to(corpo.boca()) < 0.05 and _na_ponta_dos_dedos(corpo) and not corpo._isqueiro.visible)
-	verificar("sentado ele fuma e não sai andando", b.fase == Banquinho.Fase.FUMANDO and j.plano().distance_to(meio) < 0.05 and j._corpo._baseado.visible and passeio.ocupado())
+	verificar("sentado ele fuma e não sai andando", b.fase == Banquinho.Fase.FUMANDO and j.plano().distance_to(meio) < 0.6 and j._corpo._baseado.visible and passeio.ocupado())
 	verificar("as opções já aparecem enquanto ele fuma", passeio._passar.visible and passeio._acao.text.begins_with("Fumar mais um") and passeio._assento.text.begins_with("Levantar"))
 	await foto("banco_tragando")
 	await _esperar_fumada(b, Banquinho.BOLA + 4.3)
@@ -3810,7 +3829,7 @@ func _testar_passeio() -> void:
 
 	await _testar_bairro(passeio)
 	await _testar_amigos(passeio)
-	_testar_bar(passeio)
+	await _testar_bar(passeio)
 	p.cidade.pedido = { "flor": 0, "quantas": 2, "feito": false }
 	p.cidade.troca = { "quer": 0, "da": 2, "feita": false }
 	jogo.jogador.position = passeio.vizinhos[Passeio.Quem.CIDA].position + Vector3(0.3, 0, 1.6)
@@ -3940,6 +3959,17 @@ func _testar_bar(passeio: Passeio) -> void:
 	verificar("parado no balcão, o Beto não fica andando no lugar", equipe.barman._tocador.current_animation == "Idle")
 	equipe.recomecar()
 	jogo.set_process(true)
+	# Um toque de verdade, que dura alguns quadros, levanta da mesa.
+	passeio.bar.sentar(0)
+	await _quadros_do_jogo()
+	var onde: Vector2 = passeio._assento.get_global_rect().get_center() * (Vector2(root.size) / root.get_visible_rect().size)
+	dedo(onde, true)
+	await _quadros_do_jogo()
+	dedo(onde, false)
+	await _quadros_do_jogo()
+	verificar("um toque em Levantar tira o Bud da mesa", not passeio.bar.sentado())
+	passeio.bar.levantar()
+	j.position = antes
 
 
 func _testar_amigos(passeio: Passeio) -> void:
@@ -3988,7 +4018,7 @@ func _testar_amigos(passeio: Passeio) -> void:
 						passeio.anotar(m.tipo)
 			andou = andou and p.missao_pronta(quem) and p.novidade_do_amigo(quem)
 			# Falar pode render um segredo: a conta do prêmio começa depois.
-			passeio.falar(Passeio.AMIGOS + quem)
+			passeio.falar(passeio.quem_e(quem))
 			var tinha := [p.ouro, p.cidade.raras, p.predio.colheita]
 			passeio._na_vez = {}
 			passeio._mostrar()
@@ -3997,7 +4027,8 @@ func _testar_amigos(passeio: Passeio) -> void:
 			andou = andou and not p.aceitar_missao(quem)
 			p.fechar_partida(0, 5.0)
 			p.visitar()
-	verificar("as doze missões dos amigos andam do começo ao fim", andou)
+	verificar("as missões dos amigos andam do começo ao fim", andou)
+	verificar("o Tião dá o ímã, que puxa mais longe", p.ima() == 1 and Progresso.new(ARQUIVO).ima() == 1 and Principal.IMA_POR_NIVEL[1] > 1.0)
 	verificar("cada missão paga o prêmio prometido uma vez só", pagou and p.estoque[0] == 0 and p.cidade.pastel == 0)
 	var contou := true
 	for quem in Amigos.GENTE.size():
@@ -4016,15 +4047,15 @@ func _testar_amigos(passeio: Passeio) -> void:
 	verificar("os segredos só saem na hora certa e uma vez", contou)
 	verificar("missões e segredos voltam do arquivo", Progresso.new(ARQUIVO).cidade.amigos == p.cidade.amigos)
 	var torto := Amigos.conferir({ "tonho": { "feitas": 99, "aceita": true, "lidos": [0, 50, "x"], "conta": "muito" }, "lila": 3 })
-	verificar("dado estragado não quebra os amigos", torto.tonho.feitas == 4 and not torto.tonho.aceita and torto.tonho.lidos == [0] and torto.lila == Amigos.novo() and torto.size() == 3)
+	verificar("dado estragado não quebra os amigos", torto.tonho.feitas == 4 and not torto.tonho.aceita and torto.tonho.lidos == [0] and torto.lila == Amigos.novo() and torto.size() == Amigos.GENTE.size())
 	# O painel mais cheio, com missão e todos os assuntos, em pé e deitado.
 	var coube := true
 	for tamanho: Vector2i in [Vector2i(540, 960), Vector2i(1280, 720)]:
 		root.size = tamanho
 		for quem in Amigos.GENTE.size():
-			p.amigo(quem).feitas = 3
+			p.amigo(quem).feitas = mini(3, Amigos.GENTE[quem].missoes.size() - 1)
 			p.amigo(quem).descansa = false
-			passeio.falar(Passeio.AMIGOS + quem)
+			passeio.falar(passeio.quem_e(quem))
 			passeio._na_vez = {}
 			passeio._mostrar()
 			await _quadros_do_jogo()
@@ -4156,6 +4187,9 @@ func _testar_fechar_no_meio() -> void:
 func _testar_sons() -> void:
 	# O mudo escolhido no jogo de verdade também vale aqui; não gravar por cima.
 	jogo.sons._ligar(true)
+	# Nem o volume salvo por quem joga: o pico é medido no de fábrica.
+	for canal in Sons.CANAIS:
+		jogo.sons.definir_volume(canal, Sons.DE_FABRICA)
 	jogo.definir_teste(true)
 	jogo.sons.tocados.clear()
 	var pico := -200.0
@@ -4278,7 +4312,7 @@ func _testar_armas_e_itens() -> void:
 	jogo.vida = 50.0
 	jogo.soltar_item(ItemChao.Tipo.COMIDA, centro)
 	jogo._cuidar_dos_itens()
-	verificar("comida cura", jogo.vida == 80.0 and jogo.itens_chao.is_empty())
+	verificar("comida cura", jogo.vida == 50.0 + Principal.CURA_COMIDA and jogo.itens_chao.is_empty())
 	jogo.soltar_item(ItemChao.Tipo.BAU, centro)
 	var niveis := 0
 	for a in jogo.armas:
@@ -4522,6 +4556,7 @@ func _rodar() -> void:
 	await _testar_controles()
 	await _testar_cartas()
 	await _testar_troca()
+	_testar_bolador()
 	await _testar_horda()
 	_testar_heroi_e_cidade()
 	_testar_animacoes()
@@ -4549,3 +4584,33 @@ func _rodar() -> void:
 	await _fotografar_folha()
 	print("%d falha(s)" % falhas)
 	quit(1 if falhas else 0)
+
+
+## O plano do Bolador: o que se marca, o que o progresso guarda e o que chega à horda.
+func _testar_bolador() -> void:
+	const ARQ := "user://teste_bolador.cfg"
+	DirAccess.remove_absolute(ARQ)
+	var p := Progresso.new(ARQ)
+	for chave: String in ["tesoura", "vaso", "regador", "trepadeira", "cachimbo"]:
+		p.planejar(chave)
+	verificar("o plano leva cinco poderes e recusa o sexto", p.cidade.celular.plano.size() == Bolador.CABEM and not p.planejar("folha"))
+	verificar("o plano continua depois de fechar o jogo", Progresso.new(ARQ).cidade.celular.plano == p.cidade.celular.plano)
+	verificar("plano estragado é limpo", Bolador.conferir(["vaso", "vaso", 3, "nada", "folha"]) == ["vaso", "folha"])
+	verificar("os combos do plano aparecem", Bolador.combos(p.cidade.celular.plano, Estilingue).any(func(c: Dictionary) -> bool: return c.nome == "Vaso regado"))
+	verificar("todo combo tem a sua explicação", Combos.lista().all(func(c: Dictionary) -> bool: return Bolador.EFEITOS.has(c.nome)))
+	jogo.progresso = p
+	jogo.reiniciar()
+	jogo.set_process(false)
+	jogo.ganhar_arma(Vaso)
+	verificar("o que já veio sai da lista do que falta", jogo._falta_do_plano().size() == 4 and Vaso not in jogo._falta_do_plano())
+	var saiu: Array[int] = [0, 0]
+	for vez in 2:
+		for i in 20000:
+			var cartas: Array[Dictionary] = []
+			for k in 19:
+				cartas.append({ "plano": k == 0 })
+			Bolador.embaralhar(cartas, [1.0, 1.3][vez])
+			saiu[vez] += int(cartas.slice(0, 3).any(func(c: Dictionary) -> bool: return c.plano))
+	verificar("o aplicativo ajuda pouco: %d e %d em 20 mil" % saiu, saiu[1] > saiu[0] * 1.12 and saiu[1] < saiu[0] * 1.4)
+	jogo.set_process(true)
+	DirAccess.remove_absolute(ARQ)

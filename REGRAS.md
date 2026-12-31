@@ -88,23 +88,23 @@ O primeiro clima vem aos 50 s. Depois que um acaba, o próximo demora 35 s. Os q
 
 ## As armas, uma por uma
 
-São 20: o Estilingue do Bud, o Globo do Bingo da Dona Cida, o Skate Bumerangue do Ralado, o Fininho do Seda (cada pessoa começa com a sua), a Folha no chão, as 14 das cartas e a Quantum Board da loja. Todas têm 5 níveis. "Ritmo +20%" quer dizer que a espera entre os ataques ficou menor. O número antes do parêntese é o nível a que a carta leva.
+São 18 em jogo: o Estilingue do Bud, o Fininho do Seda (cada pessoa começa com a sua), a Folha no chão, as 14 das cartas e a Quantum Board da loja. Todas têm 5 níveis. "Ritmo +20%" quer dizer que a espera entre os ataques ficou menor. O número antes do parêntese é o nível a que a carta leva.
 
 **Estilingue**
 - Faz: Arma inicial. Atira sozinho no inimigo mais próximo, até 11 de distância (ou na mira, com o tiro automático desligado).
 - Não faz: Sem alvo ao alcance, não atira.
 - Do nível 1 ao 5: dano 1 → 2; um tiro a cada 0,28 → 0,17 s.
-- Cada carta: 2) Ritmo +17%; 3) Sementes 1 → 2, Ritmo +14%; 4) Dano +60%; 5) Sementes 2 → 3, Ritmo +24%, Dano +25%.
+- Cada carta: 2) Rapidez +17%; 3) Sementes 1 → 2, Rapidez +14%; 4) Dano +60%; 5) Sementes 2 → 3, Rapidez +24%, Dano +25%.
 - Jeito do nível 2: a semente atravessa o primeiro e acerta quem vem atrás, com 60% do dano. Do nível 4: onde alguém cai, 20% de chance de nascer um broto (até 8, por 6 s) que espeta uma vez, com 2,5x o dano da semente.
 - Bônus máximo: a cada 5 disparos, 10 sementes em roda.
 
-**Globo do Bingo** (Dona Cida)
+**Globo do Bingo** (guardada: era da Dona Cida, que não sai mais para a rua)
 - Faz: Solta bolinhas no inimigo mais próximo, até 9 de distância, que quicam de um para outro a até 4,5.
 - Não faz: Não aparece nas cartas. Sem ninguém ao alcance, não solta.
 - Do nível 1 ao 5: dano 1,4 → 2,9; bolinhas 1 → 3; alvos por bolinha 3 → 7; espera 0,75 → 0,45 s.
 - Bônus máximo: a cada 6 rodadas, BINGO: estoura em volta.
 
-**Skate Bumerangue** (Ralado)
+**Skate Bumerangue** (guardada: era do Ralado, que não sai mais para a rua)
 - Faz: O skate vai em linha e volta para a mão, atropelando nos dois sentidos.
 - Não faz: Não aparece nas cartas. Não sai de novo antes de voltar.
 - Do nível 1 ao 5: dano 1,6 → 4; alcance 5,5 → 8; largura 0,85 → 1,25; espera depois da volta 0,75 → 0,28 s.
@@ -125,7 +125,7 @@ São 20: o Estilingue do Bud, o Globo do Bingo da Dona Cida, o Skate Bumerangue 
 - Faz: Fica no chão no começo da partida. Gira em volta de Bud e corta quem encosta. O mesmo inimigo só leva um corte dela a cada 0,25 s.
 - Não faz: Não persegue ninguém: só corta onde passa. Não aparece nas cartas enquanto não for pega no chão.
 - Do nível 1 ao 5: dano 1 → 2; distância de Bud 1,7 → 2,9.
-- Cada carta: 2) Tamanho +24%, Órbita +9%; 3) Folhas 1 → 2, Pontas 3 → 5, Tamanho +29%, Órbita +19%; 4) Tamanho +11%, Órbita +9%, Dano +60%; 5) Folhas 2 → 3, Pontas 5 → 7, Tamanho +27%, Órbita +21%, Dano +25%.
+- Cada carta: 2) Tamanho +24%, Distância +9%; 3) Folhas 1 → 2, Pontas 3 → 5, Tamanho +29%, Distância +19%; 4) Tamanho +11%, Distância +9%, Dano +60%; 5) Folhas 2 → 3, Pontas 5 → 7, Tamanho +27%, Distância +21%, Dano +25%.
 - Jeito do nível 2: resina, quem é cortado fica lento por 1,3 s. Do nível 4: a roda abre e fecha, 32% para mais e para menos. As duas fusões guardam os dois jeitos.
 - Bônus máximo: cada folha solta uma lâmina a cada 0,35 s.
 
@@ -133,7 +133,7 @@ São 20: o Estilingue do Bud, o Globo do Bingo da Dona Cida, o Skate Bumerangue 
 - Faz: Chama em cone, para onde Bud olha, por 0,55 s. Quem é atingido continua queimando por 2,5 s (0,7 de dano por segundo).
 - Não faz: Não mira sozinho nem acerta atrás. Na chuva, o golpe da chama vale, mas ninguém continua queimando.
 - Do nível 1 ao 5: dano por golpe 0,6 → 1,5; alcance 2,5 → 5; espera 1,5 → 1 s.
-- Cada carta: 2) Alcance +12%, Largura +10%, Ritmo +7%; 3) Alcance +29%, Largura +18%, Ritmo +12%, Dano +33%; 4) Alcance +11%, Largura +10%, Ritmo +9%, Dano +25%; 5) Alcance +25%, Largura +16%, Ritmo +15%, Dano +50%.
+- Cada carta: 2) Alcance +12%, Largura +10%, Rapidez +7%; 3) Alcance +29%, Largura +18%, Rapidez +12%, Dano +33%; 4) Alcance +11%, Largura +10%, Rapidez +9%, Dano +25%; 5) Alcance +25%, Largura +16%, Rapidez +15%, Dano +50%.
 - Jeito do nível 2: a chama deixa brasas no chão por 2,4 s, que queimam quem pisa com metade do dano a cada 0,45 s; na chuva, apagam. Do nível 4: quem queima acende o vizinho a até 1 de distância; o fogo chega 25% mais curto a cada passagem e sempre acaba. A Folha em chamas também passa o fogo.
 - Bônus máximo: cada chama termina numa explosão de raio 2,2 com o dobro do dano.
 
@@ -141,35 +141,35 @@ São 20: o Estilingue do Bud, o Globo do Bingo da Dona Cida, o Skate Bumerangue 
 - Faz: Sopra nuvens em direção à horda. Elas ficam 3,8 s, ferem a cada 0,45 s e deixam lento quem está dentro (40% da velocidade; o chefe, 75%).
 - Não faz: Não empurra e não segura ninguém parado.
 - Do nível 1 ao 5: dano 0,5 → 1,6; raio 1,6 → 2,8; espera 2,8 → 2,1 s.
-- Cada carta: 2) Ritmo +12%, Tamanho +25%, Dano +40%; 3) Nuvens 1 → 2, Dano +14%; 4) Ritmo +9%, Tamanho +20%, Dano +63%; 5) Nuvens 2 → 3, Ritmo +10%, Tamanho +17%, Dano +23%.
+- Cada carta: 2) Rapidez +12%, Tamanho +25%, Dano +40%; 3) Nuvens 1 → 2, Dano +14%; 4) Rapidez +9%, Tamanho +20%, Dano +63%; 5) Nuvens 2 → 3, Rapidez +10%, Tamanho +17%, Dano +23%.
 - Bônus máximo: as nuvens duram 60% mais.
 
 **Vaso**
 - Faz: Planta fixa que atira no mais próximo, até 8 de distância, por 10 s. Bud planta onde está.
 - Não faz: Não anda e não bloqueia o caminho.
 - Do nível 1 ao 5: dano 1 → 2; um tiro a cada 0,55 → 0,28 s.
-- Cada carta: 2) Ritmo +45%; 3) Vasos 1 → 2; 4) Dano +100%; 5) Vasos 2 → 3, Ritmo +36%.
+- Cada carta: 2) Rapidez +45%; 3) Vasos 1 → 2; 4) Dano +100%; 5) Vasos 2 → 3, Rapidez +36%.
 - Bônus máximo: ao murchar, 12 sementes em roda com o dobro do dano.
 
 **Ventilador**
 - Faz: Rajada que empurra a horda para longe, na direção do mais próximo, e machuca um pouco.
 - Não faz: Não mata depressa: até o nível 4 o dano é pequeno. Serve para ganhar tempo e ajudar outras armas.
 - Do nível 1 ao 5: dano 0,4 → 3; empurrão 18 → 34; alcance 4 → 7; espera 2,6 → 1,7 s.
-- Cada carta: 2) Alcance +20%, Empurrão +22%, Dano +50%, Largura +20%; 3) Alcance +15%, Empurrão +18%, Dano +67%, Largura +33%, Ritmo +18%; 4) Alcance +13%, Empurrão +15%, Dano +60%, Largura +31%, Ritmo +16%; 5) Alcance +13%, Empurrão +13%, Dano +88%, Acerta em toda a volta, Ritmo +12%.
+- Cada carta: 2) Alcance +20%, Empurrão +22%, Dano +50%, Largura +20%; 3) Alcance +15%, Empurrão +18%, Dano +67%, Largura +33%, Rapidez +18%; 4) Alcance +13%, Empurrão +15%, Dano +60%, Largura +31%, Rapidez +16%; 5) Alcance +13%, Empurrão +13%, Dano +88%, Acerta em toda a volta, Rapidez +12%.
 - Bônus máximo: vira furacão: sopra em toda a volta, com 3 de dano por rajada.
 
 **Bastão baseado**
 - Faz: Golpe corpo a corpo em arco para onde Bud olha, com empurrão.
 - Não faz: Não acerta atrás antes do nível 5. Não queima sozinho: precisa do Isqueiro.
 - Do nível 1 ao 5: dano 2 → 4; alcance 2,2 → 3,8; espera 1,3 → 1 s.
-- Cada carta: 2) Alcance +18%, Largura +27%, Ritmo +8%, Empurrão +11%; 3) Alcance +12%, Largura +21%, Batidas 1 → 2; 4) Alcance +14%, Largura +22%, Ritmo +9%, Dano +75%, Empurrão +30%; 5) Alcance +15%, Acerta em toda a volta, Ritmo +10%, Dano +14%, Empurrão +15%.
+- Cada carta: 2) Alcance +18%, Largura +27%, Rapidez +8%, Empurrão +11%; 3) Alcance +12%, Largura +21%, Batidas 1 → 2; 4) Alcance +14%, Largura +22%, Rapidez +9%, Dano +75%, Empurrão +30%; 5) Alcance +15%, Acerta em toda a volta, Rapidez +10%, Dano +14%, Empurrão +15%.
 - Bônus máximo: volta inteira, mais uma onda até 1,5x o alcance com metade do dano.
 
 **Dichavador**
 - Faz: Moedor que corre sozinho atrás dos inimigos, morde a cada 0,16 s e volta para recarregar.
 - Não faz: Não se afasta mais de 7,5 de Bud. Durante a recarga não causa dano.
 - Do nível 1 ao 5: dano por mordida 0,7 → 1,8; solto por 4 → 7 s; recarga 3 → 1,6 s.
-- Cada carta: 2) Tamanho +13%, Velocidade +17%, Dano +14%, Duração +15%, Ritmo +11%; 3) Moedores 1 → 2, Tamanho +11%, Velocidade +7%, Duração +9%, Ritmo +4%; 4) Tamanho +15%, Velocidade +13%, Dano +63%, Duração +12%, Ritmo +13%; 5) Moedores 2 → 3, Tamanho +22%, Velocidade +12%, Dano +38%, Duração +25%, Ritmo +44%.
+- Cada carta: 2) Tamanho +13%, Velocidade +17%, Dano +14%, Duração +15%, Rapidez +11%; 3) Moedores 1 → 2, Tamanho +11%, Velocidade +7%, Duração +9%, Rapidez +4%; 4) Tamanho +15%, Velocidade +13%, Dano +63%, Duração +12%, Rapidez +13%; 5) Moedores 2 → 3, Tamanho +22%, Velocidade +12%, Dano +38%, Duração +25%, Rapidez +44%.
 - Jeito do nível 2: deixa farelo no chão por 3,5 s, e quem passa fica lento. Do nível 4: a cada 20 que caem perto dele, a gaveta solta uma nuvem de pólen de raio 2,4 por 2,8 s, com o dano de uma mordida a cada 0,4 s. O metal vai ficando dourado conforme ela enche.
 - Bônus máximo: ao triturar, 35% de chance de cuspir 3 lâminas.
 
@@ -177,21 +177,21 @@ São 20: o Estilingue do Bud, o Globo do Bingo da Dona Cida, o Skate Bumerangue 
 - Faz: Raio que começa no mais próximo e pula para outros a até 3,4 de distância. Dá o dobro em quem está molhado e em todos durante a chuva.
 - Não faz: Não molha ninguém e não atinge o mesmo alvo duas vezes no mesmo raio.
 - Do nível 1 ao 5: dano 1,2 → 3; alcance 5,5 → 7,5; espera 1,9 → 1,2 s.
-- Cada carta: 2) Alvos 3 → 4, Ritmo +12%, Dano +25%, Alcance +9%; 3) Alvos 4 → 6, Ritmo +6%, Dano +7%, Alcance +8%; 4) Ritmo +7%, Dano +63%, Alcance +8%; 5) Alvos 6 → 9, Ritmo +25%, Dano +15%, Alcance +7%.
+- Cada carta: 2) Alvos 3 → 4, Rapidez +12%, Dano +25%, Alcance +9%; 3) Alvos 4 → 6, Rapidez +6%, Dano +7%, Alcance +8%; 4) Rapidez +7%, Dano +63%, Alcance +8%; 5) Alvos 6 → 9, Rapidez +25%, Dano +15%, Alcance +7%.
 - Bônus máximo: o último alvo explode num raio de 2.
 
 **Regador de adubo**
 - Faz: Jato de 0,7 s na direção do mais próximo: fere, empurra, apaga o fogo e molha por 4 s. Deixa uma poça que fere por 4,5 s. Só de estar equipado, melhora as plantas (ver combos).
 - Não faz: Fere pouco sozinho, e apaga o fogo das suas próprias armas.
 - Do nível 1 ao 5: dano por golpe 0,4 → 1,3; alcance 3,4 → 6; espera 2,3 → 1,4 s.
-- Cada carta: 2) Alcance +18%, Largura +19%, Ritmo +10%, Dano +25%; 3) Alcance +15%, Largura +24%, Ritmo +11%, Dano +40%; 4) Alcance +13%, Largura +21%, Ritmo +12%, Dano +43%; 5) Alcance +15%, Largura +27%, Ritmo +21%, Dano +30%.
+- Cada carta: 2) Alcance +18%, Largura +19%, Rapidez +10%, Dano +25%; 3) Alcance +15%, Largura +24%, Rapidez +11%, Dano +40%; 4) Alcance +13%, Largura +21%, Rapidez +12%, Dano +43%; 5) Alcance +15%, Largura +27%, Rapidez +21%, Dano +30%.
 - Bônus máximo: banho em toda a volta, até 75% do alcance, com o triplo do dano.
 
 **Tesoura de poda**
 - Faz: Corte forte em cone na direção do mais próximo: ela mira sozinha.
 - Não faz: Não acerta em toda a volta em nenhum nível.
 - Do nível 1 ao 5: dano 2,5 → 5,5; alcance 2,6 → 4,4; espera 1,2 → 0,85 s.
-- Cada carta: 2) Alcance +12%, Largura +8%, Ritmo +9%, Dano +12%; 3) Alcance +14%, Largura +11%, Ritmo +5%, Dano +14%, Cortes 1 → 2; 4) Alcance +12%, Largura +8%, Ritmo +5%, Dano +25%; 5) Alcance +19%, Largura +15%, Ritmo +18%, Dano +38%, Cortes 2 → 3.
+- Cada carta: 2) Alcance +12%, Largura +8%, Rapidez +9%, Dano +12%; 3) Alcance +14%, Largura +11%, Rapidez +5%, Dano +14%, Cortes 1 → 2; 4) Alcance +12%, Largura +8%, Rapidez +5%, Dano +25%; 5) Alcance +19%, Largura +15%, Rapidez +18%, Dano +38%, Cortes 2 → 3.
 - Jeito do nível 2: derruba na hora quem ficou com até 35% da vida de um inimigo comum; não vale para chefe nem para quem está com escudo. Do nível 4: cada um que cai adianta o próximo corte em 0,12 s, até o mínimo de 0,3 s.
 - Bônus máximo: cada corte lança 3 lâminas com 60% do dano.
 
@@ -199,42 +199,42 @@ São 20: o Estilingue do Bud, o Globo do Bingo da Dona Cida, o Skate Bumerangue 
 - Faz: Vários jatos curtos seguidos, mirando sozinho no mais próximo.
 - Não faz: Não deixa lento e não queima sem o Isqueiro. O vapor some na hora, ao contrário da nuvem do Cachimbo.
 - Do nível 1 ao 5: dano por jato 0,7 → 1,6; alcance 2,8 → 4,6; espera 1,7 → 1,2 s.
-- Cada carta: 2) Alcance +14%, Largura +8%, Ritmo +6%, Dano +14%, Jatos 2 → 3; 3) Alcance +13%, Largura +15%, Ritmo +7%, Dano +25%; 4) Alcance +11%, Largura +13%, Ritmo +7%, Dano +30%, Jatos 3 → 4; 5) Alcance +15%, Largura +18%, Ritmo +17%, Dano +23%, Jatos 4 → 5.
+- Cada carta: 2) Alcance +14%, Largura +8%, Rapidez +6%, Dano +14%, Jatos 2 → 3; 3) Alcance +13%, Largura +15%, Rapidez +7%, Dano +25%; 4) Alcance +11%, Largura +13%, Rapidez +7%, Dano +30%, Jatos 3 → 4; 5) Alcance +15%, Largura +18%, Rapidez +17%, Dano +23%, Jatos 4 → 5.
 - Bônus máximo: o último jato sopra em toda a volta.
 
 **Trepadeira**
 - Faz: Galhos brotam embaixo de um inimigo sorteado a até 7,5 de Bud, prendem e ferem a cada 0,4 s, por 2,8 s.
 - Não faz: Não escolhe o mais próximo: o alvo é sorteado.
 - Do nível 1 ao 5: dano 0,6 → 1,8; raio 1,5 → 2,4; espera 3,6 → 2,5 s.
-- Cada carta: 2) Ritmo +13%, Tamanho +20%, Dano +33%; 3) Galhos 1 → 2, Dano +13%; 4) Ritmo +14%, Tamanho +17%, Dano +56%; 5) Galhos 2 → 3, Ritmo +12%, Tamanho +14%, Dano +29%.
+- Cada carta: 2) Rapidez +13%, Tamanho +20%, Dano +33%; 3) Galhos 1 → 2, Dano +13%; 4) Rapidez +14%, Tamanho +17%, Dano +56%; 5) Galhos 2 → 3, Rapidez +12%, Tamanho +14%, Dano +29%.
 - Bônus máximo: ao murchar, 8 espinhos em roda. Galho cortado pela Tesoura não solta os espinhos, solta as folhas do combo.
 
 **Pacote de sementes**
 - Faz: Joga sementes em volta. Cada uma leva 1 s para crescer e atira até 5,5 de distância; dura 7 s.
 - Não faz: A muda não anda e não atira enquanto cresce. No máximo 12 ao mesmo tempo.
 - Do nível 1 ao 5: dano 0,8 → 1,9; joga a cada 5 → 3,6 s; muda atira a cada 0,8 → 0,45 s.
-- Cada carta: 2) Mudas 2 → 3, Tiro das mudas +7%, Dano +13%; 3) Ritmo +19%, Tiro das mudas +25%, Dano +22%; 4) Mudas 3 → 4, Ritmo +5%, Tiro das mudas +9%, Dano +45%; 5) Mudas 4 → 6, Ritmo +11%, Tiro das mudas +22%, Dano +19%.
+- Cada carta: 2) Mudas 2 → 3, Tiro das mudas +7%, Dano +13%; 3) Rapidez +19%, Tiro das mudas +25%, Dano +22%; 4) Mudas 3 → 4, Rapidez +5%, Tiro das mudas +9%, Dano +45%; 5) Mudas 4 → 6, Rapidez +11%, Tiro das mudas +22%, Dano +19%.
 - Bônus máximo: ao murchar, explode num raio de 1,8 com o dobro do dano.
 
 **Bandeja**
 - Faz: Escudo automático: quando alguém chega a 1,35 de Bud, bate, empurra e impede qualquer mordida por 0,8 s.
 - Não faz: Não ataca de longe. Recarregando, não protege.
 - Do nível 1 ao 5: dano 1,5 → 4,2; alcance 2,1 → 3,2; espera 3,4 → 1,7 s.
-- Cada carta: 2) Ritmo +13%, Dano +33%, Alcance +10%, Largura +20%, Empurrão +14%; 3) Ritmo +15%, Dano +30%, Alcance +13%, Largura +25%, Empurrão +13%; 4) Ritmo +18%, Dano +31%, Alcance +8%, Largura +27%, Empurrão +17%; 5) Ritmo +29%, Dano +24%, Alcance +14%, Acerta em toda a volta, Empurrão +14%.
+- Cada carta: 2) Rapidez +13%, Dano +33%, Alcance +10%, Largura +20%, Empurrão +14%; 3) Rapidez +15%, Dano +30%, Alcance +13%, Largura +25%, Empurrão +13%; 4) Rapidez +18%, Dano +31%, Alcance +8%, Largura +27%, Empurrão +17%; 5) Rapidez +29%, Dano +24%, Alcance +14%, Acerta em toda a volta, Empurrão +14%.
 - Bônus máximo: volta inteira e 8 cristais com metade do dano.
 
 **Pólen**
 - Faz: Nuvem de 3,6 s que deixa tonto: o inimigo roda sem rumo, a 60% da velocidade, e não morde.
 - Não faz: Fere pouco: serve para defender.
 - Do nível 1 ao 5: dano 0,35 → 1; tontura 1,2 → 2,5 s; raio 1,5 → 2,5; espera 3,4 → 2,4 s.
-- Cada carta: 2) Ritmo +13%, Tamanho +20%, Dano +29%, Tontura +25%; 3) Nuvens 1 → 2, Tamanho +6%, Dano +22%, Tontura +13%; 4) Ritmo +15%, Tamanho +16%, Dano +45%, Tontura +18%; 5) Nuvens 2 → 3, Ritmo +8%, Tamanho +14%, Dano +25%, Tontura +25%.
+- Cada carta: 2) Rapidez +13%, Tamanho +20%, Dano +29%, Tontura +25%; 3) Nuvens 1 → 2, Tamanho +6%, Dano +22%, Tontura +13%; 4) Rapidez +15%, Tamanho +16%, Dano +45%, Tontura +18%; 5) Nuvens 2 → 3, Rapidez +8%, Tamanho +14%, Dano +25%, Tontura +25%.
 - Bônus máximo: ao sumir, 7 sementes em roda com o dobro do dano.
 
 **Quantum Board**
 - Faz: Comprada na loja; depois disso vai junto em toda partida, no nível 1, e sobe pelas cartas. A luz voa até o inimigo, persegue devagar e fere a cada 0,25 s. Cada nível da loja depois do primeiro dá +15% de dano.
 - Não faz: Não aparece como arma nova nas cartas e não cura sozinha: precisa do Regador.
 - Do nível 1 ao 5: dano 0,45 → 1,2; raio 1,6 → 3; acesa por 1,5 → 2,6 s; espera 2,4 → 1,5 s.
-- Cada carta: 2) Tamanho +19%, Ritmo +9%, Dano +22%, Duração +13%; 3) Tamanho +16%, Ritmo +10%, Dano +36%, Duração +12%; 4) Tamanho +14%, Ritmo +11%, Dano +27%, Duração +16%; 5) Tamanho +20%, Ritmo +20%, Dano +26%, Duração +18%.
+- Cada carta: 2) Tamanho +19%, Rapidez +9%, Dano +22%, Duração +13%; 3) Tamanho +16%, Rapidez +10%, Dano +36%, Duração +12%; 4) Tamanho +14%, Rapidez +11%, Dano +27%, Duração +16%; 5) Tamanho +20%, Rapidez +20%, Dano +26%, Duração +18%.
 - Bônus máximo: ao apagar, explode em fogo (4 de dano, mais o bônus da loja).
 
 ## Combos: ter as duas armas já basta
@@ -297,10 +297,10 @@ Na chuva, Vaso regado e Adubação valem mesmo sem o Regador, e o choque dobrado
 |---|---|
 | Térreo | +5% de ouro por entrega (5 níveis); mais uma flor na vitrine (2). +10% de colheita (5); escondido, ainda vende metade (1) |
 | 1º | +8 de vida (8); plantas 10% mais rápidas (3); recupera 0,2 de vida por segundo por nível (3). +4% de dano (8); armas 4% mais rápidas (3); começa com uma arma sorteada a mais (1) |
-| 2º | Dona Cida; Ralado; Seda (320 de colheita). Semente roxa; mais um vaso na sala fria (2); semente Geada |
+| 2º | Seda (320 de colheita). Semente roxa; mais um vaso na sala fria (2); semente Geada |
 | Terraço | Anda 2% mais rápido (5); mais um vaso no sol (2). A festa paga 15% a mais (4); +1 de colheita por entrega (3) |
 
-- **Quem sai para a rua:** Bud; Dona Cida, com +30 de vida e passo 8% mais lento; Ralado, com -20 de vida e passo 12% mais rápido; Seda, com +10 de vida e passo 6% mais rápido. Na cidade quem anda é sempre o Bud. A troca é no quartinho do 1º andar: tocar na pessoa ou escolher na lista; a seta dourada mostra quem sai. Todos os liberados ficam juntos ali, conversando. O quarto começa pequeno; cada pessoa liberada abre um lado e traz os móveis dela.
+- **Quem sai para a rua:** Bud; Seda, com +10 de vida e passo 6% mais rápido. A Dona Cida e o Ralado só moram na cidade; quem já tinha liberado recebe a colheita de volta (90 e 180). Na cidade quem anda é sempre o Bud. A troca é no quartinho do 1º andar: tocar na pessoa ou escolher na lista; a seta dourada mostra quem sai. O Seda, quando liberado, fica ali com o Bud, conversando.
 - **Vitrine:** vende sozinha durante a partida. Barato: 70% do preço, uma flor a cada 25 s. Justo: 100%, a cada 45 s. Caro: 160%, a cada 95 s.
 - **Vistoria:** 35% de chance por partida. Leva um quarto das flores à vista, no máximo 6. Com o estoque no alçapão não leva nada, mas nada se vende nem se entrega. Só a antena consertada avisa antes.
 - **Prensa:** só faz produto para vender na vitrine, com o nome da planta usada. Haxixe: 3 flores, cada um vale 2,4 vezes a flor e demora 1,5 vez mais para vender. Rosin: libera em Melhorias (60 de colheita, com 2 níveis de Mão pesada), 5 flores, vale 5 vezes a flor e demora o dobro. O minigame dá de 1 a 3 estrelas, e cada estrela é uma unidade; errar tudo ainda rende 1. No haxixe, tocar no ritmo da peneira; no rosin, segurar e soltar para ficar na faixa dourada. Sair antes de começar não gasta flor; parar no meio gasta. A vistoria também leva extrações.
@@ -314,7 +314,7 @@ Na chuva, Vaso regado e Adubação valem mesmo sem o Regador, e o choque dobrado
 
 ## O que a cidade muda na partida
 
-- **Manobras por gesto:** não mudam nada na partida. Em cima do skate, um tranco do dedo faz sempre a mesma manobra: cima ollie, esquerda kickflip, direita heelflip, baixo shove-it. No PC, igual, segurando qualquer botão do mouse e puxando. Conta como tranco andar 15% do lado menor da tela em até 0,15 s; mais devagar é só guiar. A manobra não muda o rumo nem o embalo, vale na pista e na rua, e não gasta a recarga do dash. Só na borda do bowl ela muda o rumo: o skate sobe reto, gira e desce de volta. Do bowl se sai pela abertura ou pulando a borda com o dash. Na rua, só o dash pula obstáculo.
+- **Manobras por gesto:** não mudam nada na partida. Em cima do skate, um dedo só guia, e o tranco de um **segundo dedo** faz sempre a mesma manobra: cima ollie, esquerda kickflip, direita heelflip, baixo shove-it. O segundo dedo que toca e sai sem andar dá o dash. No PC, igual, segurando o botão esquerdo e puxando. Conta como tranco andar 15% do lado menor da tela em até 0,15 s; mais devagar não faz nada. A manobra não muda o rumo nem o embalo, vale na pista e na rua, e não gasta a recarga do dash. Só na borda do bowl ela muda o rumo: o skate sobe reto, gira e desce de volta. Do bowl se sai pela abertura ou pulando a borda com o dash. Na rua, só o dash pula obstáculo.
 
 - **Rodinha de violão:** ficar parado 8 s perto dela, no piquenique, dá +20 de vida máxima na próxima partida, uma vez por partida. O bônus some quando ela acaba.
 - **Hora do dia:** só existe na cidade: 50 s de manhã, 50 s de tarde e 70 s de noite, correndo sozinhos. Num banco, o Bud bola antes de acender (1,5 s) e as opções aparecem logo; sentar e fumar não muda a hora; já sentado, "Passar o tempo" pula para o próximo pedaço do dia, de graça e sem limite. Na partida não muda nada.
@@ -345,10 +345,12 @@ Na chuva, Vaso regado e Adubação valem mesmo sem o Regador, e o choque dobrado
 
 ## Amigos da cidade: missões e segredos
 
-- **Quem são:** Seu Tonho (Dominó), Lila (Banca) e Jurema (Horta). Cada missão feita acende um dos quatro corações e abre assuntos novos. Depois de entregar uma, a próxima só vem após uma partida.
+- **Quem são:** Seu Tonho (Dominó), Lila (Banca), Jurema (Horta) e o Tião, que tem uma missão só. Cada missão feita acende um dos quatro corações e abre assuntos novos. Depois de entregar uma, a próxima só vem após uma partida.
 - **Seu Tonho:** achar o duplo seis no Parquinho (40 de ouro); levar um pastel (50); dar um recado à Dona Cida (1 semente rara); aguentar 4 minutos numa partida (120 de ouro e 10 de colheita).
 - **Lila:** 3 gols no Campinho (50 de ouro); achar 3 páginas no Bar, na Feira e no Pastel (70); uma pergunta ao Caio Gourmet (1 semente rara); 8 manobras de skate (120 de ouro e 10 de colheita).
 - **Jurema:** pescar 2 peixes, que ficam com o Bud (50 de ouro); entregar 3 Flores da casa (130); um recado ao Nando (1 semente rara); 3 entregas nas partidas (120 de ouro e 10 de colheita).
+- **Tião:** pescar 3 peças de metal no Lago com o ímã na linha, que não gasta as pescarias da partida. Prêmio: Ímã de Pescador, para sempre; o ouro vem de 30% mais longe (2,4 → 3,1). As gemas não mudam.
+- **Bolador (Highphone):** plano de até 5 poderes. Tocar põe ou tira; segurar mostra o que o poder faz e com quem combina. Na partida, a carta do plano brilha, com "No seu plano", e o que falta aparece tracejado na fila. A chance maior de achar o que está no plano (10%, 20% ou 30% a mais de peso) já está pronta, mas nenhuma missão a libera ainda.
 - **Toques do Highphone:** a quarta missão libera também um toque de mensagem: Latido (Seu Tonho), Flauta (Lila) e Reggae (Jurema).
 - **Segredos:** são sete, e o jogo não avisa que existem. Cada um sai uma vez, com um presente, ao falar com a pessoa na hora certa:
   - Seu Tonho: à noite, com 2 missões feitas (60 de ouro); com o estilingue guardado, com 3 (1 semente rara).

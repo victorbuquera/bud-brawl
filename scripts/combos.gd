@@ -36,13 +36,20 @@ static func fusoes() -> Array[Dictionary]:
 	]
 
 
-## Dica do cartão: com quem esta arma se funde, ou vazio.
-static func dica_de_fusao(tipo: Script) -> String:
-	if tipo == Folha:
-		return "No máximo, com o Isqueiro ou o Dichavador: vira outra arma!"
-	if tipo == Isqueiro or tipo == Dichavador:
-		return "No máximo, junto com a Folha: vira outra arma!"
-	return ""
+## As contas do cartão, em ícones: com quem esta arma se funde e no que vira.
+static func contas_de_fusao(tipo: Script) -> Array[Dictionary]:
+	var contas: Array[Dictionary] = []
+	for f in fusoes():
+		if tipo in f.armas:
+			contas.append({ "com": icone_de(f.armas[1 - f.armas.find(tipo)]), "vira": icone_de(f.vira) })
+	return contas
+
+
+static func icone_de(tipo: Script) -> Texture2D:
+	var a: Arma = tipo.new()
+	var desenho := a.icone()
+	a.free()
+	return desenho
 
 
 ## Combos que passam a valer quando a arma nova se junta às atuais.

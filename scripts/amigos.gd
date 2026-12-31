@@ -6,7 +6,8 @@ extends RefCounted
 
 ## Missão, `tipo`: "achar" (uma peça em cada uma das `quadras`), "recado" (falar
 ## com `alvo`, de Passeio.Quem ou do piquenique), "flor" e "pastel" (entregar),
-## "gol", "peixe", "manobra", "entrega" (contar) e "aguentar" (`segundos`).
+## "gol", "peixe", "metal", "manobra", "entrega" (contar) e "aguentar" (`segundos`).
+## Quem tem `morador` já anda pela cidade em `Moradores`: aqui só ficam as missões.
 ## Segredo, `quando`: "noite", "chuva", "sem_estilingue" ou "todos" (amigo dos
 ## três). `desde` é quantas missões já se fez com a pessoa.
 static var GENTE: Array[Dictionary] = [
@@ -113,6 +114,16 @@ static var GENTE: Array[Dictionary] = [
 			{ "titulo": "O canto da chuva", "quando": "chuva", "desde": 1, "fala": "Shhh... Fica quietinho. Ouviu?\nQuando chove, elas cantam. A do canto é desafinada, mas ninguém tem coragem de falar.\nEla pediu para eu te dar uma filha dela.", "premio": { "raras": 1 } },
 			{ "titulo": "O vigia da noite", "quando": "noite", "desde": 3, "fala": "Fala baixo. Olha o espantalho.\nToda noite ele aparece um passo mais perto do portão. Não sou eu que mexo.\nEu deixo uma moeda no bolso dele, e de manhã tem duas. Hoje ele mandou para você.", "premio": { "ouro": 77 } },
 		] },
+	{ "chave": "tiao", "nome": "Tião", "icone": preload("res://icones/vara.svg"), "morador": true,
+		"depois": "Peixe não tem pressa. Eu também não.\nMas ouro, com esse ímã, vem ligeiro.",
+		"papos": [],
+		"missoes": [
+			{ "nome": "Pesca de ferro", "tipo": "metal", "quanto": 3, "resumo": "Pesque 3 peças de metal no Lago",
+				"pede": "Este lago engole tudo: panela, ferradura, placa de ônibus.\nAmarrei um ímã na linha. Tira três ferros do fundo para mim?",
+				"andando": "Joga o ímã no lago e espera. Ferro também não tem pressa.",
+				"fim": "Três! O lago até respirou.\nFica com o ímã. No bolso, ele chama ouro de mais longe.", "premio": { "ima": 1 } },
+		],
+		"segredos": [] },
 ]
 
 
@@ -193,6 +204,8 @@ static func pagamento(premio: Dictionary) -> Array[Array]:
 		pares.append([preload("res://icones/sementes.svg"), "1 rara"])
 	if premio.has("colheita"):
 		pares.append([preload("res://icones/colheita.svg"), str(premio.colheita)])
+	if premio.has("ima"):
+		pares.append([preload("res://icones/ima.svg"), "Ímã de Pescador"])
 	if premio.has("toque"):
 		pares.append([preload("res://icones/celular.svg"), "Toque " + Highphone.TOQUES[premio.toque].nome])
 	return pares

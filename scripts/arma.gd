@@ -9,11 +9,20 @@ const CONTAGENS := {
 	"galhos": "Galhos", "unidades": "Moedores", "saltos": "Alvos", "cortes": "Cortes", "bolinhas": "Bolinhas", "quiques": "Quiques", "jatos": "Jatos", "batidas": "Batidas",
 }
 const MEDIDAS := {
-	"dano": "Dano", "alcance": "Alcance", "raio": "Tamanho", "tamanho": "Tamanho", "orbita": "Órbita", "meia_abertura": "Largura",
+	"dano": "Dano", "alcance": "Alcance", "raio": "Tamanho", "tamanho": "Tamanho", "orbita": "Distância", "meia_abertura": "Largura",
 	"forca": "Empurrão", "recuo": "Empurrão", "rapidez": "Velocidade", "tempo": "Duração", "tontura": "Tontura",
 }
 ## Segundos de espera: quanto menor, mais rápido.
-const ESPERAS := { "intervalo": "Ritmo", "recarga": "Ritmo", "cadencia": "Tiro das mudas" }
+const ESPERAS := { "intervalo": "Rapidez", "recarga": "Rapidez", "cadencia": "Tiro das mudas" }
+
+## Desenho de cada ganho na carta; o que não está aqui é quantidade.
+const ICONE_DO_GANHO := {
+	"dano": preload("res://icones/ganho_dano.svg"), "alcance": preload("res://icones/ganho_alcance.svg"), "orbita": preload("res://icones/ganho_alcance.svg"),
+	"raio": preload("res://icones/ganho_tamanho.svg"), "tamanho": preload("res://icones/ganho_tamanho.svg"), "meia_abertura": preload("res://icones/ganho_tamanho.svg"),
+	"forca": preload("res://icones/ganho_empurrao.svg"), "recuo": preload("res://icones/ganho_empurrao.svg"),
+	"rapidez": preload("res://icones/ganho_rapidez.svg"), "intervalo": preload("res://icones/ganho_rapidez.svg"), "recarga": preload("res://icones/ganho_rapidez.svg"), "cadencia": preload("res://icones/ganho_rapidez.svg"),
+	"tempo": preload("res://icones/ganho_tempo.svg"), "tontura": preload("res://icones/ganho_tempo.svg"),
+}
 
 var jogo: Principal
 var nivel := 0
@@ -49,24 +58,31 @@ func proxima_evolucao() -> String:
 ## O que o próximo nível melhora, tirado da tabela da arma para a carta não
 ## prometer nada diferente do que acontece.
 func melhora() -> String:
+	# Espaço que não quebra: cada ganho fica inteiro na mesma linha.
+	return "  · ".join(ganhos().map(func(g: Dictionary) -> String: return ("%s %s" % [g.nome, g.valor]).strip_edges().replace(" ", "\u00a0")))
+
+
+## Os mesmos ganhos, um a um: `nome`, `valor` e `icone`.
+func ganhos() -> Array[Dictionary]:
+	var lista: Array[Dictionary] = []
 	var niveis: Array = get_script().get_script_constant_map().get("NIVEIS", [])
 	if nivel + 1 >= niveis.size():
-		return ""
+		return lista
 	var antes: Dictionary = niveis[nivel]
 	var depois: Dictionary = niveis[nivel + 1]
-	var partes := PackedStringArray()
 	for chave: String in depois:
 		if chave == "texto" or antes[chave] == depois[chave]:
 			continue
+		var ganho := { "nome": "Acerta em toda a volta", "valor": "", "icone": ICONE_DO_GANHO.get(chave, preload("res://icones/ganho_mais.svg")) }
 		if chave in CONTAGENS:
-			partes.append("%s %d → %d" % [CONTAGENS[chave], antes[chave], depois[chave]])
-		elif chave == "meia_abertura" and depois[chave] >= PI:
-			partes.append("Acerta em toda a volta")
-		else:
+			ganho.nome = CONTAGENS[chave]
+			ganho.valor = "%d → %d" % [antes[chave], depois[chave]]
+		elif chave != "meia_abertura" or depois[chave] < PI:
 			var razao: float = float(antes[chave]) / depois[chave] if chave in ESPERAS else float(depois[chave]) / antes[chave]
-			partes.append("%s %+d%%" % [ESPERAS.get(chave, MEDIDAS.get(chave, chave)), roundi((razao - 1.0) * 100.0)])
-	# Espaço que não quebra: cada ganho fica inteiro na mesma linha.
-	return "  · ".join(Array(partes).map(func(p: String) -> String: return p.replace(" ", "\u00a0")))
+			ganho.nome = ESPERAS.get(chave, MEDIDAS.get(chave, chave))
+			ganho.valor = "%+d%%" % roundi((razao - 1.0) * 100.0)
+		lista.append(ganho)
+	return lista
 
 
 ## Efeito que só existe no último nível, escrito na carta que leva até ele.

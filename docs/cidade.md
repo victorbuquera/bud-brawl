@@ -16,9 +16,9 @@ Tudo em `scripts/`.
 | `equipe_do_bar.gd` | Beto, o barman, e Rose, a garçonete: o que fazem parados, por onde andam e a entrega do pedido | `Bar` (`equipe`) |
 | `lida.gd` | O trabalho em pé do Beto e da Rose: passar o pano, mexer nas garrafas e pôr o pedido na mesa. As pernas seguem a animação de parado e as mãos vão até o alvo | `EquipeDoBar` |
 | `vizinho.gd` | Morador com conversa; `vestir()` repinta qualquer modelo de pessoa. Em `_pintar()`, `roupa` cobre a pele por osso; hoje só o Seda usa, por `Predio.TURMA` | `Passeio._ready()`; `vestir()` também nos figurantes |
-| `amigos.gd` | Seu Tonho, Lila e Jurema: assuntos, missões em sequência e segredos | `Passeio` e `Progresso` (`cidade.amigos`) |
+| `amigos.gd` | Seu Tonho, Lila, Jurema e Tião (morador): assuntos, missões em sequência e segredos | `Passeio` e `Progresso` (`cidade.amigos`) |
 | `moradores.gd` | Ficha dos seis moradores combinados (rotina, gostos, relações e aparência); rotina pela hora (`PONTOS`) e uma fala cada um | `Passeio._seguir_rotina()` |
-| `caminhada.gd` | Quem muda de lugar quando a hora vira vai andando, desviando das coisas | `Passeio._seguir_rotina(true)` |
+| `caminhada.gd` | Quem muda de lugar quando a hora vira vai andando, desviando das coisas. A pé (`Vizinho.caminhando`), só ela vira o corpo; mudou `PASSO`, a animação acompanha por `Vizinho.PASSADA` | `Passeio._seguir_rotina(true)` |
 | `figurante.gd` | Base de quem se mexe sozinho: percurso, freio, sombra (`Luz.projetar()`), braços e pernas dobrados por código | Herdada por `cachorro.gd`, `ciclista.gd`, `sorveteiro.gd`, `viatura.gd`, `bola.gd` e `fumante.gd` |
 | `cachorro.gd` | Segue o Bud, corre atrás da bola, cava a semente rara, late para a polícia | `_montar_bairro()`, `figurantes[0]` |
 | `ciclista.gd` | Dá voltas nas ruas do meio; desenha também as bicicletas paradas | `figurantes[1]` |
@@ -34,8 +34,9 @@ Tudo em `scripts/`.
 | `ritmo.gd` | Pista de notas: o jogo de ritmo da gangorra e a hora do impulso no balanço | `Parquinho.montar()`; as notas são `MUSICA` e `ACORDES`; o som é `Ritmo.cancao`, de `cancao.gd` |
 | `mestre.gd` | Mestre da Brisa: figura, símbolo da Ordem (`simbolo()`), falas e cena. Guarda em `cidade.ordem` | `Parquinho.montar()`; a hora dele é de `Parquinho._encontrar_o_mestre()` |
 | `oculos.gd` | Óculos escuros: estilos, desenho no rosto e o olho no alto da tela | `Passeio._montar_tela()` (`_olho`); `desenhar()` em `Boneco.por_oculos()` |
-| `highphone.gd` | O Highphone, celular do Bud: aparelho, tela inicial, Missões, Coleção, Mensagens e Personalizar. Guarda em `cidade.celular` | `Passeio._montar_celular()` (`celular`) |
-| `pescaria.gd` | Minigame da pesca e as tabelas de peixes, varas e iscas | `_montar_tela()` |
+| `highphone.gd` | O Highphone, celular do Bud: aparelho, tela inicial, Missões, Coleção, Mensagens, Personalizar e Bolador. Guarda em `cidade.celular` | `Passeio._montar_celular()` (`celular`) |
+| `bolador.gd` | Planejador de builds: poderes, combos do plano, peso no sorteio das cartas e o texto de cada combo | `Highphone` (`_montar_bolador()`, `_montar_ficha()`), `Progresso.planejar()` e `Principal` |
+| `pescaria.gd` | Minigame da pesca, o ímã do Tião (`METAIS`, `de_ima`) e as tabelas de peixes, varas e iscas | `_montar_tela()` |
 | `cesta.gd` | Minigame do basquete | `_montar_tela()` |
 | `skate.gd` | Peças, preços e desenho do skate | `Jogador.skate` |
 | `pista.gd` | Física do skate: rampas, corrimão, ollie e manobras | `Passeio.comecar()` cria e põe em `Jogador.pista` |
@@ -72,7 +73,7 @@ Quase nada aqui tem `_process()`: quem não é chamado por `avancar()` fica para
 
 **Quadras.** `NOMES`, `CHAOS` e a lista `lugares` de `Bairro._init()` andam juntas. O índice conta de norte a sul e depois de oeste a leste, cinco por coluna; `Bairro.meio_da_quadra(n)` dá o centro. `chao_em()` escolhe o som das rodas e `passo_em()` o dos pés.
 
-**Dash e skate.** `Jogador.esquivar()` começa a arrancada (parado e fora da pista, é um pulo no lugar, na partida e na cidade); `Pista.ollie()` a transforma em manobra se a pista estiver no comando; senão `Passeio.saltar()` procura um lugar livre do outro lado e chama `Jogador.pular()`. O gesto (tranco do dedo ou do mouse apertado) só é lido em cima do skate, vai para `Pista.manobrar()` e vale em qualquer rua. A pista comanda dentro de `Pista.AREA`, no ar e no corrimão; a pé, rampa é parede. Do bowl, de skate, sai-se pela boca, ao sul, ou pulando o lábio com o dash (`Pista._no_dash`). A manobra por gesto que passaria do lábio vira o voo da borda, que sobe reto, gira e desce de volta (`Pista._voltar_do_labio()`). A pose da prancha e do corpo fica em `Jogador._posar_no_skate()`; pernas e braços, em `Boneco._andar_de_skate()`.
+**Dash e skate.** `Jogador.esquivar()` começa a arrancada (parado e fora da pista, é um pulo no lugar, na partida e na cidade); `Pista.ollie()` a transforma em manobra se a pista estiver no comando; senão `Passeio.saltar()` procura um lugar livre do outro lado e chama `Jogador.pular()`. O gesto (tranco de um segundo dedo ou do botão esquerdo; o primeiro dedo só guia) só é lido em cima do skate, vai para `Pista.manobrar()` e vale em qualquer rua. A pista comanda dentro de `Pista.AREA`, no ar e no corrimão; a pé, rampa é parede. Do bowl, de skate, sai-se pela boca, ao sul, ou pulando o lábio com o dash (`Pista._no_dash`). A manobra por gesto que passaria do lábio vira o voo da borda, que sobe reto, gira e desce de volta (`Pista._voltar_do_labio()`). A pose da prancha e do corpo fica em `Jogador._posar_no_skate()`; pernas e braços, em `Boneco._andar_de_skate()`.
 
 **Bar e temporal.** `Clima.passear()` arma o temporal (`temporal`, `CHANCE_DE_TEMPORAL`) e `Bar.avancar()` percebe a virada: chama `Passeio._seguir_rotina()`, que no fim chama `Bar.abrigar()`. Mesas, cadeiras e esteios são medidas do `Bar` que o `bairro.gd` desenha. Conversa nova entra em `Bar.CONVERSAS`; só toca se todos que falam estão no bar. Para ver o temporal na hora: `jogo.clima.armar_temporal(Clima.Tipo.VENTANIA)`.
 
@@ -103,6 +104,14 @@ Quase nada aqui tem `_process()`: quem não é chamado por `avancar()` fica para
 3. Tipo de missão novo: uma chamada de `passeio.anotar("tipo")` onde a coisa acontece. Se for na partida, em `Progresso.fechar_partida()`.
 4. Segredo novo: `quando` precisa ser algo que `Passeio._em_volta()` devolve. Só entram no fim da lista: o índice é gravado.
 5. `_testar_amigos()` percorre todas as missões e segredos da lista.
+
+**Missão para um morador que já existe** (exemplo: Tião)
+1. No fim de `Amigos.GENTE`, um item com a mesma `chave` de `Moradores` e `"morador": true`: ele não cria outra pessoa. `Passeio.amigo_de()` e `quem_e()` fazem a ponte entre quem fala e a missão.
+2. Prêmio permanente: chave no `premio` e uma função em `Progresso` que soma os prêmios já ganhos, como `ima()`. Nada novo é gravado.
+
+**Bolador**
+- O plano fica em `cidade.celular.plano`, pela chave do poder, e `Bolador.conferir()` limpa o que não vale. Poder novo entra em `poderes()`; combo novo, em `EFEITOS`.
+- O nível vem de `Progresso.bolador()`, que soma o prêmio `bolador` das missões. Nenhuma missão dá esse prêmio ainda.
 
 **Aplicativo novo no Highphone** (exemplo: Coleção)
 1. `highphone.gd`: no fim de `enum App` e de `APPS`, na mesma ordem. O ícone na tela inicial sai sozinho.

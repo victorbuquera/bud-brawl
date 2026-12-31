@@ -14,6 +14,10 @@ var _frente := 0.0
 ## Sentado, não vira para olhar o Bud.
 var parado := false
 var _cena: Node3D
+## A pé, quem vira o corpo é a `Caminhada`: olha para onde vai.
+var caminhando := false
+## Metros por segundo que a animação de andar cobre sem o pé escorregar.
+const PASSADA := 1.26
 
 
 ## `cores` troca a cor de cada material do modelo; o que não estiver nela some.
@@ -100,10 +104,11 @@ func correr(sim: bool) -> void:
 
 ## Para quem vai a pé até o lugar da próxima hora.
 func andar(sim: bool) -> void:
+	caminhando = sim
 	var qual := "Walk" if sim and _tocador.has_animation("Walk") else "Idle"
 	if _tocador.current_animation in ["Walk", "Idle", "Run", ""] and _tocador.current_animation != qual:
 		_tocador.get_animation(qual).loop_mode = Animation.LOOP_LINEAR
-		_tocador.play(qual, 0.2)
+		_tocador.play(qual, 0.2, Caminhada.PASSO / PASSADA if qual == "Walk" else 1.0)
 
 
 func dormir() -> void:
@@ -119,6 +124,8 @@ func comemorar() -> void:
 func avancar(dt: float, jogador: Vector3, novidade: bool) -> void:
 	_placa.text = nome + " !" if novidade else nome
 	_placa.modulate = Tela.OURO if novidade else Color.WHITE
+	if caminhando:
+		return
 	var ate := jogador - position
 	var alvo := atan2(ate.x, ate.z) if ate.length() < ALCANCE * 2.0 else _frente
 	if parado:

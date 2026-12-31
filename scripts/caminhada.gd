@@ -3,8 +3,10 @@ extends RefCounted
 ## Quem muda de lugar quando a hora vira vai andando: acha o caminho que desvia
 ## das coisas, dando preferência às ruas, e leva a pessoa até lá.
 
-const PASSO := 3.0
+const PASSO := 2.1
 const CELULA := 0.5
+## Quantos quadradinhos uma reta pode juntar.
+const RETA := 60
 ## Metade do lado da grade: o mapa inteiro.
 const CANTO := 56.0
 const FOLGA := 0.3
@@ -91,14 +93,32 @@ func caminho(de: Vector3, para: Vector3) -> PackedVector3Array:
 	_montar()
 	var achado := _grade.get_id_path(_livre(de), _livre(para), true)
 	var pontos := PackedVector3Array([de])
-	# Só ficam os pontos em que o caminho muda de direção.
-	for i in range(1, achado.size() - 1):
-		if achado[i] - achado[i - 1] != achado[i + 1] - achado[i]:
-			pontos.append(_no_mapa(achado[i]))
+	# Vai reto até o ponto mais longe que dá para alcançar sem desviar.
+	var i := 0
+	while i < achado.size() - 1:
+		var k := mini(i + RETA, achado.size() - 1)
+		while k > i + 1 and not _da_para_ir_reto(achado, i, k):
+			k -= 1
+		if k < achado.size() - 1:
+			pontos.append(_no_mapa(achado[k]))
+		i = k
 	if not achado.is_empty():
 		pontos.append(_no_mapa(achado[-1]))
 	pontos.append(para)
 	return pontos
+
+
+## Sem bater em nada nem cortar por fora da rua onde o caminho seguia por ela.
+func _da_para_ir_reto(achado: Array[Vector2i], de: int, ate: int) -> bool:
+	var custo := 1.0
+	for n in range(de, ate + 1):
+		custo = maxf(custo, _grade.get_point_weight_scale(achado[n]))
+	var passos := achado[de].distance_to(achado[ate]) * 2.0
+	for n in ceili(passos) + 1:
+		var id := Vector2i(Vector2(achado[de]).lerp(Vector2(achado[ate]), minf(n / passos, 1.0)).round())
+		if _grade.is_point_solid(id) or _grade.get_point_weight_scale(id) > custo:
+			return false
+	return true
 
 
 func _ponta(perto_de: Vector3) -> Vector3:
