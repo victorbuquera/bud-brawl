@@ -115,6 +115,7 @@ var _olho := Oculos.new()
 var _avisou_do_olho := false
 var celular: Highphone
 var _botao_celular: Button
+var _relogio := Label.new()
 var _novas := Label.new()
 ## Quanto falta para o Highphone tocar, depois de chegar na cidade.
 var _toca_em := -1.0
@@ -356,12 +357,13 @@ func _montar_colecao() -> void:
 
 
 func _montar_celular() -> void:
-	_botao_celular = Loja._botao("" if OS.has_feature("mobile") else "[C]", abrir_celular)
+	_botao_celular = Loja._botao("", abrir_celular)
 	_botao_celular.theme = jogo.tela._tema
 	_botao_celular.icon = preload("res://icones/celular.svg")
 	_botao_celular.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_botao_celular.add_theme_constant_override("icon_max_width", 48)
 	_botao_celular.custom_minimum_size = Vector2(68, 64)
+	_botao_celular.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_camada.add_child(_botao_celular)
 	Tela._texto(_novas, 18)
 	_novas.add_theme_stylebox_override("normal", Tela.caixa(Tela.PERIGO, Tela.ESCURO, 3, 16))
@@ -370,6 +372,11 @@ func _montar_celular() -> void:
 	_novas.position = Vector2(48, -8)
 	_novas.size = Vector2(32, 32)
 	_botao_celular.add_child(_novas)
+	# O relógio fica montado na borda de baixo do minimapa, metade para dentro.
+	Tela._texto(_relogio, 20)
+	_relogio.add_theme_stylebox_override("normal", Tela.caixa(Color(Tela.ESCURO, 0.9), Color("7a5cb5"), 3, 16, 10))
+	_relogio.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_mini.add_child(_relogio)
 	celular = Highphone.new(self)
 	_camada.add_child(celular)
 
@@ -389,6 +396,8 @@ func _cuidar_do_celular(dt: float) -> void:
 	_novas.visible = novas > 0
 	_novas.text = str(novas)
 	_novas.position.x = _botao_celular.size.x - 20.0
+	_relogio.text = jogo.clima.relogio()
+	_relogio.position = (Vector2(_mini.size.x * 0.5, _mini.size.y) - _relogio.size * 0.5).floor()
 	if _toca_em > 0.0 and not ocupado():
 		_toca_em -= dt
 		if _toca_em <= 0.0 and novas > 0:
@@ -1586,7 +1595,7 @@ class Setas:
 			beira = -beira
 		# Nem em cima de outra seta, do minimapa ou dos botões.
 		var mini := passeio._mini.get_global_rect().grow(40)
-		var botoes := passeio._esquiva.get_global_rect().merge(passeio._botao_guardar.get_global_rect()).grow(32)
+		var botoes := passeio._esquiva.get_global_rect().merge(passeio._botao_guardar.get_global_rect()).grow(50)
 		while mini.has_point(p) or botoes.has_point(p) or _postas.any(func(q: Vector2) -> bool: return q.distance_to(p) < ENTRE - 1.0):
 			p += beira * 8.0
 		_postas.append(p)
