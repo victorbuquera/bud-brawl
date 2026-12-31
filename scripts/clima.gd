@@ -195,6 +195,14 @@ func _iluminar() -> void:
 	Luz.pintar(dourado, escuro, _forca, _clarao.color.a / CLARAO, hora if jogo != null and jogo.passeando else -1.0)
 
 
+## A hora da cidade como relógio, de dez em dez minutos: o dia claro vai das 6h
+## às 18h e a noite, das 18h às 6h.
+func relogio() -> String:
+	var passou := hora / DIA * 720.0 if hora < DIA else 720.0 + (hora - DIA) / NOITE * 720.0
+	var minutos := (360 + int(passou)) % 1440
+	return "%02d:%02d" % [minutos / 60, minutos % 60 / 10 * 10]
+
+
 func parte() -> Parte:
 	return Parte.NOITE if hora >= DIA else Parte.TARDE if hora >= TARDE else Parte.MANHA
 
