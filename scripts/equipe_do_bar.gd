@@ -20,10 +20,21 @@ const CORREDOR := -1.15
 const AO_LADO: Array[Vector3] = [Vector3(-2.5, 0, -0.45), Vector3(0.6, 0, -0.75), Vector3(-0.6, 0, 1.95)]
 const PASSO := 1.7
 const PREPARO := 1.4
+## Onde as mãos trabalham, a partir dos pés de cada um: o pano no balcão, as
+## garrafas da prateleira de cima e o tampo da mesa (a distância é até o meio da mesa).
+const NO_BALCAO := Vector3(0, 0.79, 0.5)
+const NA_PRATELEIRA := Vector3(0, 1.36, 0.72)
+const TAMPO := 0.84
+const DO_MEIO := 0.45
+const BRACO := 0.72
 
 var barman: Vizinho
 var garconete: Vizinho
 var _bandeja := MeshInstance3D.new()
+var _lida_do_barman: Lida
+var _lida_da_garconete: Lida
+## O pano que fica no ombro do Beto: sai de lá quando vai para a mão.
+var _no_ombro: MeshInstance3D
 var _vai_para := 0.0
 var _barman_espera := 1.0
 var _de_costas := false
@@ -47,9 +58,12 @@ func _ready() -> void:
 	# Avental e pano no ombro.
 	var m := Malha.new()
 	m.caixa(Vector3(0, 0.55, 0.27), Vector3(0.5, 0.5, 0.05), Color("8a5530"))
+	barman.add_child(_no(m))
+	m = Malha.new()
 	m.caixa(Vector3(0.3, 1.2, 0.12), Vector3(0.16, 0.34, 0.24), Color("f7f3ee"))
 	m.caixa(Vector3(0.3, 1.14, 0.125), Vector3(0.17, 0.05, 0.245), Color("3d8bd4"))
-	barman.add_child(_no(m))
+	_no_ombro = _no(m)
+	barman.add_child(_no_ombro)
 	garconete = Vizinho.new("Rose", null, preload("res://modelos/personagem/freguesa.gltf"),
 		{ "Skin": "e0a27a", "Shirt": "2f7d5a", "Pants": "2b2636", "Detail": "fff4ec", "Belt": "fff4ec", "Face": Vizinho.OLHOS, "Hair": "b0432e" })
 	garconete.na_cabeca(_laco())
@@ -65,6 +79,8 @@ func _ready() -> void:
 	garconete.add_child(_bandeja)
 	for quem: Vizinho in [barman, garconete]:
 		quem._placa.text = quem.nome
+	_lida_do_barman = Lida.new(barman, Color("f7f3ee"), Color("3d8bd4"))
+	_lida_da_garconete = Lida.new(garconete, Color("ffd23f"), Color("f7f3ee"))
 	recomecar()
 
 
@@ -101,6 +117,8 @@ func recomecar() -> void:
 	garconete.position = CASA
 	garconete.rotation.y = 0.0
 	_vai_para = barman.position.x
+	_lida_do_barman.fazer(Lida.NADA)
+	_lida_da_garconete.fazer(Lida.NADA)
 	_rota.clear()
 	_mesa = -1
 	_espera = 2.0
@@ -127,6 +145,9 @@ func pedir(o_que: String, mesa: int) -> void:
 func avancar(dt: float, ocupadas: Array) -> void:
 	_cuidar_do_barman(dt)
 	_cuidar_da_garconete(dt, ocupadas)
+	_lida_do_barman.avancar(dt)
+	_lida_da_garconete.avancar(dt)
+	_no_ombro.visible = not _lida_do_barman.pano.visible
 
 
 func _cuidar_do_barman(dt: float) -> void:
@@ -136,6 +157,7 @@ func _cuidar_do_barman(dt: float) -> void:
 		_vai_para = DE_UM_LADO.y
 		_de_costas = false
 	if absf(barman.position.x - _vai_para) > 0.02:
+		_lida_do_barman.fazer(Lida.NADA)
 		_tocar(barman, "Walk")
 		_virar(barman, PI * 0.5 * signf(_vai_para - barman.position.x), dt)
 		barman.position.x = move_toward(barman.position.x, _vai_para, PASSO * dt)
@@ -148,13 +170,16 @@ func _cuidar_do_barman(dt: float) -> void:
 	if _barman_espera > 0.0:
 		return
 	_barman_espera = randf_range(2.5, 4.5)
-	if barman._tocador.current_animation == "PickUp" or randf() < 0.4:
+	if _lida_do_barman.fazendo != Lida.NADA or randf() < 0.4:
 		_vai_para = randf_range(DE_UM_LADO.x, DE_UM_LADO.y)
 		_de_costas = randf() < 0.5
-		_tocar(barman, "Idle")
+		_lida_do_barman.fazer(Lida.NADA)
 	else:
 		# De frente, passa pano no balcão; de costas, arruma as garrafas.
-		_tocar(barman, "PickUp")
+		if _de_costas:
+			_lida_do_barman.fazer(Lida.GARRAFAS, NA_PRATELEIRA)
+		else:
+			_lida_do_barman.fazer(Lida.PANO, NO_BALCAO)
 
 
 func _cuidar_da_garconete(dt: float, ocupadas: Array) -> void:
@@ -170,6 +195,7 @@ func _cuidar_da_garconete(dt: float, ocupadas: Array) -> void:
 		if ate.length() > 0.02:
 			garconete.rotation.y = atan2(ate.x, ate.z)
 		garconete.position = garconete.position.move_toward(alvo, PASSO * dt)
+		_lida_da_garconete.fazer(Lida.NADA)
 		_tocar(garconete, "Walk_Carry" if _levando else "Walk")
 		if garconete.position == alvo:
 			_rota.pop_front()
@@ -208,11 +234,19 @@ func _chegar() -> void:
 		_bandeja.hide()
 		var o_que := _pedido
 		_pedido = ""
-		_tocar(garconete, "PickUp")
+		_tocar(garconete, "Idle")
+		_lida_da_garconete.fazer(Lida.SERVE, _no_tampo())
 		entregou.emit(o_que)
 		_espera = 2.0
 		return
-	_tocar(garconete, "PickUp" if _mesa >= 0 and _limpando else "Idle")
+	_tocar(garconete, "Idle")
+	if _mesa >= 0 and _limpando:
+		_lida_da_garconete.fazer(Lida.PANO, _no_tampo())
+
+
+## O pedaço do tampo ao alcance da mão dela, que está de frente para a mesa.
+func _no_tampo() -> Vector3:
+	return Vector3(0, TAMPO, minf(garconete.position.distance_to(Bar.MESAS[_mesa]) - DO_MEIO, BRACO))
 
 
 ## Quem está limpando a mesa, para as faíscas do pano.
