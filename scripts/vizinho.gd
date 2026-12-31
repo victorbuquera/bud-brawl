@@ -98,6 +98,14 @@ func correr(sim: bool) -> void:
 		_tocador.play(qual, 0.2)
 
 
+## Para quem vai a pé até o lugar da próxima hora.
+func andar(sim: bool) -> void:
+	var qual := "Walk" if sim and _tocador.has_animation("Walk") else "Idle"
+	if _tocador.current_animation in ["Walk", "Idle", "Run", ""] and _tocador.current_animation != qual:
+		_tocador.get_animation(qual).loop_mode = Animation.LOOP_LINEAR
+		_tocador.play(qual, 0.2)
+
+
 func dormir() -> void:
 	rotation.y = _frente
 	_tocador.stop()

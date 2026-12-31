@@ -38,6 +38,10 @@ var vizinhos: Array[Vizinho] = []
 var moradores := {}
 ## Onde começa, em `_obstaculos`, o retângulo de cada um dos `moradores`.
 var _obstaculo_dos_moradores := 0
+## Leva quem muda de lugar andando, em vez de aparecer lá.
+var caminhada := Caminhada.new(self)
+## Quem a rotina colocou em algum lugar na última vez: Vizinho -> obstáculo.
+var _da_rotina := {}
 ## Onde cada um dos `vizinhos` fica de dia.
 var _lugares: Array[Vector3] = []
 var _xadrez := MeshInstance3D.new()
@@ -814,6 +818,7 @@ func terminar() -> void:
 	jogo.controle.area_guardar = Rect2()
 	jogo.jogador.guardar(false, true)
 	jogo.clima.limpar()
+	caminhada.limpar()
 	for v: Vizinho in vizinhos + moradores.values():
 		v.dormir()
 	jogo.jogador.pulando = false
@@ -838,7 +843,7 @@ func avancar(dt: float) -> void:
 	Luz.acender(bairro._postes, jogo.jogador.position, jogo.clima.escuro)
 	if jogo.clima.parte() != _parte:
 		_parte = jogo.clima.parte()
-		_seguir_rotina()
+		_seguir_rotina(true)
 		avisar(["Amanheceu!", "Caiu a tarde!", "Anoiteceu!\nA carpa colorida aparece no lago."][_parte], preload("res://icones/lua.svg") if _parte == Clima.Parte.NOITE else preload("res://icones/sol.svg"))
 	elif virou:
 		_virar_tempo()
@@ -879,6 +884,7 @@ func avancar(dt: float) -> void:
 		vizinhos[i].avancar(dt, onde, tem_novidade(i))
 	for quem: Vizinho in moradores.values():
 		quem.avancar(dt, onde, false)
+	caminhada.avancar(dt, _com_quem_fala())
 	_escolher_com_quem_falar()
 	if _perto < 0 and piquenique.perto_de() >= 0:
 		_perto = TURMA + piquenique.perto_de()
@@ -974,7 +980,13 @@ func _paredes() -> Array[Rect2]:
 
 
 ## Leva a Dona Cida, os moradores e quem sai à noite para o lugar desta hora.
-func _seguir_rotina() -> void:
+## Com `andando`, vão a pé até lá; sem, já começam no lugar.
+func _seguir_rotina(andando := false) -> void:
+	var antes := {}
+	for v: Vizinho in vizinhos + moradores.values():
+		antes[v] = v.position if v.visible else Moradores.FORA
+	_da_rotina.clear()
+	caminhada.limpar()
 	var parte := jogo.clima.parte()
 	var noite := parte == Clima.Parte.NOITE
 	_xadrez.visible = noite or jogo.clima.temporal
@@ -987,10 +999,16 @@ func _seguir_rotina() -> void:
 		_por(moradores[chave], Moradores.PONTOS[chave][parte], i)
 		i += 1
 	bar.abrigar()
+	if andando:
+		for v: Vizinho in _da_rotina:
+			# No temporal, quem vai para o bar segue o que o bar manda.
+			if not (jogo.clima.temporal and bar.coberto(v)):
+				caminhada.mandar(v, antes[v], v.position if v.visible else Moradores.FORA, _da_rotina[v])
 	jogo.horda.definir_obstaculos(_paredes())
 
 
 func _por(quem: Vizinho, onde: Vector3, obstaculo: int) -> void:
+	_da_rotina[quem] = obstaculo
 	quem.visible = onde != Moradores.FORA
 	quem.position = onde
 	_obstaculos[obstaculo] = Rect2(onde.x - 0.35, onde.z - 0.35, 0.7, 0.7) if quem.visible else Rect2()
@@ -1126,6 +1144,12 @@ func _unhandled_key_input(evento: InputEvent) -> void:
 				abrir_celular()
 		elif evento.physical_keycode == KEY_ESCAPE and ocupado():
 			largar()
+
+
+func _com_quem_fala() -> Vizinho:
+	if falando >= MORADORES:
+		return moradores.values()[falando - MORADORES]
+	return vizinhos[falando] if falando >= 0 and falando < TURMA else null
 
 
 func _nome_de(quem: int) -> String:
